@@ -42,20 +42,36 @@ export function createSalesCustomerDetailRouter(
     profiles && repositories
       ? createSalesCustomerDetail(profiles, repositories)
       : undefined;
-  for (const section of ["company", "users", "catalog", "orders"] as const) {
+  for (const section of [
+    "company",
+    "users",
+    "catalog",
+    "orders",
+    "order",
+    "product",
+  ] as const) {
     router.get(
-      `/api/v1/sales/companies/:companyId${section === "company" ? "" : `/${section}`}`,
+      `/api/v1/sales/companies/:companyId${section === "company" ? "" : section === "order" ? "/orders/:orderId" : section === "product" ? "/catalog/:productId" : `/${section}`}`,
       authorize("sales.companies.read", sessions),
       async (request, response, next) => {
         try {
-          const pagination = page(request, section !== "company");
+          const pagination = page(
+            request,
+            section !== "company" &&
+              section !== "order" &&
+              section !== "product",
+          );
           if (!service) throw new SalesAssignmentError("unavailable");
           const actor = actorFor(request),
             id = request.params.companyId;
           const result =
             section === "company"
               ? await service.company(actor, id)
-              : await service[section](actor, id, pagination);
+              : section === "order"
+                ? await service.order(actor, id, request.params.orderId)
+                : section === "product"
+                  ? await service.product(actor, id, request.params.productId)
+                  : await service[section](actor, id, pagination);
           sendSuccess(response, result);
         } catch (e) {
           next(

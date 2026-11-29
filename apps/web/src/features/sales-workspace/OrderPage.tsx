@@ -1,0 +1,203 @@
+import { useCallback, useState, useId } from "react";
+import { Link } from "react-router";
+import { Page } from "../../shell/pages";
+import { Button, Badge } from "../../shared/ui";
+import { useRemote } from "../../shared/remote-ui";
+import type { SalesClient, Confirmation } from "./api";
+import { SalesStatus, SalesPaging, SalesPanel } from "./shared";
+import { SalesOrderSummary } from "./CustomerPage";
+export function ConfirmationStatus({
+  confirmation,
+}: {
+  confirmation: Confirmation | null;
+}) {
+  return confirmation ? (
+    <div className="sales-confirmation">
+      <h2>Customer confirmation</h2>
+      <Badge
+        tone={
+          confirmation.status === "REJECTED"
+            ? "danger"
+            : confirmation.status === "CONFIRMED"
+              ? "success"
+              : "warning"
+        }
+      >
+        {confirmation.status}
+      </Badge>
+      <p>Contact user ID: {confirmation.customerUserId}</p>
+      {confirmation.decidedAt && (
+        <p>
+          Decision recorded{" "}
+          <time dateTime={confirmation.decidedAt}>
+            {new Date(confirmation.decidedAt).toLocaleString("en-AE")}
+          </time>
+        </p>
+      )}
+      {confirmation.reason && <p>Rejection reason: {confirmation.reason}</p>}
+      <p>
+        {confirmation.status === "CONFIRMED"
+          ? "Customer confirmed. The confirming customer must review current prices and delivery details before submitting to ERP."
+          : confirmation.status === "PENDING"
+            ? "Awaiting customer action. This order is locked for editing."
+            : "Customer rejected this order. It will not be submitted to ERP."}
+      </p>
+    </div>
+  ) : (
+    <p>No assisted-order confirmation is recorded.</p>
+  );
+}
+export function PrivateOrderNotes({
+  client,
+  companyId,
+  orderId,
+}: {
+  client: SalesClient;
+  companyId: string;
+  orderId: string;
+}) {
+  const [offset, setOffset] = useState(0),
+    [note, setNote] = useState(""),
+    id = useId(),
+    read = useCallback(
+      (s: AbortSignal) => client.notes(companyId, orderId, offset, s),
+      [client, companyId, orderId, offset],
+    ),
+    { state, model, reload } = useRemote(read);
+  return (
+    <SalesPanel title="Internal order notes">
+      <p>Visible only to authorized Sales Staff and Internal Admin.</p>
+      <SalesStatus state={state} reload={reload} />
+      {state.data && (
+        <>
+          <ul className="sales-record-list">
+            {state.data.items.map((n) => (
+              <li key={n.id}>
+                <p className="sales-note">{n.note}</p>
+                <small>
+                  Author {n.authorUserId} ·{" "}
+                  <time dateTime={n.createdAt}>
+                    {new Date(n.createdAt).toLocaleString("en-AE")}
+                  </time>
+                </small>
+              </li>
+            ))}
+          </ul>
+          {!state.data.items.length && <p>No internal notes yet.</p>}
+          <SalesPaging
+            offset={offset}
+            total={state.data.total}
+            busy={state.busy}
+            setOffset={setOffset}
+          />
+          <form
+            className="sales-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!note.trim()) return;
+              const ok = await model.write(async (_, s) => {
+                await client.addNote(companyId, orderId, note, s);
+                return client.notes(companyId, orderId, offset, s);
+              });
+              if (ok) setNote("");
+            }}
+          >
+            <label htmlFor={id}>Internal note</label>
+            <textarea
+              id={id}
+              value={note}
+              maxLength={4000}
+              required
+              rows={4}
+              disabled={state.busy || state.needsReload}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <Button
+              type="submit"
+              unavailable={state.busy || state.needsReload || !note.trim()}
+            >
+              Save internal note
+            </Button>
+          </form>
+        </>
+      )}
+    </SalesPanel>
+  );
+}
+export function SalesOrderPage({
+  client,
+  companyId,
+  orderId,
+}: {
+  client: SalesClient;
+  companyId: string;
+  orderId: string;
+}) {
+  const read = useCallback(
+      (s: AbortSignal) => client.order(companyId, orderId, s),
+      [client, companyId, orderId],
+    ),
+    { state, reload } = useRemote(read);
+  return (
+    <Page
+      title="Customer order"
+      eyebrow="Sales assisted ordering"
+      description="Recorded business and customer decision states."
+    >
+      <Link to={`/customers/${companyId}`}>← Back to customer</Link>
+      <SalesStatus state={state} reload={reload} />
+      <Button variant="secondary" unavailable={state.busy} onClick={reload}>
+        Refresh order status
+      </Button>
+      {state.data && (
+        <>
+          <SalesPanel title="Order overview">
+            <SalesOrderSummary order={state.data} />
+          </SalesPanel>
+          <DecisionPanel
+            client={client}
+            companyId={companyId}
+            orderId={orderId}
+          />
+          <PrivateOrderNotes
+            client={client}
+            companyId={companyId}
+            orderId={orderId}
+          />
+        </>
+      )}
+    </Page>
+  );
+}
+function DecisionPanel({
+  client,
+  companyId,
+  orderId,
+}: {
+  client: SalesClient;
+  companyId: string;
+  orderId: string;
+}) {
+  const read = useCallback(
+      async (s: AbortSignal) => ({
+        confirmation: await client.confirmation(companyId, orderId, s),
+      }),
+      [client, companyId, orderId],
+    ),
+    { state, reload } = useRemote(read);
+  return (
+    <SalesPanel title="Assisted-order decision">
+      <p>
+        Confirmation details are available for orders you created while assigned
+        to this customer.
+      </p>
+      <SalesStatus state={state} reload={reload} />
+      <Button variant="secondary" unavailable={state.busy} onClick={reload}>
+        Refresh customer decision
+      </Button>
+      {state.data && (
+        <ConfirmationStatus confirmation={state.data.confirmation} />
+      )}
+    </SalesPanel>
+  );
+}
