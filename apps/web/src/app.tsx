@@ -1,4 +1,3 @@
-import { SalesEntry } from "./features/sales-workspace/SalesEntry";
 import { ConfirmationEntry } from "./features/customer-confirmations/ConfirmationPage";
 import { InvoiceEntry } from "./features/invoices/InvoicePage";
 import { useEffect, useState } from "react";
@@ -44,6 +43,7 @@ import { AuthPage } from "./features/authentication/AuthPages";
 import { LogoutButton } from "./features/authentication/LogoutButton";
 import { SessionClient, type ApiRole } from "./features/authentication/session";
 import { DraftEntry } from "./features/order-drafts/DraftPage";
+import { SalesEntry } from "./features/sales-workspace/SalesEntry";
 import { ProcessingEntry } from "./features/order-processing/ProcessingPage";
 import { HistoryEntry } from "./features/order-history/HistoryPage";
 import { CatalogEntry } from "./features/catalog/CatalogPage";
