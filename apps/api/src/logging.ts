@@ -24,6 +24,10 @@ type LogEvent =
   | { event: "applications.recovery_failed" }
   | { event: "application_reviews.recovery_failed" }
   | { event: "cancellations.recovery_failed" }
+  | {
+      event: "business_notifications.delivery_failed";
+      reason: "storage_unavailable";
+    }
   | { event: "migrations.completed"; applied: number; skipped: number }
   | {
       event: "migrations.failed";

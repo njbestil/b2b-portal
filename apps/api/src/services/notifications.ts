@@ -10,6 +10,34 @@ export class NotificationError extends Error {
     this.name = "NotificationError";
   }
 }
+export type StoredNotification = Omit<NotificationRecord, "readAt"> & {
+  readonly readAt: string | null;
+};
+export function checkedStoredNotification(input: unknown): StoredNotification {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    return invalid();
+  const v = input as NotificationRecord;
+  const row = checkedNotification({ ...v, readAt: null });
+  const readAt = (input as { readAt: unknown }).readAt;
+  if (
+    readAt !== null &&
+    (typeof readAt !== "string" ||
+      !Number.isFinite(Date.parse(readAt)) ||
+      new Date(readAt).toISOString() !== readAt ||
+      readAt < row.createdAt)
+  )
+    return invalid();
+  return { ...row, readAt: readAt as string | null };
+}
+export function sameNotificationContent(
+  a: StoredNotification,
+  b: NotificationRecord,
+) {
+  return ["userId", "type", "title", "message", "targetType", "targetId"].every(
+    (k) =>
+      a[k as keyof StoredNotification] === b[k as keyof NotificationRecord],
+  );
+}
 const invalid = (): never => {
   throw new NotificationError("invalid_record");
 };

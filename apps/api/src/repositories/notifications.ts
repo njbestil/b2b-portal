@@ -17,4 +17,6 @@ export interface NotificationRecord extends NotificationInput {
 /** Creation only. No public read, marking read, or recipient authorization. */
 export interface NotificationRepository {
   append(record: NotificationRecord): Promise<NotificationRecord>;
+  /** Trusted deterministic business-event identity. Never overwrites existing content/read state. */
+  appendOnce?(record: NotificationRecord): Promise<void>;
 }

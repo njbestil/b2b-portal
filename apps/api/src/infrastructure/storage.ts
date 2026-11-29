@@ -78,6 +78,9 @@ import { createJsonPasswordChange } from "./json/password-change.js";
 import { createPostgresPasswordChange } from "./postgres-password-change.js";
 
 import type { NotificationRepository } from "../repositories/notifications.js";
+import type { BusinessNotificationSource } from "../repositories/business-notifications.js";
+import { createPostgresBusinessNotifications } from "./postgres-business-notifications.js";
+import { createJsonBusinessNotifications } from "./json/business-notifications.js";
 import { createPostgresNotifications } from "./postgres-notifications.js";
 import { createJsonNotifications } from "./json/notifications.js";
 
@@ -148,6 +151,7 @@ export interface StorageRuntime {
   readonly applicationReviews: ApplicationReviewRepository;
   readonly sessions: SessionRepository;
   readonly notifications: NotificationRepository;
+  readonly businessNotificationSource: BusinessNotificationSource;
   readonly authentication: AuthenticationRepository;
   readonly provider: StorageProvider;
   readonly repositories: RepositoryPorts;
@@ -249,6 +253,9 @@ export async function selectStorage(
         audit: createPostgresAudit(postgres.pool),
         auditQuery: createPostgresAuditQuery(postgres.pool),
         notifications: createPostgresNotifications(postgres.pool),
+        businessNotificationSource: createPostgresBusinessNotifications(
+          postgres.pool,
+        ),
         applications: createPostgresApplications(postgres.pool),
         fulfillment: createPostgresFulfillment(postgres.pool),
         createOrderCancellation: (gateway?: {
@@ -308,6 +315,7 @@ export async function selectStorage(
     );
   }
   const security = new JsonSecurityCoordinator(options.jsonDirectory);
+  const notifications = createJsonNotifications(options.jsonDirectory);
   const store = security.store,
     sessions = createJsonSessions(security);
   const passwordResets = createJsonPasswordReset(security);
@@ -387,7 +395,11 @@ export async function selectStorage(
     internalNotes: createJsonInternalNotes(options.jsonDirectory, security),
     orderNotes: createJsonOrderNotes(security),
     audit: createJsonAudit(options.jsonDirectory, security),
-    notifications: createJsonNotifications(options.jsonDirectory),
+    notifications,
+    businessNotificationSource: createJsonBusinessNotifications(
+      security,
+      notifications,
+    ),
     applications,
     fulfillment: createJsonFulfillment(security),
     orderDrafts: createJsonOrderDrafts(security),
