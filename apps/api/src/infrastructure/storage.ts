@@ -367,6 +367,7 @@ export async function selectStorage(
     integrationMonitor: createUnavailableIntegrationMonitor(),
     databaseConfigured: options.postgres !== undefined,
     adminCompanies: createJsonAdminCompanies(security),
+    auditQuery: createJsonAuditQuery(security),
     invoices: createJsonInvoices(security),
     cancellationStatus: createJsonCancellationStatus(security),
     createOrderCancellation: (
@@ -386,7 +387,6 @@ export async function selectStorage(
     internalNotes: createJsonInternalNotes(options.jsonDirectory, security),
     orderNotes: createJsonOrderNotes(security),
     audit: createJsonAudit(options.jsonDirectory, security),
-    auditQuery: createJsonAuditQuery(security),
     notifications: createJsonNotifications(options.jsonDirectory),
     applications,
     fulfillment: createJsonFulfillment(security),
