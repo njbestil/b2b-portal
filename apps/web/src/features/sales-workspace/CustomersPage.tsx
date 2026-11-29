@@ -1,0 +1,61 @@
+import { useCallback, useState } from "react";
+import { Link } from "react-router";
+import { Page } from "../../shell/pages";
+import { Badge } from "../../shared/ui";
+import { useRemote } from "../../shared/remote-ui";
+import type { SalesClient } from "./api";
+import { SalesStatus, SalesPaging } from "./shared";
+export function SalesCustomersPage({ client }: { client: SalesClient }) {
+  const [offset, setOffset] = useState(0),
+    read = useCallback(
+      (s: AbortSignal) => client.companies(offset, s),
+      [client, offset],
+    ),
+    { state, reload } = useRemote(read);
+  return (
+    <Page
+      title="Assigned customers"
+      eyebrow="Your portfolio"
+      description="You can access only customers currently assigned to you."
+    >
+      <SalesStatus state={state} reload={reload} />
+      {state.data && (
+        <>
+          <div className="sales-customer-grid">
+            {state.data.items.map((c) => (
+              <article className="panel sales-customer-card" key={c.id}>
+                <div className="sales-card-top">
+                  <span className="avatar">
+                    {c.tradeName.slice(0, 2).toUpperCase() ||
+                      c.legalName.slice(0, 2).toUpperCase()}
+                  </span>
+                  <Badge tone="success">Active</Badge>
+                </div>
+                <h2>{c.tradeName || c.legalName}</h2>
+                <p>{c.legalName}</p>
+                <p>ERP reference: {c.erpCustomerReference ?? "Not linked"}</p>
+                <Link
+                  className="button button-secondary"
+                  to={`/customers/${c.id}`}
+                >
+                  View customer
+                </Link>
+              </article>
+            ))}
+          </div>
+          {!state.data.items.length && (
+            <p className="panel empty-state">
+              No active customers are assigned to this account.
+            </p>
+          )}
+          <SalesPaging
+            offset={offset}
+            total={state.data.total}
+            busy={state.busy}
+            setOffset={setOffset}
+          />
+        </>
+      )}
+    </Page>
+  );
+}

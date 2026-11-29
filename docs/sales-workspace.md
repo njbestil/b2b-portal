@@ -1,0 +1,13 @@
+# Sales workspace
+
+Issue #75 / B2B-063 connects `/customers`, assigned-customer detail, assisted drafts and recorded orders for a normal Sales Staff session. It follows the supplied ZIP's portfolio cards, account/contact panels, customer catalogue, order status and private-note flows using the current feature-first React architecture, shared controls and CSS tokens.
+
+Use **View customer → Create order for customer**, select an active delivery location, create the draft, add eligible catalogue products with quantities, edit/remove items, add an internal note, select an active customer contact and explicitly request confirmation. Draft URLs retain the ID so they can be bookmarked/resumed. Only the creating Sales user can edit a draft; current assignment and account/session authority are rechecked by the existing providers. Draft creation has no replay key: an uncertain create requires inspecting the result before another create, never an automatic resend.
+
+After requesting confirmation, editing freezes. The order screen reads business/integration state separately from the retained customer decision. Confirmation details are limited to the original Sales creator; other assigned Sales access does not gain that capability. Private notes remain restricted to currently authorized Sales/Internal Admin. A positive customer decision still requires that customer to accept fresh terms and submit via the existing customer workflow; this UI exposes no Sales approve/submit operation. JSON submission remains unavailable under its existing provider contract.
+
+The existing generic customer order endpoints still deny Sales. Two narrow reads extend the already-assignment-scoped Sales detail API: `GET /api/v1/sales/companies/:companyId/orders/:orderId` (non-draft business summary), and `GET /api/v1/sales/companies/:companyId/catalog/:productId` (eligible browsing product). Both repeat current assignment/profile checks before and after the read, project safe existing DTO fields, reject extra query parameters and return no snapshots, private notes, credentials or raw ERP payloads. Existing list/read/write contracts are unchanged.
+
+Bounded pagination, labelled native fields/radio controls, live loading/success/error regions, keyboard actions and responsive cards/panels are included. No guessed counts, financial totals or account terms are displayed. Uncertain writes require an explicit reload; late responses are discarded on navigation. An old draft URL can recover to its frozen business-order view without trying a write.
+
+No migrations, new packages, production providers or deployment changes. Owner review is required; author verification is not independent approval.

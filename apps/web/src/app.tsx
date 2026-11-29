@@ -44,6 +44,7 @@ import { AuthPage } from "./features/authentication/AuthPages";
 import { LogoutButton } from "./features/authentication/LogoutButton";
 import { SessionClient, type ApiRole } from "./features/authentication/session";
 import { DraftEntry } from "./features/order-drafts/DraftPage";
+import { SalesEntry } from "./features/sales-workspace/SalesEntry";
 import { ProcessingEntry } from "./features/order-processing/ProcessingPage";
 import { HistoryEntry } from "./features/order-history/HistoryPage";
 import { CatalogEntry } from "./features/catalog/CatalogPage";
@@ -204,6 +205,9 @@ function AppRoutes({
               ) : page.path === "/orders" &&
                 (role === "Customer Admin" || role === "Customer User") ? (
                 <DraftEntry />
+              ) : (page.path === "/customers" || page.path === "/orders") &&
+                role === "Sales Staff" ? (
+                <SalesEntry />
               ) : page.path === "/customers" && role === "Internal Admin" ? (
                 <AdminEntry view="customers" />
               ) : page.path === "/sales-staff" ? (
@@ -240,6 +244,18 @@ function AppRoutes({
           element={<AdminEntry view="diagnostics" />}
         />
         <Route path="orders/cancellations" element={<CancellationEntry />} />
+        <Route
+          path="customers/:salesCompanyId"
+          element={<SalesEntry view="customer" />}
+        />
+        <Route
+          path="customers/:salesCompanyId/assisted-order"
+          element={<SalesEntry view="draft" />}
+        />
+        <Route
+          path="customers/:salesCompanyId/orders/:salesOrderId"
+          element={<SalesEntry view="order" />}
+        />
         <Route
           path="company/addresses"
           element={<AddressEntry adapter={deliveryAddresses} />}

@@ -1,0 +1,94 @@
+.sales-customer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-6);
+}
+.sales-customer-card,
+.sales-panel {
+  padding: var(--space-6);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.sales-card-top,
+.sales-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--space-4);
+}
+.sales-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+.sales-panel {
+  margin-block: var(--space-6);
+}
+.sales-panel h2 {
+  margin-block-end: var(--space-4);
+}
+.sales-panel dd {
+  margin: 0 0 var(--space-4);
+}
+.sales-panel a {
+  margin-inline-end: var(--space-4);
+}
+.sales-record-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sales-record-list > li {
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+.sales-record-list > li > strong,
+.sales-record-list > li > span,
+.sales-record-list > li > time {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+.sales-form {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+  max-inline-size: 38rem;
+}
+.sales-form select,
+.sales-form textarea {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  background: var(--surface);
+  color: var(--content);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+}
+.sales-form textarea {
+  inline-size: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.sales-note {
+  white-space: pre-wrap;
+}
+.sales-order-summary > strong,
+.sales-order-summary > span,
+.sales-order-summary > time {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+.sales-confirmation {
+  margin-block: var(--space-6);
+}
+@media (max-width: 48rem) {
+  .sales-detail-grid {
+    grid-template-columns: 1fr;
+  }
+  .sales-panel,
+  .sales-customer-card {
+    padding: var(--space-4);
+  }
+}

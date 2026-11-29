@@ -56,6 +56,55 @@ export function createSalesCustomerDetail(
     return { items: result.items.map(project), total: result.total, ...page };
   }
   return {
+    product: (actor: AuthorizedActor, company: unknown, product: unknown) => {
+      const productId = profileId(product);
+      return read(actor, company, "catalog.read", async (id) => {
+        const r = await repositories.catalog.findEligibleById(
+          { companyId: id },
+          productId,
+        );
+        if (!r || r.id !== productId)
+          throw new SalesAssignmentError("unavailable");
+        return {
+          product: {
+            id: r.id,
+            sku: r.sku,
+            name: r.name,
+            sellingUom: r.sellingUom,
+            minimumOrderQuantity: r.minimumOrderQuantity,
+            price: r.price
+              ? { amount: r.price.amount, currency: r.price.currency }
+              : null,
+          },
+        };
+      });
+    },
+    order: (actor: AuthorizedActor, company: unknown, order: unknown) => {
+      const orderId = profileId(order);
+      return read(actor, company, "orders.read", async (id) => {
+        const r = await repositories.orders.findById(
+          { companyId: id },
+          orderId,
+        );
+        if (
+          !r ||
+          r.id !== orderId ||
+          r.companyId !== id ||
+          r.status === "DRAFT"
+        )
+          throw new SalesAssignmentError("unavailable");
+        return {
+          order: {
+            id: r.id,
+            companyId: r.companyId,
+            orderNumber: r.orderNumber,
+            createdAt: r.createdAt,
+            status: r.status,
+            integrationStatus: r.integrationStatus,
+          },
+        };
+      });
+    },
     company: (actor: AuthorizedActor, company: unknown) =>
       read(actor, company, "company.read", async (id) => {
         const row = await repositories.companies.findById({ companyId: id });
