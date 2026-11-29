@@ -423,15 +423,17 @@ export class SalesClient {
     id: string,
     s: AbortSignal,
   ): Promise<{ basket: Basket | null; closed: SalesOrder | null }> {
+    const companyId = salesId(cid),
+      orderId = salesId(id);
     try {
-      return { basket: await this.basket(cid, id, s), closed: null };
+      return { basket: await this.basket(companyId, orderId, s), closed: null };
     } catch (e) {
       if (
         !(e instanceof RemoteError) ||
         !["not-found", "conflict"].includes(e.code)
       )
         throw e;
-      return { basket: null, closed: await this.order(cid, id, s) };
+      return { basket: null, closed: await this.order(companyId, orderId, s) };
     }
   }
   async address(cid: string, draft: Draft, address: string, s: AbortSignal) {

@@ -71,6 +71,43 @@ test("Sales draft parser binds company, creator, version and exact item identiti
     ),
   );
 });
+test("Sales draft resume normalizes uppercase IDs for editable and frozen orders", async () => {
+  const signal = new AbortController().signal;
+  const open = new api.SalesClient(
+    { request: async () => envelope({ draft, items: [] }) },
+    identity,
+  );
+  assert.equal(
+    (await open.draftState(company.toUpperCase(), id.toUpperCase(), signal))
+      .basket.draft.id,
+    id,
+  );
+  const frozen = new api.SalesClient(
+    {
+      request: async (path) =>
+        path.endsWith("/items")
+          ? new Response(null, { status: 404 })
+          : envelope({
+              order: {
+                id,
+                companyId: company,
+                orderNumber: null,
+                createdAt: time,
+                status: "PENDING_CUSTOMER_CONFIRMATION",
+                integrationStatus: "NOT_SENT",
+              },
+            }),
+    },
+    identity,
+  );
+  const result = await frozen.draftState(
+    company.toUpperCase(),
+    id.toUpperCase(),
+    signal,
+  );
+  assert.equal(result.basket, null);
+  assert.equal(result.closed.id, id);
+});
 test("Sales confirmation parser rejects wrong order, unknown decisions and missing rejection reason", () => {
   const row = {
     id,
