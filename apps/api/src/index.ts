@@ -48,6 +48,7 @@ import { createCompanyProfiles } from "./services/company-profiles.js";
 import { createDeliveryAddresses } from "./services/delivery-addresses.js";
 import { createApplicationDecisions } from "./services/application-decisions.js";
 import { createNotifications } from "./services/notifications.js";
+import { createNotificationInbox } from "./services/notification-inbox.js";
 import {
   createBusinessNotifications,
   curatedApplicationNotification,
@@ -138,6 +139,9 @@ try {
     ? createErpHealthProbe(new MockErpAdapter(erpConfig))
     : undefined;
   const app = createApp({
+    notificationInbox: createNotificationInbox(
+      selectedStorage.notificationInbox,
+    ),
     auditQuery: createAuditQuery(selectedStorage.auditQuery),
     manualRetry:
       config.nodeEnv !== "production" && erpConfig

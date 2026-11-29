@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
 import { Badge, Button, Field } from "../../shared/ui";
@@ -398,6 +398,7 @@ function Connected() {
 }
 export function HistoryEntry() {
   const { user } = useAuth();
+  const { notificationOrderId } = useParams();
   if (
     !user ||
     user.mustChangePassword ||
@@ -412,5 +413,25 @@ export function HistoryEntry() {
         <Link to="/login">Sign in</Link>
       </Page>
     );
-  return <Connected key={user.id + ":" + user.companyId} />;
+  return notificationOrderId ? (
+    <LinkedRecord
+      key={user.id + ":" + notificationOrderId}
+      id={notificationOrderId}
+    />
+  ) : (
+    <Connected key={user.id + ":" + user.companyId} />
+  );
+}
+function LinkedRecord({ id }: { id: string }) {
+  const { user, client } = useAuth(),
+    adapter = useMemo(() => new HistoryClient(client, user!), [client, user]);
+  return (
+    <Page
+      title="Order details"
+      description="Review the current company order record."
+    >
+      <Link to="/orders/history">All company orders</Link>
+      <Detail client={adapter} id={id} />
+    </Page>
+  );
 }

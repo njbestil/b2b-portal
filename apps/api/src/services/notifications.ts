@@ -2,6 +2,7 @@ import type {
   NotificationInput,
   NotificationRecord,
   NotificationRepository,
+  StoredNotification,
 } from "../repositories/notifications.js";
 
 export class NotificationError extends Error {
@@ -10,9 +11,7 @@ export class NotificationError extends Error {
     this.name = "NotificationError";
   }
 }
-export type StoredNotification = Omit<NotificationRecord, "readAt"> & {
-  readonly readAt: string | null;
-};
+export type { StoredNotification } from "../repositories/notifications.js";
 export function checkedStoredNotification(input: unknown): StoredNotification {
   if (!input || typeof input !== "object" || Array.isArray(input))
     return invalid();
