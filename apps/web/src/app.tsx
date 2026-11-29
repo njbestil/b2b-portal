@@ -1,3 +1,4 @@
+import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
 import { ConfirmationEntry } from "./features/customer-confirmations/ConfirmationPage";
 import { InvoiceEntry } from "./features/invoices/InvoicePage";
 import { useEffect, useState } from "react";
@@ -209,6 +210,8 @@ function AppRoutes({
                 <AdminEntry view="staff" />
               ) : page.path === "/erp-integrations" ? (
                 <AdminEntry view="integrations" />
+              ) : page.path === "/audit-logs" ? (
+                <AuditEntryPage />
               ) : page.path === "/invoices" ? (
                 <InvoiceEntry />
               ) : page.path === "/catalog" ? (

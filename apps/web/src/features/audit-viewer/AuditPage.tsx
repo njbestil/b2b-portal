@@ -1,0 +1,245 @@
+import { useCallback, useMemo, useState } from "react";
+import { Page } from "../../shell/pages";
+import { Button, Field } from "../../shared/ui";
+import { useRemote, RemoteFailure } from "../../shared/remote-ui";
+import { useAuth } from "../authentication/AuthContext";
+import {
+  AuditClient,
+  auditRoles,
+  emptyAuditFilters,
+  type AuditFilters,
+  type AuditEntry,
+} from "./api";
+import "./audit.css";
+export function AuditDetails({ entry }: { entry: AuditEntry }) {
+  return (
+    <details>
+      <summary>Inspect record {entry.id}</summary>
+      <dl className="audit-details">
+        {Object.entries({
+          "Record ID": entry.id,
+          "Company ID": entry.companyId ?? "None",
+          "Target ID": entry.targetId ?? "None",
+          ...entry.metadata,
+        }).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{Array.isArray(v) ? v.join(", ") : v}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+function AuditPage({ client }: { client: AuditClient }) {
+  const [inputs, setInputs] = useState({ ...emptyAuditFilters }),
+    [filters, setFilters] = useState({ ...emptyAuditFilters }),
+    [offset, setOffset] = useState(0),
+    read = useCallback(
+      (signal: AbortSignal) => client.list(filters, offset, signal),
+      [client, filters, offset],
+    ),
+    { state, reload } = useRemote(read);
+  const change = (k: keyof AuditFilters, v: string) =>
+    setInputs((p) => ({ ...p, [k]: v }));
+  return (
+    <Page
+      title="Audit logs"
+      eyebrow="Governance"
+      description="Immutable record of important portal activity."
+    >
+      <form
+        className="audit-filters"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!state.busy) {
+            setFilters({ ...inputs });
+            setOffset(0);
+          }
+        }}
+      >
+        <Field
+          label="From date (UTC)"
+          type="date"
+          value={inputs.from}
+          onChange={(e) => change("from", e.target.value)}
+        />
+        <Field
+          label="To date (UTC)"
+          type="date"
+          value={inputs.to}
+          onChange={(e) => change("to", e.target.value)}
+        />
+        <Field
+          label="Actor user ID"
+          value={inputs.actorUserId}
+          maxLength={36}
+          onChange={(e) => change("actorUserId", e.target.value)}
+        />
+        <label className="field">
+          Role
+          <select
+            value={inputs.actorRole}
+            onChange={(e) => change("actorRole", e.target.value)}
+          >
+            <option value="">All roles</option>
+            {auditRoles.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </label>
+        <Field
+          label="Action"
+          placeholder="order.submitted"
+          maxLength={64}
+          value={inputs.action}
+          onChange={(e) => change("action", e.target.value)}
+        />
+        <Field
+          label="Target type"
+          placeholder="order"
+          maxLength={64}
+          value={inputs.targetType}
+          onChange={(e) => change("targetType", e.target.value)}
+        />
+        <Field
+          label="Target ID"
+          value={inputs.targetId}
+          maxLength={36}
+          onChange={(e) => change("targetId", e.target.value)}
+        />
+        <Field
+          label="Company ID"
+          value={inputs.companyId}
+          maxLength={36}
+          onChange={(e) => change("companyId", e.target.value)}
+        />
+        <Button type="submit" unavailable={state.busy}>
+          Apply filters
+        </Button>
+        <Button
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={() => {
+            setInputs({ ...emptyAuditFilters });
+            setFilters({ ...emptyAuditFilters });
+            setOffset(0);
+          }}
+        >
+          Clear filters
+        </Button>
+        <Button variant="secondary" unavailable={state.busy} onClick={reload}>
+          Refresh records
+        </Button>
+      </form>
+      <p role="status">
+        {state.busy
+          ? "Loading audit records…"
+          : state.data
+            ? `${state.data.total} matching audit records`
+            : ""}
+      </p>
+      <div role="alert">
+        {state.error && <RemoteFailure error={state.error} reload={reload} />}
+      </div>
+      {state.data && (
+        <>
+          <article className="panel audit-panel">
+            <div className="audit-table" tabIndex={0}>
+              <table className="audit-records">
+                <caption className="visually-hidden">
+                  Audit records, newest first
+                </caption>
+                <thead>
+                  <tr>
+                    {[
+                      "Timestamp",
+                      "User ID",
+                      "Role",
+                      "Action",
+                      "Target",
+                      "Record",
+                    ].map((h) => (
+                      <th key={h} scope="col">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.data.items.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <time dateTime={r.createdAt}>
+                          {new Date(r.createdAt).toLocaleString("en-AE")}
+                        </time>
+                      </td>
+                      <td>{r.actorUserId ?? "System / anonymous"}</td>
+                      <td>{r.actorRole ?? "None"}</td>
+                      <td>{r.action}</td>
+                      <td>{r.targetType}</td>
+                      <td>
+                        <AuditDetails entry={r} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!state.data.items.length && (
+              <p className="empty-state">
+                No audit records match these filters.
+              </p>
+            )}
+          </article>
+          <div className="catalog-pagination">
+            <Button
+              variant="secondary"
+              unavailable={state.busy || offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - 20))}
+            >
+              Previous
+            </Button>
+            <span>
+              Page {offset / 20 + 1} · {state.data.total} records
+            </span>
+            <Button
+              variant="secondary"
+              unavailable={
+                state.busy ||
+                offset + 20 >= state.data.total ||
+                offset + 20 > 100000
+              }
+              onClick={() => setOffset(offset + 20)}
+            >
+              Next
+            </Button>
+          </div>
+        </>
+      )}
+    </Page>
+  );
+}
+export function AuditEntryPage() {
+  const { user, client } = useAuth(),
+    adapter = useMemo(
+      () => (user ? new AuditClient(client, user) : null),
+      [client, user],
+    );
+  if (
+    !user ||
+    user.role !== "INTERNAL_ADMIN" ||
+    user.companyId !== null ||
+    user.mustChangePassword ||
+    !adapter
+  )
+    return (
+      <Page
+        title="Audit logs"
+        description="Sign in with a normal Internal Admin account."
+      >
+        <p>Audit records are unavailable in this workspace.</p>
+      </Page>
+    );
+  return <AuditPage key={user.id} client={adapter} />;
+}

@@ -1,0 +1,46 @@
+.audit-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-4);
+  align-items: end;
+  margin-block-end: var(--space-6);
+}
+.audit-details div {
+  margin-block: var(--space-3);
+}
+.audit-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.audit-details dt {
+  font-weight: 600;
+}
+.audit-details {
+  min-width: 15rem;
+}
+.audit-panel {
+  min-inline-size: 0;
+}
+.audit-table {
+  overflow-x: auto;
+}
+.audit-records {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+.audit-records th,
+.audit-records td {
+  padding: var(--space-4);
+  border-block-end: 1px solid var(--border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  min-inline-size: 8rem;
+}
+.audit-filters select {
+  padding: var(--space-3);
+  color: var(--content);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+}
