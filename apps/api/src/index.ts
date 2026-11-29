@@ -47,6 +47,12 @@ import { createCompanyProfiles } from "./services/company-profiles.js";
 import { createDeliveryAddresses } from "./services/delivery-addresses.js";
 import { createApplicationDecisions } from "./services/application-decisions.js";
 import { createNotifications } from "./services/notifications.js";
+import {
+  createBusinessNotifications,
+  notificationEventId,
+  curatedApplicationNotification,
+} from "./services/business-notifications.js";
+import { createBusinessNotificationPump } from "./infrastructure/business-notification-pump.js";
 import { parseSessionConfiguration } from "./infrastructure/session-config.js";
 import { createAccessTokens } from "./infrastructure/access-tokens.js";
 import { createSessions } from "./services/sessions.js";
@@ -104,9 +110,9 @@ try {
     demoTarget !== undefined,
   );
   const audit = createAudit(selectedStorage.audit, randomUUID);
-  const notifications = createNotifications(
-    selectedStorage.notifications,
-    randomUUID,
+  const notificationPump = createBusinessNotificationPump(
+    createBusinessNotifications(selectedStorage.businessNotificationSource),
+    logger,
   );
   const record = (input: Parameters<typeof audit.record>[0]) =>
     audit.record(input);
@@ -251,7 +257,21 @@ try {
     applicationReview: createApplicationDecisions(
       selectedStorage.applicationReviews,
       record,
-      (input) => notifications.create(input),
+      (input) =>
+        createNotifications(
+          {
+            append: async (record) => {
+              if (!selectedStorage.notifications.appendOnce)
+                throw Error("Notification delivery unavailable.");
+              await selectedStorage.notifications.appendOnce(record);
+              return record;
+            },
+          },
+          () =>
+            notificationEventId(
+              `${input.type}:${input.targetId}:${input.userId}`,
+            ),
+        ).create(curatedApplicationNotification(input)),
     ),
     passwordChange: sessions
       ? createPasswordChange(
@@ -287,7 +307,10 @@ try {
   const server = app.listen(config.port, config.host);
   const shutdown = createShutdown(
     server,
-    () => selectedStorage.close(),
+    async () => {
+      await notificationPump.stop();
+      await selectedStorage.close();
+    },
     logger,
   );
   const stop = (reason: ShutdownReason) => {
@@ -302,6 +325,7 @@ try {
   process.on("SIGINT", onInterrupt);
   process.on("SIGTERM", onTerminate);
   server.once("listening", () => {
+    notificationPump.start();
     logger("info", {
       event: "api.started",
       api: "up",
