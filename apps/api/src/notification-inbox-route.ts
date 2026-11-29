@@ -71,14 +71,14 @@ export function createNotificationInboxRouter(
     `${path}/read-all`,
     authorize("notifications.manage", sessions),
     media,
-    json({ limit: "1kb", strict: true }),
+    json({ limit: "1kb", strict: true, inflate: false }),
     handle,
   );
   router.patch(
     `${path}/:notificationId`,
     authorize("notifications.manage", sessions),
     media,
-    json({ limit: "1kb", strict: true }),
+    json({ limit: "1kb", strict: true, inflate: false }),
     handle,
   );
   return router;

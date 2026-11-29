@@ -20,7 +20,8 @@ never request input. A missing or other user's ID has the same 404. Repeated mar
 preserve the first read time; marking unread clears it. Mark-all covers notices
 present at its publication point; subsequently delivered notices remain unread.
 No notice content, identity or creation timestamp changes. All routes are no-store,
-with bounded JSON bodies, normal-access authentication and existing request limits.
+with bounded JSON bodies, rejected compressed encodings, normal-access
+authentication and existing request limits.
 
 Both providers check current account, company lifecycle, credential-bound session,
 role/membership, first-login restriction and access expiry inside their operation.

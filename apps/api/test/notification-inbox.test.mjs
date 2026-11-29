@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { authFixture } from "./helpers/auth-fixture.mjs";
 import { createAuthorization } from "../dist/services/authorization.js";
 import {
@@ -329,6 +330,65 @@ for (const provider of ["json", "postgresql"]) {
         assert.equal(r.status, 200);
         assert.equal((await r.json()).data.total, 0);
       }
+    },
+  );
+  test(
+    `${provider}: compressed, oversized and unsupported inbox bodies are rejected before read state changes`,
+    options,
+    async (t) => {
+      const f = await fixture(t),
+        a = await f.add(),
+        tokens = await f.login(2),
+        actor = await f.actor(),
+        server = createApp({
+          sessions: f.auth,
+          notificationInbox: f.inbox,
+          logger() {},
+        }).listen(0, "127.0.0.1");
+      await once(server, "listening");
+      t.after(
+        () =>
+          new Promise((resolve, reject) =>
+            server.close((e) => (e ? reject(e) : resolve())),
+          ),
+      );
+      const base = `http://127.0.0.1:${server.address().port}/api/v1/notifications`,
+        headers = {
+          Authorization: `Bearer ${tokens.accessToken}`,
+          "Content-Type": "application/json",
+        };
+      for (const [path, method, body] of [
+        [`/${a.id}`, "PATCH", { read: true }],
+        ["/read-all", "POST", {}],
+      ]) {
+        const response = await fetch(base + path, {
+          method,
+          headers: { ...headers, "Content-Encoding": "gzip" },
+          body: gzipSync(JSON.stringify(body)),
+        });
+        assert.equal(response.status, 415);
+      }
+      assert.equal(
+        (
+          await fetch(base + `/${a.id}`, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({ read: true, extra: "x".repeat(2000) }),
+          })
+        ).status,
+        413,
+      );
+      assert.equal(
+        (
+          await fetch(base + `/${a.id}`, {
+            method: "PATCH",
+            headers: { ...headers, "Content-Type": "text/plain" },
+            body: '{"read":true}',
+          })
+        ).status,
+        415,
+      );
+      assert.equal((await f.inbox.list(actor, {})).unread, 1);
     },
   );
   if (provider === "json")
