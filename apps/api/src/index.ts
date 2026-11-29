@@ -49,9 +49,9 @@ import { createApplicationDecisions } from "./services/application-decisions.js"
 import { createNotifications } from "./services/notifications.js";
 import {
   createBusinessNotifications,
-  notificationEventId,
   curatedApplicationNotification,
 } from "./services/business-notifications.js";
+import { notificationEventId } from "./infrastructure/notification-event-id.js";
 import { createBusinessNotificationPump } from "./infrastructure/business-notification-pump.js";
 import { parseSessionConfiguration } from "./infrastructure/session-config.js";
 import { createAccessTokens } from "./infrastructure/access-tokens.js";
@@ -111,7 +111,10 @@ try {
   );
   const audit = createAudit(selectedStorage.audit, randomUUID);
   const notificationPump = createBusinessNotificationPump(
-    createBusinessNotifications(selectedStorage.businessNotificationSource),
+    createBusinessNotifications(
+      selectedStorage.businessNotificationSource,
+      notificationEventId,
+    ),
     logger,
   );
   const record = (input: Parameters<typeof audit.record>[0]) =>

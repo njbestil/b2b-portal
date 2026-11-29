@@ -25,10 +25,12 @@ import { createPostgresConfirmationRequests } from "../dist/infrastructure/postg
 import { createJsonCustomerConfirmations } from "../dist/infrastructure/json/customer-confirmations.js";
 import { createPostgresCustomerConfirmations } from "../dist/infrastructure/postgres-customer-confirmations.js";
 import {
-  businessNotificationRecords,
-  notificationEventId,
+  businessNotificationRecords as projectBusinessNotifications,
   notificationCursor,
 } from "../dist/services/business-notifications.js";
+import { notificationEventId } from "../dist/infrastructure/notification-event-id.js";
+const businessNotificationRecords = (context, time) =>
+  projectBusinessNotifications(context, time, notificationEventId);
 import { createBusinessNotificationPump } from "../dist/infrastructure/business-notification-pump.js";
 import { createJsonApplications } from "../dist/infrastructure/json/applications.js";
 import { createPostgresApplications } from "../dist/infrastructure/postgres-applications.js";

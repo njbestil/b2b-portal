@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type {
   NotificationContext,
   NotificationCursor,
@@ -50,13 +49,6 @@ const templates = {
   ],
 } as const;
 type Kind = keyof typeof templates;
-export function notificationEventId(key: string) {
-  const h = createHash("sha256")
-    .update("b2b.business-notification.v1\0")
-    .update(key)
-    .digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
 export function curatedApplicationNotification(
   input: NotificationInput,
 ): NotificationInput {
@@ -109,6 +101,7 @@ export function referencedNotificationUsers(
 export function businessNotificationRecords(
   context: NotificationContext,
   now: number,
+  eventId: (key: string) => string,
 ) {
   const { record: r, company, users, primarySalesId } = context;
   if (
@@ -162,7 +155,7 @@ export function businessNotificationRecords(
     events.push(
       checkedNotification({
         ...input,
-        id: notificationEventId(`${type}:${identity}:${userId}`),
+        id: eventId(`${type}:${identity}:${userId}`),
         targetType,
         targetId,
         createdAt: new Date(at).toISOString(),
@@ -307,6 +300,7 @@ export function businessNotificationRecords(
 }
 export function createBusinessNotifications(
   source: BusinessNotificationSource,
+  eventId: (key: string) => string,
   now = Date.now,
 ) {
   return {
@@ -320,7 +314,11 @@ export function createBusinessNotifications(
         )
           throw new NotificationError("storage_failed");
         for (const context of contexts)
-          for (const record of businessNotificationRecords(context, now()))
+          for (const record of businessNotificationRecords(
+            context,
+            now(),
+            eventId,
+          ))
             await sink.appendOnce(record);
       });
     },

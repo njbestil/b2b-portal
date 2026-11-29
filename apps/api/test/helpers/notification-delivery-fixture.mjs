@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createBusinessNotifications } from "../../dist/services/business-notifications.js";
+import { notificationEventId } from "../../dist/infrastructure/notification-event-id.js";
 import { createJsonNotifications } from "../../dist/infrastructure/json/notifications.js";
 import { createPostgresNotifications } from "../../dist/infrastructure/postgres-notifications.js";
 import { createJsonBusinessNotifications } from "../../dist/infrastructure/json/business-notifications.js";
@@ -14,7 +15,8 @@ export function notificationDelivery(f, provider) {
       provider === "json"
         ? createJsonBusinessNotifications(f.security, sink, f.now)
         : createPostgresBusinessNotifications(f.pool, f.now);
-  const make = (port = source) => createBusinessNotifications(port, f.now);
+  const make = (port = source) =>
+    createBusinessNotifications(port, notificationEventId, f.now);
   async function drain(service = make()) {
     let cursor = { kind: 0, after: null },
       pages = 0;
