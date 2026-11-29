@@ -2,6 +2,7 @@ import type { AuthenticatedPrincipal } from "./sessions.js";
 import { requireNormalAccess } from "./session-state.js";
 type Role = AuthenticatedPrincipal["role"];
 export const permissions = Object.freeze({
+  "audit.read": Object.freeze(["INTERNAL_ADMIN"]),
   "integration-transactions.retry": Object.freeze(["INTERNAL_ADMIN"]),
   "integration-transactions.read": Object.freeze(["INTERNAL_ADMIN"]),
   "diagnostics.read": Object.freeze(["INTERNAL_ADMIN"]),

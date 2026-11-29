@@ -34,6 +34,7 @@ import { createApp } from "./app.js";
 import { createCancellationStatus } from "./services/cancellation-status.js";
 import { randomUUID } from "node:crypto";
 import { createAudit } from "./services/audit.js";
+import { createAuditQuery } from "./services/audit-query.js";
 import { createLogin, createVerifiedLogin } from "./services/login.js";
 import { createApplications } from "./services/applications.js";
 import {
@@ -128,6 +129,7 @@ try {
     ? createErpHealthProbe(new MockErpAdapter(erpConfig))
     : undefined;
   const app = createApp({
+    auditQuery: createAuditQuery(selectedStorage.auditQuery),
     manualRetry:
       config.nodeEnv !== "production" && erpConfig
         ? selectedStorage.createManualRetry?.(

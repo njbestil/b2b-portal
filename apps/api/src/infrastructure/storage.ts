@@ -1,3 +1,6 @@
+import type { AuditQueryRepository } from "../repositories/audit-query.js";
+import { createPostgresAuditQuery } from "./postgres-audit-query.js";
+import { createJsonAuditQuery } from "./json/audit-query.js";
 import type { CustomerConfirmations } from "../repositories/customer-confirmations.js";
 import { createPostgresCustomerConfirmations } from "./postgres-customer-confirmations.js";
 import { createJsonCustomerConfirmations } from "./json/customer-confirmations.js";
@@ -102,6 +105,7 @@ import { createJsonApplications } from "./json/applications.js";
 import { recoverCancellationPublication } from "./json/cancellation-publication.js";
 
 export interface StorageRuntime {
+  readonly auditQuery: AuditQueryRepository;
   readonly createManualRetry?: (gateway: {
     send(
       request: import("./mock-submission-adapter.js").MockSubmissionRequest,
@@ -243,6 +247,7 @@ export async function selectStorage(
         internalNotes: createPostgresInternalNotes(postgres.pool),
         orderNotes: createPostgresOrderNotes(postgres.pool),
         audit: createPostgresAudit(postgres.pool),
+        auditQuery: createPostgresAuditQuery(postgres.pool),
         notifications: createPostgresNotifications(postgres.pool),
         applications: createPostgresApplications(postgres.pool),
         fulfillment: createPostgresFulfillment(postgres.pool),
@@ -362,6 +367,7 @@ export async function selectStorage(
     integrationMonitor: createUnavailableIntegrationMonitor(),
     databaseConfigured: options.postgres !== undefined,
     adminCompanies: createJsonAdminCompanies(security),
+    auditQuery: createJsonAuditQuery(security),
     invoices: createJsonInvoices(security),
     cancellationStatus: createJsonCancellationStatus(security),
     createOrderCancellation: (

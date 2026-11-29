@@ -1,3 +1,5 @@
+import { createAuditQueryRouter } from "./audit-query-route.js";
+import type { AuditQueryService } from "./services/audit-query.js";
 import { createCustomerConfirmationRouter } from "./customer-confirmation-route.js";
 import type { CustomerConfirmationService } from "./services/customer-confirmations.js";
 import { createInvoiceDocumentRouter } from "./invoice-document-route.js";
@@ -72,6 +74,7 @@ import { createOrderNotesRouter } from "./order-notes-route.js";
 import type { OrderNotesService } from "./services/order-notes.js";
 import type { InvoiceQueries } from "./services/invoices.js";
 interface AppOptions {
+  auditQuery?: AuditQueryService;
   manualRetry?: ManualRetry;
   orderCancellation?: import("./infrastructure/postgres-cancellation.js").OrderCancellation;
   fulfillment?: FulfillmentService;
@@ -122,6 +125,7 @@ export function createApp(options: AppOptions = {}) {
   app.use(requestLogging(logger));
   app.use(securityHeaders);
   app.use(createRequestGuard());
+  app.use(createAuditQueryRouter(options.sessions, options.auditQuery));
   app.use(createManualRetryRouter(options.sessions, options.manualRetry));
   app.use(
     createCancellationRouter(options.sessions, options.orderCancellation),
