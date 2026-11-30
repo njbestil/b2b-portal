@@ -3,12 +3,14 @@ import type {
   CustomerUserActor,
   CustomerUserRepository,
   ManagedCustomerUser,
+  CompanyDirectoryUser,
 } from "../repositories/customer-users.js";
 import type { LoginCredential } from "../repositories/authentication.js";
 import {
   checkedNewCustomerUser,
   customerUserId,
   CustomerUserError,
+  checkedCustomerUserPage,
 } from "../services/customer-users.js";
 import { SessionError } from "../services/session-state.js";
 import { customerUserActor } from "./customer-user-state.js";
@@ -88,6 +90,24 @@ export function createPostgresCustomerUsers(
     }
   }
   return {
+    list: (actor, input) => {
+      const p = checkedCustomerUserPage(input);
+      return run(actor, undefined, async (client) => {
+        await client.query("SET LOCAL statement_timeout='3s'");
+        const { rows } = await client.query<{
+          items: CompanyDirectoryUser[];
+          total: number;
+        }>(
+          `
+          WITH matching AS MATERIALIZED (
+            SELECT id,company_id AS "companyId",display_name AS "displayName",email,role,status,must_change_password AS "mustChangePassword" FROM users WHERE company_id=$1 AND role IN ('CUSTOMER_ADMIN','CUSTOMER_USER')
+          ), page AS (SELECT * FROM matching ORDER BY "displayName" COLLATE "C",id LIMIT $2 OFFSET $3)
+          SELECT (SELECT count(*)::integer FROM matching) AS total,COALESCE((SELECT jsonb_agg(p ORDER BY p."displayName" COLLATE "C",p.id) FROM page p),'[]'::jsonb) AS items`,
+          [actor.companyId, p.limit, p.offset],
+        );
+        return rows[0]!;
+      });
+    },
     create: (actor, value) => {
       const input = checkedNewCustomerUser(value);
       return run(actor, undefined, async (client) => {

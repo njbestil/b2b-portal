@@ -101,6 +101,21 @@ export function createCustomerUsersRouter(
                   "CUSTOMER_USER_UNAVAILABLE",
                   "Customer user operation could not be confirmed. Refresh user data.",
                 );
+  router.get(
+    "/api/v1/customer-users",
+    authorize("customer-users.manage", sessions),
+    async (request, response, next) => {
+      try {
+        if (!service) throw new CustomerUserError("unavailable");
+        sendSuccess(
+          response,
+          await service.list(actorFor(request), request.query),
+        );
+      } catch (e) {
+        next(error(e));
+      }
+    },
+  );
   for (const [path, create] of [
     ["/api/v1/customer-users", true],
     ["/api/v1/customer-users/:id/deactivate", false],
