@@ -1,7 +1,10 @@
 # Profile workspace
 
 Issue: #220 / B2B-097. The supplied ProfilePage design is connected at /profile
-for normal Customer Admin, Customer User, Sales Staff and Internal Admin accounts.
+for the design's supported Customer Admin, Customer User and Sales Staff workspaces.
+The self-scoped API also accepts Internal Admin under its existing profile.read
+permission; the supplied navigation does not expose a Profile destination for that
+workspace.
 Contact details and account security use separate submissions. Missing mobile is
 shown as empty and internal accounts identify their company context honestly.
 
