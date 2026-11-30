@@ -203,6 +203,7 @@ function CreateStaff({
   );
 }
 export function StaffPage({ client }: { client: AdminClient }) {
+  const tableCaptionId = useId();
   const [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     read = useCallback(
@@ -230,9 +231,14 @@ export function StaffPage({ client }: { client: AdminClient }) {
       {state.data && !state.busy && !state.error && (
         <>
           <section className="panel admin-ops-panel">
-            <div className="admin-ops-table">
+            <div
+              className="admin-ops-table"
+              role="region"
+              aria-labelledby={tableCaptionId}
+              tabIndex={0}
+            >
               <table>
-                <caption>Sales Staff directory</caption>
+                <caption id={tableCaptionId}>Sales Staff directory</caption>
                 <thead>
                   <tr>
                     <th scope="col">Staff member</th>

@@ -216,6 +216,7 @@ function CompanyDetails({
   );
 }
 export function CustomersPage({ client }: { client: AdminClient }) {
+  const tableCaptionId = useId();
   const [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     read = useCallback(
@@ -244,9 +245,14 @@ export function CustomersPage({ client }: { client: AdminClient }) {
       {state.data && !state.busy && !state.error && (
         <>
           <section className="panel admin-ops-panel">
-            <div className="admin-ops-table">
+            <div
+              className="admin-ops-table"
+              role="region"
+              aria-labelledby={tableCaptionId}
+              tabIndex={0}
+            >
               <table>
-                <caption>Customer directory</caption>
+                <caption id={tableCaptionId}>Customer directory</caption>
                 <thead>
                   <tr>
                     <th scope="col">Customer</th>
