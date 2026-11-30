@@ -39,7 +39,11 @@ export const barrier = () => {
   });
   return { promise, resolve };
 };
-export async function authFixture(t, provider = "json") {
+export async function authFixture(
+  t,
+  provider = "json",
+  databaseUrl = process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
+) {
   const directory = await fs.mkdtemp(join(tmpdir(), "b2b30-"));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const data = createDemoData(),
@@ -98,7 +102,7 @@ export async function authFixture(t, provider = "json") {
       );
   } else {
     const admin = new Client({
-      connectionString: process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
+      connectionString: databaseUrl,
     });
     await admin.connect();
     const schema = "b2b_password_" + randomUUID().replaceAll("-", "");
@@ -109,7 +113,7 @@ export async function authFixture(t, provider = "json") {
       await loadMigrations(new URL("../../migrations/", import.meta.url)),
     );
     const pool = new Pool({
-      connectionString: process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
+      connectionString: databaseUrl,
       options: `-c search_path=${schema}`,
       max: 8,
       query_timeout: 5000,
