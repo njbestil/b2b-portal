@@ -1,0 +1,92 @@
+.dashboard-toolbar,
+.dashboard-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-block: 1.5rem;
+}
+.dashboard-metric {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.dashboard-metric strong {
+  font-size: 2rem;
+}
+.dashboard-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.dashboard-orders,
+.dashboard-attention,
+.dashboard-context {
+  padding: 1.5rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.dashboard-table {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+.dashboard-table table {
+  min-inline-size: 40rem;
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.dashboard-table th,
+.dashboard-table td {
+  text-align: start;
+  padding: 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+.dashboard-table th[scope="row"] {
+  max-inline-size: 16rem;
+}
+.dashboard-table small,
+.dashboard-attention small {
+  display: block;
+  color: var(--content-subtle);
+}
+.dashboard-attention ul {
+  list-style: none;
+  padding: 0;
+}
+.dashboard-attention li {
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--border);
+}
+.dashboard-attention li a {
+  display: grid;
+  gap: 0.5rem;
+}
+.dashboard-context {
+  margin-block-start: 1.5rem;
+}
+.dashboard-context nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+@media (max-width: 75rem) {
+  .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 40rem) {
+  .dashboard-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

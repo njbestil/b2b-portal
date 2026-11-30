@@ -1,0 +1,212 @@
+import {
+  AuthError,
+  type SessionClient,
+  type SessionUser,
+} from "../authentication/session";
+import {
+  createApiTransport,
+  entityId,
+  object,
+  RemoteError,
+  safeText,
+  timestamp,
+  type ApiTransport,
+} from "../../shared/remote";
+import { historyStatuses, statusNames } from "../order-history/api";
+import { integrationStatuses } from "../admin-operations/api";
+export const metricDetails = {
+  activeCompanies: {
+    label: "Active companies",
+    hint: "Company status is Active",
+  },
+  pendingCompanies: {
+    label: "Pending companies",
+    hint: "Company status is Pending",
+  },
+  orders: {
+    label: "Portal orders",
+    hint: "All recorded dates, including drafts",
+  },
+  erpExceptions: {
+    label: "ERP exceptions",
+    hint: "Integration is Failed or Retrying",
+  },
+  companies: {
+    label: "Assigned customers",
+    hint: "Active companies with a current primary assignment",
+  },
+  openOrders: {
+    label: "Open orders",
+    hint: "Pending confirmation, Submitted, Confirmed or Fulfilling",
+  },
+  awaitingConfirmation: {
+    label: "Pending confirmation",
+    hint: "Current business status; review before deciding",
+  },
+  fulfillingOrders: {
+    label: "In fulfillment",
+    hint: "Business status is Fulfilling",
+  },
+  deliveredOrders: {
+    label: "Completed orders",
+    hint: "Business status is Delivered, all recorded dates",
+  },
+};
+export type MetricKey = keyof typeof metricDetails;
+export type DashboardOrder = {
+  id: string;
+  companyId: string;
+  companyName: string;
+  orderNumber: string | null;
+  createdAt: string;
+  status: string;
+  integrationStatus: string;
+};
+export type DashboardData = {
+  observedAt: string;
+  scope: "company" | "assigned_companies" | "portal";
+  companyId: string | null;
+  metrics: { key: MetricKey; value: number }[];
+  recent: DashboardOrder[];
+  attention: DashboardOrder[];
+};
+export function dashboardOrderLink(
+  role: string,
+  row: Pick<DashboardOrder, "id" | "companyId">,
+) {
+  if (!entityId(row.id) || !entityId(row.companyId))
+    throw new RemoteError("invalid");
+  if (role === "INTERNAL_ADMIN")
+    return (
+      "/orders?" +
+      new URLSearchParams({ companyId: row.companyId, orderId: row.id })
+    );
+  if (role === "SALES_STAFF")
+    return `/customers/${row.companyId}/orders/${row.id}`;
+  if (["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(role))
+    return "/orders/history/" + row.id;
+  throw new RemoteError("forbidden");
+}
+export function dashboardData(v: unknown, u: SessionUser): DashboardData {
+  const admin = u.role === "INTERNAL_ADMIN",
+    sales = u.role === "SALES_STAFF",
+    customer = ["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(u.role),
+    scope = admin ? "portal" : sales ? "assigned_companies" : "company",
+    company = customer ? u.companyId : null;
+  const keys: MetricKey[] = admin
+    ? ["activeCompanies", "pendingCompanies", "orders", "erpExceptions"]
+    : sales
+      ? ["companies", "openOrders", "awaitingConfirmation", "erpExceptions"]
+      : [
+          "openOrders",
+          "fulfillingOrders",
+          "awaitingConfirmation",
+          "deliveredOrders",
+        ];
+  if (
+    !object(v) ||
+    !timestamp(v.observedAt) ||
+    v.scope !== scope ||
+    v.companyId !== company ||
+    !Array.isArray(v.metrics) ||
+    v.metrics.length !== 4
+  )
+    throw new RemoteError("unavailable");
+  const metrics = v.metrics.map((m, i) => {
+    if (
+      !object(m) ||
+      m.key !== keys[i] ||
+      !Number.isSafeInteger(m.value) ||
+      (m.value as number) < 0
+    )
+      throw new RemoteError("unavailable");
+    return { key: keys[i]!, value: m.value as number };
+  });
+  const list = (raw: unknown, max: number, attention = false) => {
+    if (!Array.isArray(raw) || raw.length > max)
+      throw new RemoteError("unavailable");
+    const rows = raw.map((r) => {
+      if (
+        !object(r) ||
+        !entityId(r.id) ||
+        !entityId(r.companyId) ||
+        (customer && r.companyId !== company) ||
+        !safeText(r.companyName, 256) ||
+        !(r.orderNumber === null || safeText(r.orderNumber, 256)) ||
+        !timestamp(r.createdAt) ||
+        !historyStatuses.includes(
+          r.status as (typeof historyStatuses)[number],
+        ) ||
+        !integrationStatuses.includes(
+          r.integrationStatus as (typeof integrationStatuses)[number],
+        ) ||
+        (attention &&
+          r.status !== "PENDING_CUSTOMER_CONFIRMATION" &&
+          !["FAILED", "RETRYING"].includes(r.integrationStatus as string))
+      )
+        throw new RemoteError("unavailable");
+      return {
+        id: r.id,
+        companyId: r.companyId,
+        companyName: r.companyName,
+        orderNumber: r.orderNumber,
+        createdAt: r.createdAt,
+        status: r.status as string,
+        integrationStatus: r.integrationStatus as string,
+      };
+    });
+    if (new Set(rows.map((r) => r.id)).size !== rows.length)
+      throw new RemoteError("unavailable");
+    return rows;
+  };
+  return {
+    observedAt: v.observedAt,
+    scope,
+    companyId: company,
+    metrics,
+    recent: list(v.recent, 6),
+    attention: list(v.attention, 5, true),
+  };
+}
+export { statusNames };
+export class DashboardClient {
+  private transport: ApiTransport;
+  constructor(
+    session: SessionClient,
+    private user: SessionUser,
+    transport?: ApiTransport,
+  ) {
+    this.transport =
+      transport ??
+      createApiTransport(async (p, i) => {
+        try {
+          return await session.request(p, i);
+        } catch (e) {
+          if (
+            e instanceof AuthError &&
+            ["session", "restricted"].includes(e.code)
+          )
+            throw new RemoteError("session");
+          throw e;
+        }
+      });
+  }
+  async read(s: AbortSignal) {
+    const customer = ["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(
+      this.user.role,
+    );
+    if (
+      this.user.mustChangePassword ||
+      !entityId(this.user.id) ||
+      !(
+        customer || ["INTERNAL_ADMIN", "SALES_STAFF"].includes(this.user.role)
+      ) ||
+      (customer ? !entityId(this.user.companyId) : this.user.companyId !== null)
+    )
+      throw new RemoteError("forbidden");
+    return dashboardData(
+      await this.transport({ path: "/api/v1/dashboard", method: "GET" }, s),
+      this.user,
+    );
+  }
+}

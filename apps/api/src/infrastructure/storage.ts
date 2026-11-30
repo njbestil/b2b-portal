@@ -7,6 +7,9 @@ import { createPostgresNotificationInbox } from "./postgres-notification-inbox.j
 import { createJsonNotificationInbox } from "./json/notification-inbox.js";
 import { createPostgresAuditQuery } from "./postgres-audit-query.js";
 import { createJsonAuditQuery } from "./json/audit-query.js";
+import type { DashboardRepository } from "../repositories/dashboard.js";
+import { createPostgresDashboard } from "./postgres-dashboard.js";
+import { createJsonDashboard } from "./json/dashboard.js";
 import type { CustomerConfirmations } from "../repositories/customer-confirmations.js";
 import { createPostgresCustomerConfirmations } from "./postgres-customer-confirmations.js";
 import { createJsonCustomerConfirmations } from "./json/customer-confirmations.js";
@@ -130,6 +133,7 @@ export interface StorageRuntime {
   readonly integrationMonitor: IntegrationMonitorRepository;
   readonly fulfillment: FulfillmentRepository;
   readonly databaseConfigured: boolean;
+  readonly dashboard: DashboardRepository;
   readonly databaseHealth?: HealthProbe;
   readonly createOrderSubmission?: (
     source: import("../repositories/catalog-sync.js").CatalogSource,
@@ -256,6 +260,7 @@ export async function selectStorage(
         customerUsers: createPostgresCustomerUsers(postgres.pool),
         salesAssignments,
         repositories: createPostgresRepositories(postgres.pool),
+        dashboard: createPostgresDashboard(postgres.pool),
         authentication: createPostgresAuthentication(postgres.pool),
         internalNotes: createPostgresInternalNotes(postgres.pool),
         orderNotes: createPostgresOrderNotes(postgres.pool),
@@ -402,6 +407,7 @@ export async function selectStorage(
     passwordResets,
     salesAssignments,
     repositories: createJsonRepositories(store),
+    dashboard: createJsonDashboard(security),
     authentication: createJsonAuthentication(store),
     internalNotes: createJsonInternalNotes(options.jsonDirectory, security),
     orderNotes: createJsonOrderNotes(security),

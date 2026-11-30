@@ -1,4 +1,5 @@
 import { createSelfProfile } from "./services/self-profile.js";
+import { createDashboard } from "./services/dashboard.js";
 import { createCustomerConfirmations } from "./services/customer-confirmations.js";
 import { createInvoiceDocuments } from "./services/invoice-documents.js";
 import { createMockInvoiceDocuments } from "./infrastructure/mock-invoice-documents.js";
@@ -207,6 +208,7 @@ try {
       selectedStorage.customerConfirmations,
       record,
     ),
+    dashboard: createDashboard(selectedStorage.dashboard),
     adminCompanies: selectedStorage.adminCompanies,
     invoices: createInvoiceQueries(
       selectedStorage.invoices,
