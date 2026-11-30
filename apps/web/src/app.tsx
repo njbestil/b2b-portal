@@ -54,6 +54,7 @@ import { AdminEntry } from "./features/admin-operations/AdminEntry";
 import { ApplicationReviewEntry } from "./features/application-review/ReviewPage";
 import type { ReviewAdapter } from "./features/application-review/api";
 import { CompanyEntry } from "./features/company-profile/CompanyPage";
+import { CompanyUsersEntry } from "./features/company-users/UsersPage";
 import type { CompanyAdapter } from "./features/company-profile/api";
 import { AddressEntry } from "./features/delivery-addresses/AddressPage";
 import { CancellationEntry } from "./features/cancellations/CancellationPage";
@@ -231,6 +232,8 @@ function AppRoutes({
                 <ApplicationReviewEntry adapter={applicationReview} />
               ) : page.path === "/company" ? (
                 <CompanyEntry adapter={companyProfile} />
+              ) : page.path === "/users" ? (
+                <CompanyUsersEntry />
               ) : (
                 <FeaturePlaceholder page={page} />
               )

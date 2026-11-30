@@ -4,6 +4,7 @@ import type {
   CustomerUserActor,
   CustomerUserRepository,
   ManagedCustomerUser,
+  CompanyDirectoryUser,
 } from "../../repositories/customer-users.js";
 import type { JsonUser } from "./models.js";
 import type { JsonSecurityCoordinator } from "./security.js";
@@ -14,6 +15,7 @@ import {
   checkedNewCustomerUser,
   customerUserId,
   CustomerUserError,
+  checkedCustomerUserPage,
 } from "../../services/customer-users.js";
 import { SessionError } from "../../services/session-state.js";
 const view = (row: JsonUser): ManagedCustomerUser => ({
@@ -67,6 +69,32 @@ export function createJsonCustomerUsers(
     return { users, rows };
   }
   return {
+    list: (actor, input) =>
+      run(async () => {
+        const p = checkedCustomerUserPage(input),
+          { users } = await state(actor);
+        const matching = users
+          .filter(
+            (u) =>
+              u.companyId === actor.companyId &&
+              ["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(u.role),
+          )
+          .sort(
+            (a, b) =>
+              Buffer.compare(
+                Buffer.from(a.displayName),
+                Buffer.from(b.displayName),
+              ) || a.id.localeCompare(b.id),
+          );
+        const items = matching.slice(p.offset, p.offset + p.limit).map((u) => ({
+          ...view(u),
+          role: u.role as CompanyDirectoryUser["role"],
+          status: u.status as CompanyDirectoryUser["status"],
+          mustChangePassword: u.mustChangePassword ?? null,
+        }));
+        await state(actor);
+        return { items, total: matching.length };
+      }),
     create: (actor, value) =>
       run(async () => {
         const input = checkedNewCustomerUser(value),

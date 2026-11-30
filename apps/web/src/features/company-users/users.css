@@ -1,0 +1,53 @@
+.company-users-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.company-users-panel {
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.company-users-table-wrap {
+  position: relative;
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+.company-users-table-wrap:focus-visible {
+  outline-offset: -0.2rem;
+}
+.company-users-table {
+  inline-size: 100%;
+  min-inline-size: 46rem;
+}
+.company-users-table td {
+  overflow-wrap: anywhere;
+  max-inline-size: 20rem;
+}
+.company-users-create {
+  margin-block: 1.5rem;
+}
+.company-users-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+.company-users-create h2 {
+  margin-block-end: 1rem;
+}
+.company-users-dialog {
+  inline-size: min(32rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  color: var(--content);
+  background: var(--surface);
+}
+.company-users-dialog::backdrop {
+  background: #082b2780;
+}
+.company-users-dialog h2 {
+  margin-block-end: 1rem;
+}

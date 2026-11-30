@@ -110,6 +110,46 @@ async function data(response, status = 200) {
   return (await response.json()).data;
 }
 for (const provider of ["json", "postgresql"]) {
+  test(
+    `${provider}: directory refuses access expired while waiting for its provider lock`,
+    {
+      skip:
+        provider === "postgresql" &&
+        !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
+    },
+    async (t) => {
+      const f = await fixture(t, provider),
+        actor = await f.actor(),
+        entered = barrier(),
+        release = barrier();
+      let lock;
+      if (provider === "json")
+        lock = f.security.run(async () => {
+          entered.resolve();
+          await release.promise;
+        });
+      else {
+        const client = await f.pool.connect();
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [
+          actor.userId,
+        ]);
+        lock = release.promise.then(async () => {
+          await client.query("ROLLBACK");
+          client.release();
+        });
+        entered.resolve();
+      }
+      t.after(() => release.resolve());
+      await entered.promise;
+      const pending = f.manage.list(actor, {});
+      const rejection = assert.rejects(pending);
+      f.clock.value = Date.parse(actor.accessExpiresAt) + 1;
+      release.resolve();
+      await lock;
+      await rejection;
+    },
+  );
   const opts = {
     skip:
       provider === "postgresql" && !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL

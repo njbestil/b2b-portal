@@ -3,6 +3,8 @@ import type {
   CustomerUserRepository,
   ManagedCustomerUser,
   NewCustomerUser,
+  CustomerUserPage,
+  CompanyDirectoryUser,
 } from "../repositories/customer-users.js";
 import type { AuditInput } from "../repositories/audit.js";
 import { requirePermission, type AuthorizedActor } from "./authorization.js";
@@ -32,6 +34,59 @@ const safeText = (value: unknown, limit: number): value is string =>
     const n = c.codePointAt(0)!;
     return n < 32 || (n >= 127 && n <= 159) || (n >= 0xd800 && n <= 0xdfff);
   });
+export function checkedCustomerUserPage(value: unknown): CustomerUserPage {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    Object.keys(value).some((k) => !["offset", "limit"].includes(k))
+  )
+    throw new CustomerUserError("invalid_input");
+  const p = value as Record<string, unknown>;
+  const integer = (v: unknown, fallback: number, min: number, max: number) => {
+    if (v === undefined) return fallback;
+    if (typeof v === "string" && /^(0|[1-9]\d{0,5})$/.test(v)) v = Number(v);
+    if (typeof v !== "number" || !Number.isSafeInteger(v) || v < min || v > max)
+      throw new CustomerUserError("invalid_input");
+    return v;
+  };
+  return {
+    offset: integer(p.offset, 0, 0, 100000),
+    limit: integer(p.limit, 20, 1, 100),
+  };
+}
+function directoryUser(
+  row: CompanyDirectoryUser,
+  companyId: string,
+): CompanyDirectoryUser {
+  if (
+    !row ||
+    row.companyId !== companyId ||
+    !safeText(row.displayName, 160) ||
+    !["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(row.role) ||
+    !["PENDING", "ACTIVE", "SUSPENDED", "REJECTED", "DEACTIVATED"].includes(
+      row.status,
+    ) ||
+    !(
+      row.email === null ||
+      (safeText(row.email, 254) && normalizedEmail(row.email) === row.email)
+    ) ||
+    !(
+      row.mustChangePassword === null ||
+      typeof row.mustChangePassword === "boolean"
+    )
+  )
+    throw new CustomerUserError("unavailable");
+  return {
+    id: customerUserId(row.id),
+    companyId,
+    displayName: row.displayName,
+    email: row.email,
+    role: row.role,
+    status: row.status,
+    mustChangePassword: row.mustChangePassword,
+  };
+}
 export function checkedNewCustomerUser(
   input: NewCustomerUser,
 ): NewCustomerUser {
@@ -118,6 +173,26 @@ export function createCustomerUsers(
     }
   }
   return {
+    async list(actor: AuthorizedActor, input: unknown) {
+      const who = identity(actor),
+        p = checkedCustomerUserPage(input),
+        page = await repository.list(who, p);
+      if (
+        !page ||
+        !Array.isArray(page.items) ||
+        page.items.length > p.limit ||
+        !Number.isSafeInteger(page.total) ||
+        page.total < 0 ||
+        (page.items.length > 0 && p.offset + page.items.length > page.total) ||
+        new Set(page.items.map((r) => r.id)).size !== page.items.length
+      )
+        throw new CustomerUserError("unavailable");
+      return {
+        items: page.items.map((r) => directoryUser(r, who.companyId)),
+        total: page.total,
+        ...p,
+      };
+    },
     async create(actor: AuthorizedActor, value: unknown, requestId: string) {
       const who = identity(actor);
       if (
