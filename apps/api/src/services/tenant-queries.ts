@@ -73,7 +73,7 @@ const orderView = (row: OrderSummary) => ({
   status: row.status,
   integrationStatus: row.integrationStatus,
 });
-function historyView(row: OrderHistoryRecord) {
+export function historyView(row: OrderHistoryRecord) {
   let snapshot = null;
   if (row.snapshot !== null) {
     try {

@@ -1,0 +1,68 @@
+.admin-order-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+  margin-block: 1.5rem;
+}
+.admin-order-filters > * {
+  min-inline-size: 0;
+}
+.admin-orders-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.admin-order-detail,
+.admin-order-list {
+  padding: 1.5rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.admin-order-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.admin-order-list a {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--border);
+  text-decoration: none;
+}
+.admin-order-list a[aria-current] {
+  border-inline-start: 3px solid var(--action);
+  padding-inline-start: 0.75rem;
+  background: var(--surface-accent);
+}
+.admin-order-detail small {
+  display: block;
+}
+.admin-order-list nav,
+.admin-order-company-pages {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-block: 1rem;
+}
+.admin-order-table {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+.admin-order-table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.admin-order-table th,
+.admin-order-table td {
+  padding: 0.75rem;
+  text-align: start;
+  border-block-end: 1px solid var(--border);
+}
+@media (max-width: 64rem) {
+  .admin-orders-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

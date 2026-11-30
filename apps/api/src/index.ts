@@ -1,3 +1,4 @@
+import { createAdminOrders } from "./services/admin-orders.js";
 import { createSelfProfile } from "./services/self-profile.js";
 import { createCustomerConfirmations } from "./services/customer-confirmations.js";
 import { createInvoiceDocuments } from "./services/invoice-documents.js";
@@ -208,6 +209,7 @@ try {
       record,
     ),
     adminCompanies: selectedStorage.adminCompanies,
+    adminOrders: createAdminOrders(selectedStorage.adminOrders),
     invoices: createInvoiceQueries(
       selectedStorage.invoices,
       selectedStorage.repositories.companies,
