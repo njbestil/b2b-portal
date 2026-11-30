@@ -20,6 +20,7 @@ import {
   UnavailablePage,
 } from "./shell/pages";
 import { Brand, WorkspaceLayout } from "./shell/WorkspaceLayout";
+import { DashboardEntry } from "./features/dashboard/DashboardPage";
 
 function readPreference(key: string): string | null {
   try {
@@ -210,7 +211,11 @@ function AppRoutes({
               !canViewPage(role, page) ? (
                 <UnavailablePage />
               ) : page.path === "/dashboard" ? (
-                <Dashboard role={role} preview={!user} />
+                user ? (
+                  <DashboardEntry />
+                ) : (
+                  <Dashboard role={role} preview />
+                )
               ) : page.path === "/orders" &&
                 (role === "Customer Admin" || role === "Customer User") ? (
                 <DraftEntry />
