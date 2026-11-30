@@ -135,7 +135,7 @@ test("unknown role values never validate as a preview role", () => {
   }
 });
 
-test("route placeholders preserve semantic landmarks, a skip link, and active location", () => {
+test("connected Users route preserves landmarks and keeps preview personas outside account actions", () => {
   const html = render("/users");
   assert.match(html, /href="#main-content"/);
   assert.match(html, /<main id="main-content" tabindex="-1">/);
@@ -143,8 +143,11 @@ test("route placeholders preserve semantic landmarks, a skip link, and active lo
   assert.match(html, /aria-current="page"[^>]*href="\/users"/);
   assert.match(
     html,
-    /Business data and actions will be connected in their own issues/,
+    /Sign in with a Customer Admin account to manage company users/,
   );
+  assert.match(html, /href="\/login"[^>]*>Sign in<\/a>/);
+  assert.ok(!html.includes("Create Customer User"));
+  assert.ok(!html.includes("Confirm deactivation"));
   assert.ok(!html.includes("Save changes"));
   assert.ok(!html.includes("PO-24801"));
 });
