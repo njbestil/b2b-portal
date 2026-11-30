@@ -1,3 +1,4 @@
+import { createSelfProfile } from "./services/self-profile.js";
 import { createCustomerConfirmations } from "./services/customer-confirmations.js";
 import { createInvoiceDocuments } from "./services/invoice-documents.js";
 import { createMockInvoiceDocuments } from "./infrastructure/mock-invoice-documents.js";
@@ -139,6 +140,12 @@ try {
     ? createErpHealthProbe(new MockErpAdapter(erpConfig))
     : undefined;
   const app = createApp({
+    selfProfile: createSelfProfile(
+      selectedStorage.selfProfile,
+      verifyPassword,
+      hashPassword,
+      record,
+    ),
     notificationInbox: createNotificationInbox(
       selectedStorage.notificationInbox,
     ),

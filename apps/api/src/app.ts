@@ -1,3 +1,5 @@
+import { createSelfProfileRouter } from "./self-profile-route.js";
+import type { SelfProfileService } from "./services/self-profile.js";
 import { createAuditQueryRouter } from "./audit-query-route.js";
 import { createNotificationInboxRouter } from "./notification-inbox-route.js";
 import type { NotificationInboxService } from "./services/notification-inbox.js";
@@ -76,6 +78,7 @@ import { createOrderNotesRouter } from "./order-notes-route.js";
 import type { OrderNotesService } from "./services/order-notes.js";
 import type { InvoiceQueries } from "./services/invoices.js";
 interface AppOptions {
+  selfProfile?: SelfProfileService;
   notificationInbox?: NotificationInboxService;
   auditQuery?: AuditQueryService;
   manualRetry?: ManualRetry;
@@ -128,6 +131,7 @@ export function createApp(options: AppOptions = {}) {
   app.use(requestLogging(logger));
   app.use(securityHeaders);
   app.use(createRequestGuard());
+  app.use(createSelfProfileRouter(options.sessions, options.selfProfile));
   app.use(createAuditQueryRouter(options.sessions, options.auditQuery));
   app.use(
     createNotificationInboxRouter(options.sessions, options.notificationInbox),

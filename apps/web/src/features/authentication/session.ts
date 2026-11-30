@@ -132,6 +132,17 @@ export class SessionClient {
     this.#now = now;
   }
   snapshot = () => this.#user;
+  /** Update presentation only after a validated self-profile response. */
+  updateSelfLabel(expected: SessionUser, displayName: string) {
+    if (
+      this.#user !== expected ||
+      !displayName.trim() ||
+      displayName.length > 160
+    )
+      return;
+    this.#user = { ...this.#user, displayName };
+    for (const listener of this.#listeners) listener();
+  }
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
     return () => {
