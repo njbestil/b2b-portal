@@ -276,12 +276,16 @@ function UsersPage({
     [creating, setCreating] = useState(false),
     [target, setTarget] = useState<CompanyUser | null>(null),
     [message, setMessage] = useState(""),
+    status = useRef<HTMLParagraphElement>(null),
     read = useCallback(
       (s: AbortSignal) => client.list(offset, s),
       [client, offset],
     ),
     { state, model, reload } = useRemote(read),
     busy = state.busy || state.needsReload;
+  useEffect(() => {
+    if (message && !state.busy) status.current?.focus();
+  }, [message, state.busy]);
   async function create(input: NewUser) {
     setMessage("");
     const saved = await model.write(async (_data, s) => {
@@ -330,7 +334,7 @@ function UsersPage({
         You can create Customer Users only. Customer Admin accounts and other
         companies are outside these management actions.
       </p>
-      <p role="status">
+      <p role="status" ref={status} tabIndex={-1}>
         {state.busy
           ? "Loading or updating company users…"
           : message ||
