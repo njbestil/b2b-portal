@@ -26,7 +26,7 @@ import { createJsonConfirmationRequests } from "../../dist/infrastructure/json/c
 import { createPostgresConfirmationRequests } from "../../dist/infrastructure/postgres-confirmation-requests.js";
 import { createJsonCustomerConfirmations } from "../../dist/infrastructure/json/customer-confirmations.js";
 import { createPostgresCustomerConfirmations } from "../../dist/infrastructure/postgres-customer-confirmations.js";
-export async function salesFixture(t, provider) {
+export async function salesFixture(t, provider, configure = () => ({})) {
   const f = await businessFixture(t, provider),
     sql = provider === "postgresql",
     store = sql ? f.pool : f.security;
@@ -126,6 +126,7 @@ export async function salesFixture(t, provider) {
     customerConfirmations: f.decisions,
     logger() {},
   };
+  Object.assign(f.options, await configure(f));
   const server = createApp(f.options).listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(
