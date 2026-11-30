@@ -1,4 +1,3 @@
-import { createPortalConfigurationRouter } from "./portal-configuration-route.js";
 import { createSelfProfileRouter } from "./self-profile-route.js";
 import type { SelfProfileService } from "./services/self-profile.js";
 import { createAuditQueryRouter } from "./audit-query-route.js";
@@ -45,6 +44,7 @@ import { createTenantRouter } from "./tenant-route.js";
 import type { RepositoryPorts } from "./repositories/index.js";
 import { createAdminCompaniesRouter } from "./admin-companies-route.js";
 import type { AdminCompanyRepository } from "./repositories/admin-companies.js";
+import { createPortalConfigurationRouter } from "./portal-configuration-route.js";
 import { createDiagnosticsRouter } from "./diagnostics-route.js";
 import type { DiagnosticsService } from "./services/diagnostics.js";
 import { createAccountStatusRouter } from "./account-status-route.js";
@@ -132,9 +132,6 @@ export function createApp(options: AppOptions = {}) {
   app.use(requestLogging(logger));
   app.use(securityHeaders);
   app.use(createRequestGuard());
-  app.use(
-    createPortalConfigurationRouter(options.sessions, options.diagnostics),
-  );
   app.use(createSelfProfileRouter(options.sessions, options.selfProfile));
   app.use(createAuditQueryRouter(options.sessions, options.auditQuery));
   app.use(
@@ -167,6 +164,9 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(createAdminCompaniesRouter(options.sessions, options.adminCompanies));
   app.use(createDiagnosticsRouter(options.sessions, options.diagnostics));
+  app.use(
+    createPortalConfigurationRouter(options.sessions, options.diagnostics),
+  );
   app.use(
     createIntegrationMonitorRouter(
       options.sessions,

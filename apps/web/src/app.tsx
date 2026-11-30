@@ -1,8 +1,8 @@
-import { ConfigurationEntry } from "./features/portal-configuration/ConfigurationPage";
 import { ProfileEntry } from "./features/profile/ProfilePage";
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
 import { NotificationsEntry } from "./features/notifications/NotificationsPage";
 import { ConfirmationEntry } from "./features/customer-confirmations/ConfirmationPage";
+import { ConfigurationEntry } from "./features/portal-configuration/ConfigurationPage";
 import { InvoiceEntry } from "./features/invoices/InvoicePage";
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router";
