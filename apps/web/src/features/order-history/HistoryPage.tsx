@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -57,6 +58,7 @@ export function OrderTimeline({ order }: { order: HistoryDetail }) {
 }
 export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
   const s = order.snapshot;
+  const itemsCaptionId = useId();
   return (
     <>
       <div className="history-title">
@@ -100,9 +102,14 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
               </dd>
             </div>
           </dl>
-          <div className="history-table">
+          <div
+            className="history-table"
+            role="region"
+            aria-labelledby={itemsCaptionId}
+            tabIndex={0}
+          >
             <table>
-              <caption>Items at submission</caption>
+              <caption id={itemsCaptionId}>Items at submission</caption>
               <thead>
                 <tr>
                   <th scope="col">Product</th>
