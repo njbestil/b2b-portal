@@ -1,6 +1,52 @@
 # B2B Portal
 
-An npm monorepo for the B2B Portal web app, API, Mock ERP, and shared packages.
+A wholesale ordering demo for customer buyers, assigned Sales staff, and
+Internal Admins. Customers browse account pricing and manage orders. Sales can
+prepare assisted drafts for customer review. Internal Admins review applications,
+inspect orders, and monitor integrations.
+
+## Demo walkthrough
+
+1. Follow the [local developer guide](docs/local-development.md) to start the web
+   app, Portal API, and Mock ERP with an isolated demo dataset. Follow the
+   [demo data guide](docs/demo-data.md) to provision local demo accounts.
+2. Sign in as a customer and open **Products**. Search by name or SKU, compare
+   account prices and selling units, and build a draft with a delivery address.
+3. Sign in as assigned Sales and prepare an assisted draft for the customer.
+   Open the customer confirmation from its existing workflow and review the
+   saved items before deciding. Use the PostgreSQL setup for submission through
+   Mock ERP. See the [verified critical journeys](docs/critical-end-to-end.md).
+4. Sign in as Internal Admin and inspect **Orders**, **ERP Integrations**, or
+   **Configuration**. Company selection and order status help distinguish
+   the business record from its ERP handoff.
+
+## Architecture and demo limits
+
+The React app calls the Express Portal API through the local Vite proxy. The API
+enforces session, role, company, and Sales assignment scope before reaching its
+repositories. The API alone calls Mock ERP over HTTP. Mock ERP supplies synthetic
+catalogue, order, fulfillment, cancellation, and invoice data.
+
+PostgreSQL is preferred when configured and ready at startup. Otherwise the API
+selects JSON for that process. JSON needs an explicitly populated directory and
+one online writer process. It supports catalogue, drafts and supported assisted
+order review flows. The end-to-end submission journey uses PostgreSQL.
+See [storage selection](docs/adr/002-startup-storage-selection.md) and
+[JSON storage](docs/json-storage.md).
+
+Mock ERP has a normal acceptance path, transient failures such as service
+unavailability or timeout, and business rejections such as credit hold or
+insufficient stock. The [scenario guide](docs/mock-erp-failures.md) explains how
+the test harness selects outcomes, and [integration verification](docs/erp-integration-tests.md)
+describes how to run the relevant checks locally.
+
+## Portfolio screenshots
+
+These screens were captured from a local demo using synthetic records.
+
+![Customer catalogue showing account prices, selling units and availability](docs/screenshots/customer-catalog.png)
+
+![Company profile showing editable portal contacts and a read-only commercial account panel](docs/screenshots/company-account.png)
 
 For a fresh local environment, follow [the local developer guide](docs/local-development.md):
 native Web/API/Mock ERP, explicit disposable JSON seed, optional Docker Compose
@@ -261,8 +307,6 @@ explicitly use the root ignore file, including when run from a workspace directo
 TypeScript is pinned to 6.0.3 to stay within the supported range of
 `typescript-eslint` 8.72.1 (`>=4.8.4 <6.1.0`). Keep those dependencies compatible
 when upgrading; use `npm ci` to install the committed lockfile.
-
-ERP scenarios and application workflows belong to later issues.
 
 The API's initial company/user/catalog/order repository contracts and injected
 application query services are documented in [the API README](apps/api/README.md).
