@@ -9,8 +9,8 @@ import { createJsonOrderDrafts } from "../../dist/infrastructure/json/order-draf
 import { createPostgresOrderDrafts } from "../../dist/infrastructure/postgres-order-drafts.js";
 import { createMockCustomerCatalogSource } from "../../dist/infrastructure/mock-customer-catalog-adapter.js";
 import { createApp as createMock } from "../../../mock-erp/dist/app.js";
-export async function businessFixture(t, provider) {
-  const f = await authFixture(t, provider);
+export async function businessFixture(t, provider, databaseUrl) {
+  const f = await authFixture(t, provider, databaseUrl);
   for (let i = 0; i < f.data.users.length; i++)
     await f.setUser({ mustChangePassword: false }, i);
   const cid = f.data.companies[0].id,
