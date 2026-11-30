@@ -1,3 +1,6 @@
+import type { AdminOrderRepository } from "../repositories/admin-orders.js";
+import { createPostgresAdminOrders } from "./postgres-admin-orders.js";
+import { createJsonAdminOrders } from "./json/admin-orders.js";
 import type { SelfProfileRepository } from "../repositories/self-profile.js";
 import { createPostgresSelfProfile } from "./postgres-self-profile.js";
 import { createJsonSelfProfile } from "./json/self-profile.js";
@@ -114,6 +117,7 @@ import { createJsonApplications } from "./json/applications.js";
 import { recoverCancellationPublication } from "./json/cancellation-publication.js";
 
 export interface StorageRuntime {
+  readonly adminOrders: AdminOrderRepository;
   readonly selfProfile: SelfProfileRepository;
   readonly notificationInbox: NotificationInboxRepository;
   readonly auditQuery: AuditQueryRepository;
@@ -253,6 +257,7 @@ export async function selectStorage(
         ),
         salesStaff: createPostgresSalesStaff(postgres.pool),
         selfProfile: createPostgresSelfProfile(postgres.pool),
+        adminOrders: createPostgresAdminOrders(postgres.pool),
         customerUsers: createPostgresCustomerUsers(postgres.pool),
         salesAssignments,
         repositories: createPostgresRepositories(postgres.pool),
@@ -398,6 +403,7 @@ export async function selectStorage(
     adminSalesAssignments: createJsonAdminSalesAssignments(security),
     salesStaff: createJsonSalesStaff(security),
     selfProfile: createJsonSelfProfile(security),
+    adminOrders: createJsonAdminOrders(security),
     customerUsers: createJsonCustomerUsers(security),
     passwordResets,
     salesAssignments,

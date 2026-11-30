@@ -1,3 +1,5 @@
+import { createAdminOrdersRouter } from "./admin-orders-route.js";
+import type { AdminOrders } from "./services/admin-orders.js";
 import { createSelfProfileRouter } from "./self-profile-route.js";
 import type { SelfProfileService } from "./services/self-profile.js";
 import { createAuditQueryRouter } from "./audit-query-route.js";
@@ -79,6 +81,7 @@ import { createOrderNotesRouter } from "./order-notes-route.js";
 import type { OrderNotesService } from "./services/order-notes.js";
 import type { InvoiceQueries } from "./services/invoices.js";
 interface AppOptions {
+  adminOrders?: AdminOrders;
   selfProfile?: SelfProfileService;
   notificationInbox?: NotificationInboxService;
   auditQuery?: AuditQueryService;
@@ -132,6 +135,7 @@ export function createApp(options: AppOptions = {}) {
   app.use(requestLogging(logger));
   app.use(securityHeaders);
   app.use(createRequestGuard());
+  app.use(createAdminOrdersRouter(options.sessions, options.adminOrders));
   app.use(createSelfProfileRouter(options.sessions, options.selfProfile));
   app.use(createAuditQueryRouter(options.sessions, options.auditQuery));
   app.use(

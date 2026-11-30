@@ -1,3 +1,4 @@
+import { AdminOrdersEntry } from "./features/admin-orders/AdminOrdersPage";
 import { ProfileEntry } from "./features/profile/ProfilePage";
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
 import { NotificationsEntry } from "./features/notifications/NotificationsPage";
@@ -216,6 +217,8 @@ function AppRoutes({
               ) : (page.path === "/customers" || page.path === "/orders") &&
                 role === "Sales Staff" ? (
                 <SalesEntry />
+              ) : page.path === "/orders" && role === "Internal Admin" ? (
+                <AdminOrdersEntry />
               ) : page.path === "/customers" && role === "Internal Admin" ? (
                 <AdminEntry view="customers" />
               ) : page.path === "/sales-staff" ? (
