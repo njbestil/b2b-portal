@@ -742,7 +742,13 @@ test(
       DATABASE_URL: process.env.B2B_TEST_MIGRATIONS_CLI_DATABASE_URL,
     });
     assert.ok(config);
-    const admin = new Client({ ...config, query_timeout: 0 });
+    // Owned database DDL/cleanup can exceed a normal API query's five-second
+    // budget on Windows. Keep it bounded below this test's 30-second deadline.
+    const admin = new Client({
+      ...config,
+      query_timeout: 0,
+      statement_timeout: 20000,
+    });
     await admin.connect();
     const name = `b2b_selection_cli_${randomUUID().replaceAll("-", "")}`;
     let created = false,
