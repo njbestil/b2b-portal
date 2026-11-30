@@ -1,0 +1,55 @@
+.portal-configuration-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.portal-configuration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem;
+  margin-block: 1.5rem;
+}
+.portal-configuration-card {
+  padding: 1.5rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 1rem;
+}
+.portal-configuration-card p {
+  margin: 0;
+}
+.portal-configuration-card details {
+  inline-size: 100%;
+}
+.portal-configuration-card summary {
+  cursor: pointer;
+  color: var(--action);
+  font-weight: 600;
+}
+.portal-configuration-card summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 0.2rem;
+}
+.portal-configuration-definitions {
+  padding-inline-start: 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+.portal-configuration-card dl {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.portal-configuration-card dt {
+  font-size: 0.875rem;
+  color: var(--content-subtle);
+}
+.portal-configuration-card dd {
+  margin: 0;
+}

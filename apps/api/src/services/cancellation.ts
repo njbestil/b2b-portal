@@ -15,12 +15,13 @@ export function cancellationId(value: unknown): string {
     throw new CancellationError("invalid_input");
   return value.toLowerCase();
 }
+export const cancellationReasonMaximum = 500;
 export function cancellationReason(value: unknown): string {
   if (typeof value !== "string") throw new CancellationError("invalid_input");
   const reason = value.trim();
   if (
     !reason ||
-    reason.length > 500 ||
+    reason.length > cancellationReasonMaximum ||
     Array.from(reason).some((c) => {
       const n = c.codePointAt(0)!;
       return n < 32 || (n >= 127 && n <= 159) || (n >= 0xd800 && n <= 0xdfff);

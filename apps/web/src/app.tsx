@@ -1,3 +1,4 @@
+import { ConfigurationEntry } from "./features/portal-configuration/ConfigurationPage";
 import { ProfileEntry } from "./features/profile/ProfilePage";
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
 import { NotificationsEntry } from "./features/notifications/NotificationsPage";
@@ -235,6 +236,8 @@ function AppRoutes({
                 <ProfileEntry />
               ) : page.path === "/company" ? (
                 <CompanyEntry adapter={companyProfile} />
+              ) : page.path === "/configuration" ? (
+                <ConfigurationEntry />
               ) : page.path === "/users" ? (
                 <CompanyUsersEntry />
               ) : (

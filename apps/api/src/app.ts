@@ -1,3 +1,4 @@
+import { createPortalConfigurationRouter } from "./portal-configuration-route.js";
 import { createSelfProfileRouter } from "./self-profile-route.js";
 import type { SelfProfileService } from "./services/self-profile.js";
 import { createAuditQueryRouter } from "./audit-query-route.js";
@@ -131,6 +132,9 @@ export function createApp(options: AppOptions = {}) {
   app.use(requestLogging(logger));
   app.use(securityHeaders);
   app.use(createRequestGuard());
+  app.use(
+    createPortalConfigurationRouter(options.sessions, options.diagnostics),
+  );
   app.use(createSelfProfileRouter(options.sessions, options.selfProfile));
   app.use(createAuditQueryRouter(options.sessions, options.auditQuery));
   app.use(

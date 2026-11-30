@@ -49,6 +49,14 @@ const templates = {
   ],
 } as const;
 type Kind = keyof typeof templates;
+/** Safe copies of the same curated definitions used by delivery; no authoring API. */
+export function businessNotificationDefinitions() {
+  return Object.entries(templates).map(([type, [title, message]]) => ({
+    type,
+    title,
+    message,
+  }));
+}
 export function curatedApplicationNotification(
   input: NotificationInput,
 ): NotificationInput {
