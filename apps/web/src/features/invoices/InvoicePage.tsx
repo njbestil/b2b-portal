@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -119,6 +120,7 @@ function Detail({ id, adapter }: { id: string; adapter: InvoiceAdapter }) {
   );
 }
 export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
+  const tableCaptionId = useId();
   const [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [reload, setReload] = useState(0),
@@ -165,9 +167,14 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
       {state.data && !state.busy && !state.error && (
         <>
           <section className="panel invoice-list" aria-label="Company invoices">
-            <div className="invoice-table">
+            <div
+              className="invoice-table"
+              role="region"
+              aria-labelledby={tableCaptionId}
+              tabIndex={0}
+            >
               <table>
-                <caption>Issued invoices</caption>
+                <caption id={tableCaptionId}>Issued invoices</caption>
                 <thead>
                   <tr>
                     <th scope="col">Invoice</th>

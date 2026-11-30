@@ -125,6 +125,7 @@ function Details({ id, client }: { id: string; client: AdminClient }) {
 }
 const empty: Filters = { q: "", status: "", companyId: "", orderId: "" };
 export function IntegrationsPage({ client }: { client: AdminClient }) {
+  const tableCaptionId = useId();
   const [draft, setDraft] = useState<Filters>(empty),
     [filters, setFilters] = useState<Filters>(empty),
     [offset, setOffset] = useState(0),
@@ -212,9 +213,14 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
       {state.data && !state.busy && !state.error && (
         <>
           <section className="panel admin-ops-panel">
-            <div className="admin-ops-table">
+            <div
+              className="admin-ops-table"
+              role="region"
+              aria-labelledby={tableCaptionId}
+              tabIndex={0}
+            >
               <table>
-                <caption>Integration transactions</caption>
+                <caption id={tableCaptionId}>Integration transactions</caption>
                 <thead>
                   <tr>
                     <th scope="col">Transaction</th>
