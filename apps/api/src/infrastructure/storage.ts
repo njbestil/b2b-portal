@@ -1,4 +1,7 @@
 import type { AuditQueryRepository } from "../repositories/audit-query.js";
+import type { NotificationInboxRepository } from "../repositories/notification-inbox.js";
+import { createPostgresNotificationInbox } from "./postgres-notification-inbox.js";
+import { createJsonNotificationInbox } from "./json/notification-inbox.js";
 import { createPostgresAuditQuery } from "./postgres-audit-query.js";
 import { createJsonAuditQuery } from "./json/audit-query.js";
 import type { CustomerConfirmations } from "../repositories/customer-confirmations.js";
@@ -108,6 +111,7 @@ import { createJsonApplications } from "./json/applications.js";
 import { recoverCancellationPublication } from "./json/cancellation-publication.js";
 
 export interface StorageRuntime {
+  readonly notificationInbox: NotificationInboxRepository;
   readonly auditQuery: AuditQueryRepository;
   readonly createManualRetry?: (gateway: {
     send(
@@ -253,6 +257,7 @@ export async function selectStorage(
         audit: createPostgresAudit(postgres.pool),
         auditQuery: createPostgresAuditQuery(postgres.pool),
         notifications: createPostgresNotifications(postgres.pool),
+        notificationInbox: createPostgresNotificationInbox(postgres.pool),
         businessNotificationSource: createPostgresBusinessNotifications(
           postgres.pool,
         ),
@@ -396,6 +401,7 @@ export async function selectStorage(
     orderNotes: createJsonOrderNotes(security),
     audit: createJsonAudit(options.jsonDirectory, security),
     notifications,
+    notificationInbox: createJsonNotificationInbox(security, notifications),
     businessNotificationSource: createJsonBusinessNotifications(
       security,
       notifications,

@@ -14,6 +14,9 @@ export interface NotificationRecord extends NotificationInput {
   readonly createdAt: string;
   readonly readAt: null;
 }
+export type StoredNotification = Omit<NotificationRecord, "readAt"> & {
+  readonly readAt: string | null;
+};
 /** Creation only. No public read, marking read, or recipient authorization. */
 export interface NotificationRepository {
   append(record: NotificationRecord): Promise<NotificationRecord>;

@@ -1,4 +1,5 @@
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
+import { NotificationsEntry } from "./features/notifications/NotificationsPage";
 import { ConfirmationEntry } from "./features/customer-confirmations/ConfirmationPage";
 import { InvoiceEntry } from "./features/invoices/InvoicePage";
 import { useEffect, useState } from "react";
@@ -190,6 +191,10 @@ function AppRoutes({
         <Route path="orders/processing" element={<ProcessingEntry />} />
         <Route path="orders/history" element={<HistoryEntry />} />
         <Route
+          path="orders/history/:notificationOrderId"
+          element={<HistoryEntry />}
+        />
+        <Route
           path="orders/confirmations/:orderId"
           element={<ConfirmationEntry />}
         />
@@ -216,6 +221,8 @@ function AppRoutes({
                 <AdminEntry view="integrations" />
               ) : page.path === "/audit-logs" ? (
                 <AuditEntryPage />
+              ) : page.path === "/notifications" ? (
+                <NotificationsEntry />
               ) : page.path === "/invoices" ? (
                 <InvoiceEntry />
               ) : page.path === "/catalog" ? (

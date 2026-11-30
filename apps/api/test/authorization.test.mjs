@@ -22,6 +22,7 @@ const roles = [
   "CUSTOMER_USER",
 ];
 const expected = {
+  "notifications.manage": roles,
   "audit.read": roles.slice(0, 1),
   "integration-transactions.retry": roles.slice(0, 1),
   "integration-transactions.read": roles.slice(0, 1),

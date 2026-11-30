@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type {
-  NotificationRecord,
-  NotificationRepository,
-} from "../../repositories/notifications.js";
+import type { NotificationRecord } from "../../repositories/notifications.js";
 import {
   NotificationError,
   checkedNotification,
@@ -15,9 +12,7 @@ import {
 import { JsonFileStore } from "./store.js";
 
 /** One instance/process per trusted directory. No public/customer read surface. */
-export function createJsonNotifications(
-  directory: string,
-): NotificationRepository {
+export function createJsonNotifications(directory: string) {
   const root = resolve(directory),
     path = join(root, "notifications.json"),
     store = new JsonFileStore(root);
@@ -47,10 +42,41 @@ export function createJsonNotifications(
       throw new Error();
     return rows;
   }
+  async function publish(rows: StoredNotification[], check: () => void) {
+    const temporary = join(root, `.notifications.${randomUUID()}.tmp`);
+    const content = JSON.stringify(rows, null, 2) + "\n";
+    if (Buffer.byteLength(content) > 10 * 1024 * 1024) throw Error();
+    try {
+      await mkdir(root, { recursive: true });
+      const handle = await open(temporary, "wx", 0o600);
+      try {
+        await handle.writeFile(content, "utf8");
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      check();
+      await rename(temporary, path);
+    } finally {
+      await unlink(temporary).catch(() => {});
+    }
+  }
+  async function inbox<T>(
+    work: (
+      rows: StoredNotification[],
+      publish: (rows: StoredNotification[], check: () => void) => Promise<void>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const result = queue.then(async () => work(await read(), publish));
+    queue = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
   async function append(input: NotificationRecord, once = false) {
     const record = checkedNotification(input);
     const result = queue.then(async () => {
-      const temporary = join(root, `.notifications.${randomUUID()}.tmp`);
       try {
         if (
           !(await store.read("users")).some((user) => user.id === record.userId)
@@ -79,22 +105,10 @@ export function createJsonNotifications(
         }
         if (rows.some((row) => row.id === record.id)) throw new Error();
         rows.push(record);
-        const content = JSON.stringify(rows, null, 2) + "\n";
-        if (Buffer.byteLength(content) > 10 * 1024 * 1024) throw Error();
-        await mkdir(root, { recursive: true });
-        const handle = await open(temporary, "wx", 0o600);
-        try {
-          await handle.writeFile(content, "utf8");
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-        await rename(temporary, path);
+        await publish(rows, () => {});
         return checkedNotification(record);
       } catch {
         throw new NotificationError("storage_failed");
-      } finally {
-        await unlink(temporary).catch(() => {});
       }
     });
     queue = result.then(
@@ -104,8 +118,9 @@ export function createJsonNotifications(
     return result;
   }
   return {
-    append: (input) => append(input),
-    appendOnce: async (input) => {
+    inbox,
+    append: (input: NotificationRecord) => append(input),
+    appendOnce: async (input: NotificationRecord) => {
       await append(input, true);
     },
   };
