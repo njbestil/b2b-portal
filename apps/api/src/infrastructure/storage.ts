@@ -1,3 +1,6 @@
+import type { SelfProfileRepository } from "../repositories/self-profile.js";
+import { createPostgresSelfProfile } from "./postgres-self-profile.js";
+import { createJsonSelfProfile } from "./json/self-profile.js";
 import type { AuditQueryRepository } from "../repositories/audit-query.js";
 import type { NotificationInboxRepository } from "../repositories/notification-inbox.js";
 import { createPostgresNotificationInbox } from "./postgres-notification-inbox.js";
@@ -111,6 +114,7 @@ import { createJsonApplications } from "./json/applications.js";
 import { recoverCancellationPublication } from "./json/cancellation-publication.js";
 
 export interface StorageRuntime {
+  readonly selfProfile: SelfProfileRepository;
   readonly notificationInbox: NotificationInboxRepository;
   readonly auditQuery: AuditQueryRepository;
   readonly createManualRetry?: (gateway: {
@@ -248,6 +252,7 @@ export async function selectStorage(
           postgres.pool,
         ),
         salesStaff: createPostgresSalesStaff(postgres.pool),
+        selfProfile: createPostgresSelfProfile(postgres.pool),
         customerUsers: createPostgresCustomerUsers(postgres.pool),
         salesAssignments,
         repositories: createPostgresRepositories(postgres.pool),
@@ -392,6 +397,7 @@ export async function selectStorage(
     accountStatus: createJsonAccountStatus(security),
     adminSalesAssignments: createJsonAdminSalesAssignments(security),
     salesStaff: createJsonSalesStaff(security),
+    selfProfile: createJsonSelfProfile(security),
     customerUsers: createJsonCustomerUsers(security),
     passwordResets,
     salesAssignments,

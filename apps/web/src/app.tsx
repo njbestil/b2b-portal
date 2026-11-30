@@ -1,3 +1,4 @@
+import { ProfileEntry } from "./features/profile/ProfilePage";
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
 import { NotificationsEntry } from "./features/notifications/NotificationsPage";
 import { ConfirmationEntry } from "./features/customer-confirmations/ConfirmationPage";
@@ -230,6 +231,8 @@ function AppRoutes({
                 <CatalogEntry adapter={catalog} />
               ) : page.path === "/customer-applications" ? (
                 <ApplicationReviewEntry adapter={applicationReview} />
+              ) : page.path === "/profile" ? (
+                <ProfileEntry />
               ) : page.path === "/company" ? (
                 <CompanyEntry adapter={companyProfile} />
               ) : page.path === "/users" ? (

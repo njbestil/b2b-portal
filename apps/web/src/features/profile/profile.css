@@ -1,0 +1,34 @@
+.profile-workspace {
+  max-inline-size: 48rem;
+  min-inline-size: 0;
+}
+.profile-actions {
+  margin-block: 1rem;
+}
+.profile-details {
+  padding: 1.5rem;
+  margin-block: 1.5rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.profile-details dl {
+  display: grid;
+  gap: 1rem;
+  margin-block-end: 2rem;
+}
+.profile-details dt {
+  color: var(--content-subtle);
+  font-size: 0.875rem;
+}
+.profile-details dd {
+  margin: 0;
+}
+.profile-form {
+  display: grid;
+  gap: 1rem;
+}
+.profile-form .button {
+  justify-self: start;
+  max-inline-size: 100%;
+  white-space: normal;
+}
