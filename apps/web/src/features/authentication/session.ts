@@ -1,4 +1,4 @@
-/** Browser-only memory. Credentials and proofs never enter storage, URLs or logs. */
+/** Access proofs stay in memory; browser refresh proofs use an HttpOnly server cookie. */
 export type ApiRole =
   "INTERNAL_ADMIN" | "SALES_STAFF" | "CUSTOMER_ADMIN" | "CUSTOMER_USER";
 export interface SessionUser {
@@ -56,7 +56,7 @@ function validUser(v: unknown): v is SessionUser {
     ? uuid(v.companyId)
     : v.companyId === null;
 }
-function tokens(value: unknown, now: number): Tokens {
+function tokens(value: unknown, now: number, browser = false): Tokens {
   if (
     !record(value) ||
     !validUser(value.user) ||
@@ -67,7 +67,9 @@ function tokens(value: unknown, now: number): Tokens {
     value.tokenType !== "Bearer"
   )
     throw new AuthError("unavailable");
-  for (const key of ["accessToken", "refreshToken"] as const)
+  if (browser && value.refreshToken !== undefined)
+    throw new AuthError("unavailable");
+  for (const key of browser ? ["accessToken"] : ["accessToken", "refreshToken"])
     if (
       typeof value[key] !== "string" ||
       !value[key].length ||
@@ -97,7 +99,7 @@ function tokens(value: unknown, now: number): Tokens {
       mustChangePassword: value.user.mustChangePassword,
     },
     accessToken: value.accessToken as string,
-    refreshToken: value.refreshToken as string,
+    refreshToken: browser ? "" : (value.refreshToken as string),
     tokenType: "Bearer",
     expiresIn: value.expiresIn as number,
     refreshExpiresAt: value.refreshExpiresAt as string,
@@ -127,11 +129,51 @@ export class SessionClient {
   #listeners = new Set<() => void>();
   #send: typeof fetch;
   #now: () => number;
-  constructor(send: typeof fetch = fetch, now = Date.now) {
+  #browserSession: boolean;
+  #restoration: "idle" | "pending" | "ready" | "unavailable";
+  #restore: Promise<void> | null = null;
+  constructor(
+    send: typeof fetch = fetch,
+    now = Date.now,
+    browserSession = false,
+  ) {
     this.#send = (input, init) => send.call(globalThis, input, init);
     this.#now = now;
+    this.#browserSession = browserSession;
+    this.#restoration = browserSession ? "idle" : "ready";
   }
   snapshot = () => this.#user;
+  restorationSnapshot = () => this.#restoration;
+  /** One bootstrap rotation per page, including React StrictMode effect replay. */
+  async restore(): Promise<void> {
+    if (!this.#browserSession || this.#restoration === "ready") return;
+    if (this.#restore) return this.#restore;
+    this.#restoration = "pending";
+    for (const listener of this.#listeners) listener();
+    const epoch = this.#epoch;
+    const work = async () => {
+      try {
+        await this.refresh();
+        if (epoch === this.#epoch) this.#restoration = "ready";
+      } catch (error) {
+        // Invalid/absent proofs end the session; transport uncertainty stays retryable.
+        if (epoch === this.#epoch)
+          this.#restoration =
+            error instanceof AuthError && error.code === "session"
+              ? "ready"
+              : "unavailable";
+      } finally {
+        for (const listener of this.#listeners) listener();
+      }
+    };
+    const pending = work();
+    this.#restore = pending;
+    try {
+      await pending;
+    } finally {
+      if (this.#restore === pending) this.#restore = null;
+    }
+  }
   /** Update presentation only after a validated self-profile response. */
   updateSelfLabel(expected: SessionUser, displayName: string) {
     if (
@@ -157,21 +199,45 @@ export class SessionClient {
     this.#refresh = null;
     this.#logout = null;
     this.#notice = notice;
+    this.#restoration = "ready";
     for (const listener of this.#listeners) listener();
   };
+  async #sendSession(path: string, init: RequestInit): Promise<Response> {
+    // Serialize cookie rotations across tabs when Web Locks is available.
+    if (
+      this.#browserSession &&
+      ["login", "refresh", "logout"].some((name) =>
+        path.endsWith("/" + name),
+      ) &&
+      typeof navigator !== "undefined" &&
+      navigator.locks
+    ) {
+      return navigator.locks.request("b2b-browser-session", () =>
+        this.#send(path, init),
+      );
+    }
+    return this.#send(path, init);
+  }
   async #json(
     path: string,
     init: RequestInit,
     expectedStatus = 200,
   ): Promise<unknown> {
     try {
-      const response = await this.#send(`/api/v1/auth/${path}`, {
+      const response = await this.#sendSession(`/api/v1/auth/${path}`, {
         ...init,
-        credentials: "omit",
+        credentials:
+          this.#browserSession && ["login", "refresh", "logout"].includes(path)
+            ? "same-origin"
+            : "omit",
         cache: "no-store",
         redirect: "error",
         headers: {
           Accept: "application/json",
+          ...(this.#browserSession &&
+          ["login", "refresh", "logout"].includes(path)
+            ? { "X-Portal-Session": "browser" }
+            : {}),
           ...(init.body ? { "Content-Type": "application/json" } : {}),
           ...init.headers,
         },
@@ -330,10 +396,12 @@ export class SessionClient {
     const work = async () => {
       let confirmed = false;
       try {
-        const proof = await this.#access(true);
+        const proof = this.#browserSession ? null : await this.#access(true);
         const data = await this.#json("logout", {
           method: "POST",
-          headers: { Authorization: `Bearer ${proof.accessToken}` },
+          ...(proof
+            ? { headers: { Authorization: `Bearer ${proof.accessToken}` } }
+            : {}),
           body: "{}",
           signal,
         });
@@ -368,6 +436,7 @@ export class SessionClient {
         signal,
       }),
       this.#now(),
+      this.#browserSession,
     );
     if (!proof.user.mustChangePassword) {
       const current = await this.#json("me", {
@@ -402,7 +471,10 @@ export class SessionClient {
     const previous = this.#proof,
       epoch = this.#epoch,
       issuedAt = this.#now();
-    if (!previous || Date.parse(previous.refreshExpiresAt) <= this.#now()) {
+    if (
+      (!previous && !this.#browserSession) ||
+      (previous && Date.parse(previous.refreshExpiresAt) <= this.#now())
+    ) {
       this.clear();
       throw new AuthError("session");
     }
@@ -411,17 +483,23 @@ export class SessionClient {
         const next = tokens(
           await this.#json("refresh", {
             method: "POST",
-            body: JSON.stringify({ refreshToken: previous.refreshToken }),
+            body: JSON.stringify(
+              this.#browserSession
+                ? {}
+                : { refreshToken: previous!.refreshToken },
+            ),
           }),
           this.#now(),
+          this.#browserSession,
         );
         if (epoch !== this.#epoch) throw new AuthError("session");
         if (
-          next.user.id !== previous.user.id ||
-          next.user.companyId !== previous.user.companyId ||
-          next.user.role !== previous.user.role ||
-          next.user.mustChangePassword !== previous.user.mustChangePassword ||
-          next.refreshExpiresAt !== previous.refreshExpiresAt
+          previous &&
+          (next.user.id !== previous.user.id ||
+            next.user.companyId !== previous.user.companyId ||
+            next.user.role !== previous.user.role ||
+            next.user.mustChangePassword !== previous.user.mustChangePassword ||
+            next.refreshExpiresAt !== previous.refreshExpiresAt)
         )
           throw new AuthError("session");
         this.#proof = next;
@@ -432,7 +510,11 @@ export class SessionClient {
         );
         for (const listener of this.#listeners) listener();
       } catch (error) {
-        if (epoch === this.#epoch) this.clear();
+        if (
+          epoch === this.#epoch &&
+          !(this.#restoration === "pending" && !previous)
+        )
+          this.clear();
         throw error;
       }
     };

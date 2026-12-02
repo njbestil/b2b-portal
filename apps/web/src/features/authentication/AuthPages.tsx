@@ -303,7 +303,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
           {mode === "login" && (
             <div className="auth-form-row">
               <span className="auth-memory-note">
-                This session stays in this tab’s memory.
+                Sign out when you finish on a shared device.
               </span>
               <Link to="/forgot-password">Forgot password?</Link>
             </div>

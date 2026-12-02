@@ -5,8 +5,18 @@ import { Router, json } from "express";
 import type { SessionService } from "./services/sessions.js";
 import { SessionError } from "./services/session-state.js";
 import { HttpError, requestIdFor, sendSuccess } from "./http.js";
+import {
+  browserSession,
+  browserRefreshProof,
+  browserTokenResult,
+  clearBrowserSession,
+  type BrowserSessionOptions,
+} from "./browser-session.js";
 
-export function createSessionRouter(service?: SessionService) {
+export function createSessionRouter(
+  service?: SessionService,
+  browserOptions: BrowserSessionOptions = {},
+) {
   const router = Router(),
     attempts = new Map<string, { count: number; until: number }>();
   let inFlight = 0;
@@ -14,6 +24,12 @@ export function createSessionRouter(service?: SessionService) {
     "/api/v1/auth/refresh",
     (request, response, next) => {
       response.setHeader("Cache-Control", "no-store");
+      try {
+        browserSession(request);
+      } catch (error) {
+        next(error);
+        return;
+      }
       const time = Date.now(),
         key = request.ip ?? "unknown";
       for (const [ip, row] of attempts)
@@ -72,11 +88,24 @@ export function createSessionRouter(service?: SessionService) {
     async (request, response, next) => {
       try {
         if (!service) throw new SessionError("unavailable");
+        const browser = browserSession(request);
+        const result = await service.refresh(
+          browser ? browserRefreshProof(request) : request.body,
+          requestIdFor(response),
+        );
         sendSuccess(
           response,
-          await service.refresh(request.body, requestIdFor(response)),
+          browser
+            ? browserTokenResult(request, response, result, browserOptions)
+            : result,
         );
       } catch (error) {
+        if (
+          browserSession(request) &&
+          error instanceof SessionError &&
+          error.code === "invalid_proof"
+        )
+          clearBrowserSession(request, response, browserOptions);
         next(sessionHttpError(error));
       }
     },

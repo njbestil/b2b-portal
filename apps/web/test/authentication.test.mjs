@@ -257,6 +257,39 @@ test("production workspace routes require sign-in; explicit story roles never be
   assert.ok(preview.includes("Shell preview"));
   assert.ok(preview.includes("Sample personas only"));
 });
+
+test("browser routes wait for restoration and offer a safe retry instead of an early login redirect", async () => {
+  const pending = deferred();
+  const client = new SessionClient(
+    async () => pending.promise,
+    () => now,
+    true,
+  );
+  const restoring = client.restore();
+  const waiting = render("/profile", { sessionClient: client });
+  assert.match(waiting, /Restoring your session/);
+  assert.ok(!waiting.includes("Workspace"));
+  const restored = result();
+  delete restored.refreshToken;
+  pending.resolve(ok(restored));
+  await restoring;
+  assert.match(
+    render("/profile", { sessionClient: client }),
+    /Synthetic Admin/,
+  );
+  const offline = new SessionClient(
+    async () => {
+      throw Error("offline");
+    },
+    () => now,
+    true,
+  );
+  await offline.restore();
+  const unavailable = render("/profile", { sessionClient: offline });
+  assert.match(unavailable, /Unable to restore your session/);
+  assert.match(unavailable, /<button[^>]*>Try again<\/button>/);
+  assert.match(unavailable, /Sign in again/);
+});
 test("login renders the real form with correct autocomplete, recovery/apply links and no durable remember-me promise", () => {
   const html = render("/login");
   assert.equal((html.match(/<main[\s>]/g) ?? []).length, 1);

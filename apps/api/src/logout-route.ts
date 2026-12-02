@@ -4,8 +4,17 @@ import type { SessionService } from "./services/sessions.js";
 import { SessionError } from "./services/session-state.js";
 import { accessBearer, sessionHttpError } from "./session-route.js";
 import { HttpError, requestIdFor, sendSuccess } from "./http.js";
+import {
+  browserSession,
+  browserRefreshProof,
+  clearBrowserSession,
+  type BrowserSessionOptions,
+} from "./browser-session.js";
 
-export function createLogoutRouter(service?: SessionService) {
+export function createLogoutRouter(
+  service?: SessionService,
+  browserOptions: BrowserSessionOptions = {},
+) {
   const router = Router(),
     attempts = new Map<string, { count: number; until: number }>();
   let inFlight = 0;
@@ -13,6 +22,14 @@ export function createLogoutRouter(service?: SessionService) {
     "/api/v1/auth/logout",
     (request, response, next) => {
       response.setHeader("Cache-Control", "no-store");
+      try {
+        browserSession(request);
+      } catch (error) {
+        next(error);
+        return;
+      }
+      if (browserSession(request))
+        clearBrowserSession(request, response, browserOptions);
       const time = Date.now(),
         key = request.ip ?? "unknown";
       for (const [ip, row] of attempts)
@@ -79,10 +96,15 @@ export function createLogoutRouter(service?: SessionService) {
         )
           throw new SessionError("invalid_input");
         if (!service) throw new SessionError("unavailable");
-        await service.revoke(
-          accessBearer(request.rawHeaders),
-          requestIdFor(response),
-        );
+        const access = browserSession(request)
+          ? (
+              await service.refresh(
+                browserRefreshProof(request),
+                requestIdFor(response),
+              )
+            ).accessToken
+          : accessBearer(request.rawHeaders);
+        await service.revoke(access, requestIdFor(response));
         const result: LogoutResult = { loggedOut: true };
         sendSuccess(response, result);
       } catch (error) {

@@ -56,6 +56,7 @@ import { createSessionRouter } from "./session-route.js";
 import { createPasswordChangeRouter } from "./password-change-route.js";
 import type { PasswordChangeHandler } from "./services/password-change.js";
 import { createLogoutRouter } from "./logout-route.js";
+import type { BrowserSessionOptions } from "./browser-session.js";
 import type { SessionService } from "./services/sessions.js";
 import type { HealthResponse, StorageProvider } from "@b2b-portal/contracts";
 import { createHealthReporter, type HealthChecks } from "./health.js";
@@ -83,6 +84,7 @@ import { createOrderNotesRouter } from "./order-notes-route.js";
 import type { OrderNotesService } from "./services/order-notes.js";
 import type { InvoiceQueries } from "./services/invoices.js";
 interface AppOptions {
+  browserSession?: BrowserSessionOptions;
   adminOrders?: AdminOrders;
   selfProfile?: SelfProfileService;
   notificationInbox?: NotificationInboxService;
@@ -155,12 +157,19 @@ export function createApp(options: AppOptions = {}) {
     ),
   );
   if (options.login)
-    app.use(createLoginRouter(options.login, Date.now, options.sessionLogin));
+    app.use(
+      createLoginRouter(
+        options.login,
+        Date.now,
+        options.sessionLogin,
+        options.browserSession,
+      ),
+    );
   if (options.applications)
     app.use(createApplicationRouter(options.applications));
-  app.use(createSessionRouter(options.sessions));
+  app.use(createSessionRouter(options.sessions, options.browserSession));
   app.use(createPasswordChangeRouter(options.passwordChange));
-  app.use(createLogoutRouter(options.sessions));
+  app.use(createLogoutRouter(options.sessions, options.browserSession));
   app.use(createPasswordResetRouter(options.passwordReset));
   app.use(
     createApplicationReviewRouter(
