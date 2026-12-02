@@ -106,7 +106,11 @@ export function App({
   deliveryAddresses?: AddressAdapter;
 } = {}) {
   return (
-    <AuthProvider client={sessionClient} passwords={passwords}>
+    <AuthProvider
+      client={sessionClient}
+      passwords={passwords}
+      restoreSession={initialRole === undefined}
+    >
       <AppRoutes
         initialRole={initialRole}
         catalog={catalog}

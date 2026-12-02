@@ -1,10 +1,15 @@
 import { Router, json } from "express";
-import type { LoginResult, SessionTokenResult } from "@b2b-portal/contracts";
+import type { SessionTokenResult } from "@b2b-portal/contracts";
 import type { LoginPrincipal } from "./repositories/authentication.js";
 import { LoginError } from "./services/login.js";
 import { HttpError, requestIdFor, sendSuccess } from "./http.js";
 import { SessionError } from "./services/session-state.js";
 import { sessionHttpError } from "./session-route.js";
+import {
+  browserSession,
+  browserTokenResult,
+  type BrowserSessionOptions,
+} from "./browser-session.js";
 
 export type LoginHandler = (
   body: unknown,
@@ -17,6 +22,7 @@ export function createLoginRouter(
     body: unknown,
     requestId: string,
   ) => Promise<SessionTokenResult>,
+  browserOptions: BrowserSessionOptions = {},
 ) {
   const router = Router();
   // Direct peer IP only (Express trust proxy remains disabled). Bounded, process-local guard.
@@ -25,6 +31,12 @@ export function createLoginRouter(
     "/api/v1/auth/login",
     (request, response, next) => {
       response.setHeader("Cache-Control", "no-store");
+      try {
+        browserSession(request);
+      } catch (error) {
+        next(error);
+        return;
+      }
       const time = now(),
         key = request.ip ?? "unknown";
       for (const [ip, entry] of attempts)
@@ -68,10 +80,15 @@ export function createLoginRouter(
     json({ limit: "4kb", inflate: false }),
     async (request, response, next) => {
       try {
-        const result: LoginResult = sessionLogin
+        const result = sessionLogin
           ? await sessionLogin(request.body, requestIdFor(response))
           : { user: await login(request.body, requestIdFor(response)) };
-        sendSuccess(response, result);
+        sendSuccess(
+          response,
+          browserSession(request) && "refreshToken" in result
+            ? browserTokenResult(request, response, result, browserOptions)
+            : result,
+        );
       } catch (error) {
         if (error instanceof SessionError) {
           next(sessionHttpError(error));

@@ -142,6 +142,7 @@ try {
     ? createErpHealthProbe(new MockErpAdapter(erpConfig))
     : undefined;
   const app = createApp({
+    browserSession: { allowInsecureLoopback: config.nodeEnv !== "production" },
     selfProfile: createSelfProfile(
       selectedStorage.selfProfile,
       verifyPassword,
