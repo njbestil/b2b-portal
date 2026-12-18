@@ -1,3 +1,4 @@
+import { DraftCheck } from "./DraftCheck";
 import {
   useCallback,
   useEffect,
@@ -472,10 +473,13 @@ function Connected() {
               {basket.items.length > 0 && (
                 <p>Remove all items before deleting this draft.</p>
               )}
-              <p>
-                Drafts are not submitted. Submission and final validation are
-                not available here.
-              </p>
+              {!busy && !loading && !reloadRequired && (
+                <DraftCheck
+                  key={basket.draft.id + ":" + basket.draft.version}
+                  basket={basket}
+                  client={client}
+                />
+              )}
             </>
           )}
         </section>

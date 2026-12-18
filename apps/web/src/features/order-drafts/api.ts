@@ -82,6 +82,50 @@ function parseBasket(value: unknown, user: SessionUser): Basket {
     throw new RemoteError("unavailable");
   return { draft, items };
 }
+const findings = {
+  ACCOUNT_INELIGIBLE:
+    "Contact support to check your company’s ordering access.",
+  ADDRESS_UNAVAILABLE: "Select an active delivery address.",
+  EMPTY_ORDER: "Add a product to the draft.",
+  PRODUCT_UNAVAILABLE: "Remove this unavailable product.",
+  SELLING_UOM_UNAVAILABLE: "Contact support to check the selling unit.",
+  QUANTITY_INVALID: "Enter a valid positive quantity.",
+  BELOW_MOQ: "Increase the quantity to the product minimum.",
+  PRICE_UNAVAILABLE: "Check the catalogue for a current price.",
+  PRICE_CURRENCY_MISMATCH: "Contact support to verify the price currency.",
+  STOCK_UNKNOWN: "Stock could not be verified. Check again later.",
+  INSUFFICIENT_STOCK: "Reduce the quantity or remove this product.",
+  BELOW_MINIMUM_ORDER_VALUE: "Add items to reach the minimum order value.",
+  COMMERCIAL_TERMS_REQUIRED:
+    "Current prices need acceptance before submission. This check cannot accept them.",
+  PRICE_CHANGED: "Review the updated price before submitting.",
+};
+export function draftFindings(
+  data: Record<string, unknown>,
+  basket: Basket,
+): string[] {
+  if (data.draftVersion !== basket.draft.version)
+    throw new RemoteError("conflict");
+  if (
+    !Array.isArray(data.issues) ||
+    data.valid !== (data.issues.length === 0) ||
+    data.issues.length > 1000
+  )
+    throw new RemoteError("unavailable");
+  return data.issues.map((issue) => {
+    if (
+      !object(issue) ||
+      typeof issue.code !== "string" ||
+      !Object.hasOwn(findings, issue.code)
+    )
+      throw new RemoteError("unavailable");
+    const message = findings[issue.code as keyof typeof findings];
+    if (issue.itemId === undefined) return message;
+    const index = basket.items.findIndex((i) => i.id === issue.itemId);
+    if (index < 0) throw new RemoteError("unavailable");
+    return "Item " + (index + 1) + ": " + message;
+  });
+}
 export class DraftClient {
   constructor(
     private readonly session: SessionClient,
@@ -137,6 +181,16 @@ export class DraftClient {
         throw new RemoteError("session");
       throw new RemoteError("unavailable");
     }
+  }
+  async check(basket: Basket) {
+    return draftFindings(
+      await this.request(
+        "/api/v1/order-drafts/" + basket.draft.id + "/validate",
+        "POST",
+        { version: basket.draft.version },
+      ),
+      basket,
+    );
   }
   async list(offset: number): Promise<{ drafts: Draft[]; total: number }> {
     const data = await this.request(
