@@ -399,8 +399,14 @@ export class SalesClient {
     if (r.companyId !== cid) return bad();
     return r.items.filter((a) => a.active);
   }
-  async create(cid: string, address: string, s: AbortSignal) {
+  async create(
+    cid: string,
+    address: string,
+    s: AbortSignal,
+    origin: { source: string; poReference?: string; internalRemarks?: string },
+  ) {
     const v = await this.call(`${this.base(cid)}/order-drafts`, s, "POST", {
+      ...origin,
       deliveryAddressId: salesId(address),
     });
     const basket = salesBasket(

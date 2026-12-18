@@ -78,7 +78,7 @@ export function createSalesDraftRouter(
       path + suffix,
       authorize("sales-drafts.manage", sessions),
       guard,
-      json({ limit: "2kb", inflate: false }),
+      json({ limit: operation === "create" ? "8kb" : "2kb", inflate: false }),
       async (req, res, next) => {
         try {
           if (Object.keys(req.query).length)

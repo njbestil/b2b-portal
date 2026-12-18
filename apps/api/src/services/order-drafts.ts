@@ -1,3 +1,4 @@
+import { parseOrderOrigin } from "./order-origin.js";
 import { draftQuantity, checkedDraftItems } from "./draft-quantities.js";
 import { validateSubmission } from "./submission-validation.js";
 import {
@@ -387,14 +388,20 @@ export function createOrderDrafts(
     async create(actor: AuthorizedActor, input: unknown, requestId: string) {
       const who = identity(actor),
         body = object(input);
-      if (Object.keys(body).some((k) => k !== "deliveryAddressId"))
+      const { deliveryAddressId, ...fields } = body;
+      let origin;
+      try {
+        origin = parseOrderOrigin(who.role, fields);
+      } catch {
         throw new DraftError("invalid_input");
+      }
       const row = view(
         await repository.create(
           who,
           Object.hasOwn(body, "deliveryAddressId")
-            ? address(body.deliveryAddressId)
+            ? address(deliveryAddressId)
             : null,
+          origin,
         ),
         who,
       );

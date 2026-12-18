@@ -144,7 +144,7 @@ for (const provider of ["json", "postgresql"]) {
       const f = await setup(t),
         s = f.service,
         a = f.sales;
-      let d = (await s.create(a, {}, randomUUID())).draft;
+      let d = (await s.create(a, { source: "PHONE" }, randomUUID())).draft;
       assert.equal(d.createdByUserId, f.staff);
       assert.equal(d.companyId, f.company);
       assert.equal(d.status, "DRAFT");
@@ -254,7 +254,7 @@ for (const provider of ["json", "postgresql"]) {
       const f = await setup(t),
         s = f.service,
         a = f.sales,
-        d = (await s.create(a, {}, randomUUID())).draft;
+        d = (await s.create(a, { source: "PHONE" }, randomUUID())).draft;
       await assert.rejects(
         s.find({ ...a }, d.id),
         (e) => e.name === "AuthorizationError",
@@ -264,11 +264,17 @@ for (const provider of ["json", "postgresql"]) {
         (e) => e.name === "AuthorizationError",
       );
       await assert.rejects(
-        createOrderDrafts(f.repo, f.record).create(a, {}, randomUUID()),
+        createOrderDrafts(f.repo, f.record).create(
+          a,
+          { source: "PHONE" },
+          randomUUID(),
+        ),
         (e) => e.name === "AuthorizationError",
       );
       await assert.rejects(
-        f.factory(f.data.companies[1].id).create(a, {}, randomUUID()),
+        f
+          .factory(f.data.companies[1].id)
+          .create(a, { source: "PHONE" }, randomUUID()),
         { code: "forbidden" },
       );
       const customerDraft = await createOrderDrafts(f.repo, f.record).create(
@@ -313,7 +319,11 @@ for (const provider of ["json", "postgresql"]) {
           );
         });
         await entered.promise;
-        const pending = f.service.create(f.sales, {}, randomUUID());
+        const pending = f.service.create(
+          f.sales,
+          { source: "PHONE" },
+          randomUUID(),
+        );
         release.resolve();
         await writer;
         await assert.rejects(pending, { code: "forbidden" });
@@ -332,7 +342,7 @@ for (const provider of ["json", "postgresql"]) {
           pending = createSalesDrafts(
             createPostgresOrderDrafts(pool, f.now),
             f.record,
-          )(f.company).create(f.sales, {}, randomUUID());
+          )(f.company).create(f.sales, { source: "PHONE" }, randomUUID());
           pending.catch(() => {});
           let waiting = false;
           for (let n = 0; n < 100; n++) {
@@ -391,10 +401,38 @@ for (const provider of ["json", "postgresql"]) {
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
-      const created = await call(path, "POST", {});
+      assert.equal((await call(path, "POST", {})).status, 400);
+      const created = await call(path, "POST", {
+        source: "PHONE",
+        poReference: " PO1 ",
+        internalRemarks: "staff private",
+      });
       assert.equal(created.status, 201);
       assert.equal(created.headers.get("cache-control"), "no-store");
       const d = (await created.json()).data.draft;
+      assert.equal(d.creationOrigin, undefined);
+      const stored =
+        provider === "json"
+          ? (await f.security.store.read("orders")).find((r) => r.id === d.id)
+              .creationOrigin
+          : (
+              await f.pool.query(
+                "SELECT creation_origin FROM orders WHERE id=$1",
+                [d.id],
+              )
+            ).rows[0].creation_origin;
+      assert.deepEqual(stored, {
+        actorRole: "SALES_STAFF",
+        actorId: f.staff,
+        orderId: d.id,
+        companyId: f.company,
+        version: d.version,
+        createdAt: d.createdAt,
+        source: "PHONE",
+        poReference: "PO1",
+        internalRemarks: "staff private",
+      });
+      assert.doesNotMatch(JSON.stringify(f.events), /staff private/);
       assert.equal((await call(path + "/" + d.id, "GET")).status, 200);
       assert.equal(
         (await call(path, "POST", { createdByUserId: f.data.users[2].id }))

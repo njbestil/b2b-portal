@@ -56,6 +56,7 @@ export async function commitJsonOrderSnapshot(
       "updatedAt",
       "items",
       "commercialBaseline",
+      "creationOrigin",
       "confirmation",
       "submittedSnapshot",
       "erpOrderReference",
@@ -96,6 +97,8 @@ export async function commitJsonOrderSnapshot(
       typeof transitioned !== "object" ||
       Object.keys(transitioned).some((k) => !allowed.includes(k)) ||
       transitioned.id !== row.id ||
+      JSON.stringify(transitioned.creationOrigin) !==
+        JSON.stringify(row.creationOrigin) ||
       transitioned.companyId !== row.companyId ||
       transitioned.createdByUserId !== row.createdByUserId ||
       transitioned.createdAt !== row.createdAt ||

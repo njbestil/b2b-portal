@@ -361,7 +361,7 @@ for (const provider of ["json", "postgresql"]) {
       let draft = (
         await s.create(
           sales,
-          { deliveryAddressId: f.draft.deliveryAddressId },
+          { source: "PHONE", deliveryAddressId: f.draft.deliveryAddressId },
           randomUUID(),
         )
       ).draft;

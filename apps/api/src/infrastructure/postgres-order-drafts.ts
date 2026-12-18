@@ -1,3 +1,5 @@
+import { creationOrigin } from "./creation-origin.js";
+import { parseOrderOrigin } from "../services/order-origin.js";
 import { confirmedOrderApproverSql } from "./confirmed-order-owner.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -237,10 +239,23 @@ export function createPostgresOrderDrafts(
           newId,
         );
         const time = new Date(now()).toISOString();
+        const createdId = newId();
         const row = (
           await client.query<Row>(
-            `INSERT INTO orders(id,company_id,created_by_user_id,delivery_address_id,order_status,integration_status,created_at,updated_at) VALUES($1,$2,$3,NULL,'DRAFT','NOT_SENT',$4,$4) RETURNING ${projection}`,
-            [newId(), actor.companyId, actor.userId, time],
+            `INSERT INTO orders(id,company_id,created_by_user_id,delivery_address_id,order_status,integration_status,created_at,updated_at,creation_origin) VALUES($1,$2,$3,NULL,'DRAFT','NOT_SENT',$4,$4,$5::jsonb) RETURNING ${projection}`,
+            [
+              createdId,
+              actor.companyId,
+              actor.userId,
+              time,
+              creationOrigin(
+                actor,
+                createdId,
+                time,
+                null,
+                parseOrderOrigin(actor.role, {}),
+              ),
+            ],
           )
         ).rows[0];
         if (!row) throw new DraftError("unavailable");
@@ -396,14 +411,22 @@ export function createPostgresOrderDrafts(
         if (!updated) throw new DraftError("unavailable");
         return { draft: view(updated), items: await items(client, actor, id) };
       }),
-    create: (actor, addressId) =>
+    create: (actor, addressId, origin) =>
       run(actor, async (client) => {
         await address(client, actor, addressId);
         const time = new Date(now()).toISOString();
+        const createdId = newId();
         const row = (
           await client.query<Row>(
-            `INSERT INTO orders(id,company_id,created_by_user_id,delivery_address_id,order_status,integration_status,created_at,updated_at) VALUES($1,$2,$3,$4,'DRAFT','NOT_SENT',$5,$5) RETURNING ${projection}`,
-            [newId(), actor.companyId, actor.userId, addressId, time],
+            `INSERT INTO orders(id,company_id,created_by_user_id,delivery_address_id,order_status,integration_status,created_at,updated_at,creation_origin) VALUES($1,$2,$3,$4,'DRAFT','NOT_SENT',$5,$5,$6::jsonb) RETURNING ${projection}`,
+            [
+              createdId,
+              actor.companyId,
+              actor.userId,
+              addressId,
+              time,
+              creationOrigin(actor, createdId, time, addressId, origin),
+            ],
           )
         ).rows[0];
         if (!row) throw new DraftError("unavailable");

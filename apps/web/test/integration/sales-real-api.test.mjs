@@ -63,7 +63,7 @@ for (const provider of ["json", "postgresql"]) {
         c.product(f.data.companies[1].id, catalog.items[0].id, s),
       );
       assert.ok(addresses.length);
-      let basket = await c.create(cid, addresses[0].id, s);
+      let basket = await c.create(cid, addresses[0].id, s, { source: "PHONE" });
       basket = await c.item(
         cid,
         basket.draft,
@@ -212,7 +212,9 @@ for (const provider of ["json", "postgresql"]) {
       await assert.rejects(c.company(other, s));
       await assert.rejects(c.contacts(other, 0, s));
       await assert.rejects(c.orders(other, 0, s));
-      const b = await c.create(cid, f.draft.deliveryAddressId, s);
+      const b = await c.create(cid, f.draft.deliveryAddressId, s, {
+        source: "PHONE",
+      });
       await c.addNote(cid, b.draft.id, "Synthetic private", s);
       const customer = await f.login(2),
         r = await fetch(

@@ -1,3 +1,4 @@
+import { storedOrigin } from "../creation-origin.js";
 import { checkedDraftItems } from "../../services/draft-quantities.js";
 import { checkedConfirmation } from "../../services/confirmation-record.js";
 import type { StoredConfirmation } from "../../repositories/confirmation-requests.js";
@@ -292,6 +293,9 @@ const parsers: {
         : { erpOrderReference: id(row.erpOrderReference) }),
       ...(submittedSnapshot === undefined ? {} : { submittedSnapshot }),
       ...(confirmation === undefined ? {} : { confirmation }),
+      ...(row.creationOrigin === undefined
+        ? {}
+        : { creationOrigin: storedOrigin(row.creationOrigin, row) }),
       ...(commercialBaseline === undefined ? {} : { commercialBaseline }),
       ...(items === undefined ? {} : { items }),
       ...(updatedAt === undefined
