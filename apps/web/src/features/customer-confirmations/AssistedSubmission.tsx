@@ -70,7 +70,11 @@ export function AssistedSubmission({
     </section>
   );
 }
-export function SubmissionQuoteDetails({ quote }: { quote: SubmissionQuote }) {
+export function SubmissionQuoteDetails({
+  quote,
+}: {
+  quote: Omit<SubmissionQuote, "confirmationId">;
+}) {
   return (
     <>
       <ul>

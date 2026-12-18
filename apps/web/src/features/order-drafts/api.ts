@@ -135,10 +135,12 @@ export class DraftClient {
     path: string,
     method: "GET" | "POST" | "PATCH" | "DELETE",
     body?: unknown,
+    idempotencyKey?: string,
   ): Promise<Record<string, unknown>> {
     try {
       const response = await this.session.request(path, {
         method,
+        ...(idempotencyKey ? { idempotencyKey } : {}),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       if (!response.ok)
@@ -191,6 +193,22 @@ export class DraftClient {
       ),
       basket,
     );
+  }
+  review({ draft }: Basket) {
+    return this.request(
+      "/api/v1/order-drafts/" + draft.id + "/checkout",
+      "POST",
+      { version: draft.version },
+    );
+  }
+  async place({ draft }: Basket, quoteToken: string) {
+    const receipt = await this.request(
+      "/api/v1/order-drafts/" + draft.id + "/submit",
+      "POST",
+      { version: draft.version, quoteToken },
+      "checkout:" + quoteToken,
+    );
+    if (receipt.orderId !== draft.id) throw new RemoteError("unavailable");
   }
   async list(offset: number): Promise<{ drafts: Draft[]; total: number }> {
     const data = await this.request(

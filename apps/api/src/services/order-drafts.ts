@@ -52,16 +52,23 @@ const address = (value: unknown) => (value === null ? null : draftId(value));
 function draftIdentity(
   actor: AuthorizedActor,
   read = false,
-  salesCompany?: string,
+  staffCompany?: string,
+  staffRole: "INTERNAL_ADMIN" | "SALES_STAFF" = "SALES_STAFF",
 ): DraftActor {
-  if (salesCompany !== undefined) {
-    requirePermission(actor, "sales-drafts.manage");
-    if (actor.role !== "SALES_STAFF") throw new DraftError("forbidden");
+  if (staffCompany !== undefined) {
+    requirePermission(
+      actor,
+      staffRole === "INTERNAL_ADMIN"
+        ? "admin-drafts.manage"
+        : "sales-drafts.manage",
+    );
+    if (actor.role !== staffRole || actor.companyId !== null)
+      throw new DraftError("forbidden");
     return {
       userId: actor.userId,
       sessionId: actor.sessionId,
-      role: "SALES_STAFF",
-      companyId: draftId(salesCompany),
+      role: staffRole,
+      companyId: draftId(staffCompany),
       accessExpiresAt: actor.accessExpiresAt,
     };
   }
@@ -108,10 +115,11 @@ export function createOrderDrafts(
     readonly minimum: { readonly amount: string; readonly currency: string };
     readonly source: CatalogSource;
   },
-  salesCompany?: string,
+  staffCompany?: string,
+  staffRole: "INTERNAL_ADMIN" | "SALES_STAFF" = "SALES_STAFF",
 ) {
   const identity = (actor: AuthorizedActor, read = false) =>
-    draftIdentity(actor, read, salesCompany);
+    draftIdentity(actor, read, staffCompany, staffRole);
   async function record(
     actor: DraftActor,
     id: string,
@@ -474,4 +482,21 @@ export function createSalesDrafts(
     return { create, find, update, items, changeItem };
   };
 }
+export function createAdminDrafts(
+  repository: OrderDraftRepository,
+  audit: (input: AuditInput) => Promise<unknown>,
+) {
+  return (companyId: string) => {
+    const { create, find, update, items, changeItem, remove } =
+      createOrderDrafts(
+        repository,
+        audit,
+        undefined,
+        draftId(companyId),
+        "INTERNAL_ADMIN",
+      );
+    return { create, find, update, items, changeItem, remove };
+  };
+}
+export type AdminDraftService = ReturnType<typeof createAdminDrafts>;
 export type SalesDraftService = ReturnType<typeof createSalesDrafts>;

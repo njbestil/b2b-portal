@@ -87,6 +87,13 @@ export function createJsonOrderDrafts(
             (await sessions.read()).find((r) => r.id === actor.sessionId) ??
             null;
         const check = () => draftActor(actor, account, session, now());
+        if (
+          actor.role === "INTERNAL_ADMIN" &&
+          !(await security.store.read("companies")).some(
+            (c) => c.id === actor.companyId && c.status === "ACTIVE",
+          )
+        )
+          throw new DraftError("forbidden");
         if (actor.role === "SALES_STAFF") {
           const { rows, companies } =
             await createJsonSalesAssignmentFile(security).read();

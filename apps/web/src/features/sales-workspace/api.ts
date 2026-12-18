@@ -27,6 +27,7 @@ export type Contact = {
   status: string;
 };
 export type Product = {
+  availableQuantity?: string | null;
   id: string;
   sku: string;
   name: string;
@@ -134,6 +135,11 @@ function product(v: unknown): Product {
     sellingUom: v.sellingUom,
     minimumOrderQuantity: v.minimumOrderQuantity,
     price: v.price as Product["price"],
+    ...(v.availableQuantity === null ||
+    (typeof v.availableQuantity === "string" &&
+      /^\d+(\.\d+)?$/.test(v.availableQuantity))
+      ? { availableQuantity: v.availableQuantity }
+      : {}),
   };
 }
 export function salesOrder(v: unknown, cid: string): SalesOrder {
@@ -266,6 +272,7 @@ export class SalesClient {
   constructor(
     private session: SessionClient,
     private user: SessionUser,
+    readonly adminDraft = false,
   ) {}
   private async call(
     path: string,
@@ -275,7 +282,7 @@ export class SalesClient {
     key?: string,
   ): Promise<Record<string, unknown>> {
     if (
-      this.user.role !== "SALES_STAFF" ||
+      this.user.role !== (this.adminDraft ? "INTERNAL_ADMIN" : "SALES_STAFF") ||
       this.user.companyId !== null ||
       this.user.mustChangePassword
     )
@@ -327,7 +334,18 @@ export class SalesClient {
       throw new RemoteError("unavailable");
     }
   }
+  private draftBase(cid: string) {
+    return this.adminDraft
+      ? "/api/v1/admin/companies/" + salesId(cid)
+      : this.base(cid);
+  }
+  private catalogueBase(cid: string) {
+    return this.adminDraft
+      ? "/api/v1/companies/" + salesId(cid)
+      : this.base(cid);
+  }
   private base(cid: string) {
+    if (this.adminDraft) throw new RemoteError("forbidden");
     return `/api/v1/sales/companies/${salesId(cid)}`;
   }
   private async page<T extends { id: string }>(
@@ -357,7 +375,7 @@ export class SalesClient {
     return this.page("/api/v1/sales/companies", offset, s, company);
   }
   async company(cid: string, s: AbortSignal) {
-    const v = company((await this.call(this.base(cid), s)).company);
+    const v = company((await this.call(this.catalogueBase(cid), s)).company);
     if (v.id !== cid) return bad();
     return v;
   }
@@ -367,11 +385,18 @@ export class SalesClient {
     );
   }
   catalog(cid: string, offset: number, s: AbortSignal) {
-    return this.page(`${this.base(cid)}/catalog`, offset, s, product);
+    return this.page(
+      `${this.catalogueBase(cid)}/catalog`,
+      offset,
+      s,
+      product,
+      !this.adminDraft,
+    );
   }
   async product(cid: string, id: string, s: AbortSignal) {
     const r = product(
-      (await this.call(`${this.base(cid)}/catalog/${salesId(id)}`, s)).product,
+      (await this.call(`${this.catalogueBase(cid)}/catalog/${salesId(id)}`, s))
+        .product,
     );
     if (r.id !== id) return bad();
     return r;
@@ -405,10 +430,15 @@ export class SalesClient {
     s: AbortSignal,
     origin: { source: string; poReference?: string; internalRemarks?: string },
   ) {
-    const v = await this.call(`${this.base(cid)}/order-drafts`, s, "POST", {
-      ...origin,
-      deliveryAddressId: salesId(address),
-    });
+    const v = await this.call(
+      `${this.draftBase(cid)}/order-drafts`,
+      s,
+      "POST",
+      {
+        ...origin,
+        deliveryAddressId: salesId(address),
+      },
+    );
     const basket = salesBasket(
       { draft: v.draft, items: [] },
       cid,
@@ -418,11 +448,24 @@ export class SalesClient {
   }
   async basket(cid: string, id: string, s: AbortSignal) {
     return salesBasket(
-      await this.call(`${this.base(cid)}/order-drafts/${salesId(id)}/items`, s),
+      await this.call(
+        `${this.draftBase(cid)}/order-drafts/${salesId(id)}/items`,
+        s,
+      ),
       cid,
       this.user.id,
       id,
     );
+  }
+  async deleteEmpty(cid: string, draft: Draft, s: AbortSignal) {
+    if (!this.adminDraft) throw new RemoteError("forbidden");
+    const r = await this.call(
+      this.draftBase(cid) + "/order-drafts/" + salesId(draft.id),
+      s,
+      "DELETE",
+      { version: draft.version },
+    );
+    if (r.deleted !== true || r.draftId !== draft.id) return bad();
   }
   async draftState(
     cid: string,
@@ -439,12 +482,13 @@ export class SalesClient {
         !["not-found", "conflict"].includes(e.code)
       )
         throw e;
+      if (this.adminDraft) throw e;
       return { basket: null, closed: await this.order(companyId, orderId, s) };
     }
   }
   async address(cid: string, draft: Draft, address: string, s: AbortSignal) {
     const v = await this.call(
-      `${this.base(cid)}/order-drafts/${salesId(draft.id)}`,
+      `${this.draftBase(cid)}/order-drafts/${salesId(draft.id)}`,
       s,
       "PATCH",
       { version: draft.version, deliveryAddressId: salesId(address) },
@@ -468,7 +512,7 @@ export class SalesClient {
     if (change.kind !== "remove" && !quantity(change.quantity))
       throw new RemoteError("invalid");
     const v = await this.call(
-      `${this.base(cid)}/order-drafts/${salesId(draft.id)}/items${change.kind === "add" ? "" : `/${salesId(change.id)}`}`,
+      `${this.draftBase(cid)}/order-drafts/${salesId(draft.id)}/items${change.kind === "add" ? "" : `/${salesId(change.id)}`}`,
       s,
       change.kind === "add"
         ? "POST"

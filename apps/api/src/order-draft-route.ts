@@ -136,6 +136,33 @@ export function createOrderDraftRouter(
     },
   );
   router.post(
+    "/api/v1/order-drafts/:id/checkout",
+    authorize("order-drafts.manage", sessions),
+    guard,
+    json({ limit: "2kb", inflate: false }),
+    async (req, res, next) => {
+      try {
+        if (
+          Object.keys(req.query).length ||
+          !req.body ||
+          Object.keys(req.body).join(",") !== "version"
+        )
+          throw new DraftError("invalid_input");
+        if (!submit) throw new DraftError("unavailable");
+        sendSuccess(
+          res,
+          await submit.directQuote(
+            actorFor(req),
+            req.params.id,
+            req.body.version,
+          ),
+        );
+      } catch (e) {
+        next(error(e));
+      }
+    },
+  );
+  router.post(
     "/api/v1/orders/:id/submission-quote",
     authorize("order-drafts.manage", sessions),
     guard,

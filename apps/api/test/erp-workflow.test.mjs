@@ -33,7 +33,13 @@ async function listen(t, app) {
 }
 async function fixture(
   t,
-  { scenarios = [], loseReceipt = false, maxRetries = 2 } = {},
+  {
+    scenarios = [],
+    loseReceipt = false,
+    maxRetries = 2,
+    customerIndex = 2,
+    fresh = false,
+  } = {},
 ) {
   const f = await authFixture(t, "postgresql");
   for (let n = 0; n < f.data.users.length; n++)
@@ -92,14 +98,27 @@ async function fixture(
     mock = createMock();
   };
   const config = { baseUrl: f.mockOrigin + "/mock-erp/v1/", timeoutMs: 4000 },
-    source = createMockCustomerCatalogSource(config),
+    catalogSource = createMockCustomerCatalogSource(config),
+    source = {
+      async readSnapshot(signal) {
+        const data = await catalogSource.readSnapshot(signal);
+        if (!f.price) return data;
+        return {
+          ...data,
+          prices: data.prices.map((p) => ({
+            ...p,
+            price: { ...p.price, amount: f.price },
+          })),
+        };
+      },
+    },
     repo = createPostgresOrderDrafts(f.pool, f.now);
   f.drafts = createOrderDrafts(repo, f.record, {
     source,
     minimum: { amount: "27.5", currency: "AED" },
   });
   f.customer = await createAuthorization(f.auth.authenticateAccess).admit(
-    (await f.login(2)).accessToken,
+    (await f.login(customerIndex)).accessToken,
     "order-drafts.manage",
   );
   let d = (
@@ -119,15 +138,19 @@ async function fixture(
       randomUUID(),
     )
   ).draft;
-  const terms = await f.drafts.terms(f.customer, d.id, { version: d.version });
-  f.draft = (
-    await f.drafts.acknowledgeTerms(
-      f.customer,
-      d.id,
-      { version: d.version, token: terms.token },
-      randomUUID(),
-    )
-  ).draft;
+  if (!fresh) {
+    const terms = await f.drafts.terms(f.customer, d.id, {
+      version: d.version,
+    });
+    f.draft = (
+      await f.drafts.acknowledgeTerms(
+        f.customer,
+        d.id,
+        { version: d.version, token: terms.token },
+        randomUUID(),
+      )
+    ).draft;
+  } else f.draft = d;
   const oneAttempt = createMockSubmissionAdapter(config),
     gateway = createPostgresRetryingGateway(
       f.pool,
@@ -151,7 +174,7 @@ async function fixture(
       logger() {},
     });
   f.origin = await listen(t, f.compose());
-  f.token = (await f.login(2)).accessToken;
+  f.token = (await f.login(customerIndex)).accessToken;
   f.key = randomUUID();
   f.request = async (
     key = f.key,
@@ -342,5 +365,96 @@ test(
     assert.equal(f.sent.length, 1);
     assert.deepEqual(f.waits, []);
     assert.deepEqual((await f.rows()).order_snapshot, row.order_snapshot);
+  },
+);
+
+for (const customerIndex of [2, 3])
+  test(
+    "direct checkout revalidates the saved draft and replays once for customer " +
+      customerIndex,
+    opts,
+    async (t) => {
+      const f = await fixture(t, { customerIndex, fresh: true }),
+        version = f.draft.version;
+      const review = async (token = f.token) =>
+        fetch(f.origin + "/api/v1/order-drafts/" + f.draft.id + "/checkout", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + token,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ version }),
+        });
+      assert.notEqual(
+        (await review((await f.login(customerIndex === 2 ? 3 : 2)).accessToken))
+          .status,
+        200,
+      );
+      const r = await review();
+      assert.equal(r.status, 200);
+      const { data } = await r.json();
+      assert.equal(data.version, version);
+      assert.equal(data.items.length, 1);
+      assert.ok(data.delivery.line1);
+      assert.equal(data.total, data.items[0].lineTotal);
+      assert.equal(f.sent.length, 0);
+      const body = { version, quoteToken: data.token };
+      assert.equal(
+        (
+          await f.request(randomUUID(), {
+            version,
+            quoteToken: "direct-" + "0".repeat(64),
+          })
+        ).status,
+        409,
+      );
+      assert.equal(f.sent.length, 0);
+      privateReceipt(await f.request(f.key, body), f.draft.id);
+      privateReceipt(await f.request(f.key, body), f.draft.id);
+      assert.equal(f.sent.length, 1);
+      assert.equal((await f.rows()).order_snapshot.total, data.total);
+    },
+  );
+
+test(
+  "a price change invalidates the reviewed quote without publishing a snapshot or sending the order",
+  opts,
+  async (t) => {
+    const f = await fixture(t);
+    const version = f.draft.version;
+    const review = async () => {
+      const response = await fetch(
+        f.origin + "/api/v1/order-drafts/" + f.draft.id + "/checkout",
+        {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + f.token,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ version }),
+        },
+      );
+      assert.equal(response.status, 200);
+      return (await response.json()).data;
+    };
+    const original = await review();
+    f.price = "59.99";
+    assert.equal(
+      (await f.request(f.key, { version, quoteToken: original.token })).status,
+      409,
+    );
+    const updated = await review();
+    assert.equal(updated.priceChanged, true);
+    assert.notEqual(updated.token, original.token);
+    assert.equal(updated.items[0].unitPrice, "59.99");
+    assert.equal(f.sent.length, 0);
+    const row = (
+      await f.pool.query(
+        "select order_status,order_snapshot from orders where id=$1",
+        [f.draft.id],
+      )
+    ).rows[0];
+    assert.equal(row.order_status, "DRAFT");
+    assert.equal(row.order_snapshot, null);
   },
 );
