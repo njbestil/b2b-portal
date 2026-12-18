@@ -1,0 +1,45 @@
+.checkout-lines {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-block: 1.25rem;
+}
+.checkout-lines table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.checkout-lines caption,
+.checkout-lines th,
+.checkout-lines td {
+  padding: 0.875rem 1rem;
+  text-align: start;
+}
+.checkout-lines caption {
+  font-weight: 700;
+  background: var(--surface-muted);
+}
+.checkout-lines :is(td, th) {
+  border-top: 1px solid var(--border);
+}
+.checkout-lines td {
+  white-space: nowrap;
+}
+.checkout-lines tr > :last-child {
+  text-align: end;
+}
+.checkout-lines tfoot,
+.checkout-delivery {
+  background: var(--surface-accent);
+}
+.checkout-delivery {
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.checkout-delivery h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.checkout-delivery p {
+  margin: 0.25rem 0 0;
+}
