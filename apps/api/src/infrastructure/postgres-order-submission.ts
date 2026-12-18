@@ -40,6 +40,16 @@ type Quote = {
   items: OrderSnapshot["items"];
   delivery: OrderSnapshot["delivery"];
 };
+class DirectPreview extends Error {
+  constructor(
+    readonly quote: Omit<Quote, "confirmationId"> & {
+      version: string;
+      priceChanged: boolean;
+    },
+  ) {
+    super("Direct order review");
+  }
+}
 class Preview extends Error {
   constructor(readonly quote: Quote) {
     super("Submission preview");
@@ -96,6 +106,7 @@ export function createPostgresOrderSubmission(
       quoteToken?: unknown;
     };
     const assisted = Object.hasOwn(body, "confirmationId");
+    const directQuote = !assisted && Object.hasOwn(body, "quoteToken");
     const confirmationId = assisted ? draftId(body.confirmationId) : undefined;
     if (
       typeof key !== "string" ||
@@ -107,7 +118,11 @@ export function createPostgresOrderSubmission(
         ? Object.keys(body).sort().join(",") !== "confirmationId,quoteToken" ||
           typeof body.quoteToken !== "string" ||
           (!preview && !/^assisted-[a-f0-9]{64}$/.test(body.quoteToken))
-        : Object.keys(body).join(",") !== "version" ||
+        : (directQuote
+            ? Object.keys(body).sort().join(",") !== "quoteToken,version" ||
+              typeof body.quoteToken !== "string" ||
+              (!preview && !/^direct-[a-f0-9]{64}$/.test(body.quoteToken))
+            : Object.keys(body).join(",") !== "version") ||
           typeof body.version !== "string" ||
           !/^draft-[\da-f]{64}$/.test(body.version))
     )
@@ -219,7 +234,9 @@ export function createPostgresOrderSubmission(
             orderId: id,
             ...(assisted
               ? { confirmationId, quoteToken: body.quoteToken }
-              : { version }),
+              : directQuote
+                ? { version, quoteToken: body.quoteToken }
+                : { version }),
           }),
         },
         authorize,
@@ -361,6 +378,7 @@ export function createPostgresOrderSubmission(
             checked.length !== lines.length ||
             !checked.length ||
             (!assisted &&
+              !directQuote &&
               commercialDifferences(
                 row.baseline === null
                   ? null
@@ -402,6 +420,34 @@ export function createPostgresOrderSubmission(
               currency: price!.currency,
             })),
           });
+          if (directQuote) {
+            const token =
+              "direct-" +
+              createHash("sha256")
+                .update(
+                  JSON.stringify({
+                    version,
+                    snapshot: { ...snapshot, submittedAt: null },
+                  }),
+                )
+                .digest("hex");
+            if (preview)
+              throw new DirectPreview({
+                version,
+                token,
+                currency: snapshot.currency,
+                total: snapshot.total,
+                items: snapshot.items,
+                delivery: snapshot.delivery,
+                priceChanged:
+                  row.baseline !== null &&
+                  commercialDifferences(
+                    checkedCommercialTerms(row.baseline),
+                    checked,
+                  ).some((x) => x.code === "PRICE_CHANGED"),
+              });
+            if (body.quoteToken !== token) throw new DraftError("conflict");
+          }
           if (confirmationId) {
             const quote = quoteFor(snapshot, confirmationId);
             if (preview) throw new Preview(quote);
@@ -468,7 +514,8 @@ export function createPostgresOrderSubmission(
       await dispatch(who.companyId, id);
       return { orderId: id };
     } catch (error) {
-      if (error instanceof Preview) throw error;
+      if (error instanceof Preview || error instanceof DirectPreview)
+        throw error;
       if (error instanceof SubmissionKeyConflict)
         throw new DraftError("conflict");
       if (error instanceof DraftError) throw error;
@@ -479,6 +526,21 @@ export function createPostgresOrderSubmission(
     (actor: AuthorizedActor, id: unknown, key: unknown, input: unknown) =>
       execute(actor, id, key, input),
     {
+      async directQuote(actor: AuthorizedActor, id: unknown, version: unknown) {
+        try {
+          await execute(
+            actor,
+            id,
+            randomUUID(),
+            { version, quoteToken: "preview" },
+            true,
+          );
+        } catch (error) {
+          if (error instanceof DirectPreview) return error.quote;
+          throw error;
+        }
+        throw new DraftError("conflict");
+      },
       async quote(
         actor: AuthorizedActor,
         id: unknown,

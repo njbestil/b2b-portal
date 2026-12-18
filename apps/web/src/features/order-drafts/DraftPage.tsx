@@ -1,3 +1,4 @@
+import { Checkout } from "./Checkout";
 import { DraftCheck } from "./DraftCheck";
 import {
   useCallback,
@@ -133,6 +134,7 @@ function Connected() {
     [formError, setFormError] = useState("");
   const errorRef = useRef<HTMLDivElement>(null),
     lock = useRef(false);
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const selected = params.get("draft"),
     pending = params.get("product"),
     validPending = entityId(pending) ? pending : null;
@@ -283,6 +285,22 @@ function Connected() {
       setMessage("Item added to draft.");
     });
   };
+  if (
+    basket &&
+    selected === basket.draft.id &&
+    reviewing === basket.draft.version &&
+    !loading &&
+    !busy &&
+    !reloadRequired
+  )
+    return (
+      <Checkout
+        key={basket.draft.version}
+        basket={basket}
+        client={client}
+        onBack={() => setReviewing(null)}
+      />
+    );
   return (
     <Page
       title="Draft orders"
@@ -474,11 +492,21 @@ function Connected() {
                 <p>Remove all items before deleting this draft.</p>
               )}
               {!busy && !loading && !reloadRequired && (
-                <DraftCheck
-                  key={basket.draft.id + ":" + basket.draft.version}
-                  basket={basket}
-                  client={client}
-                />
+                <>
+                  <DraftCheck
+                    key={basket.draft.id + ":" + basket.draft.version}
+                    basket={basket}
+                    client={client}
+                  />
+                  <Button
+                    unavailable={
+                      !basket.items.length || !basket.draft.deliveryAddressId
+                    }
+                    onClick={() => setReviewing(basket.draft.version)}
+                  >
+                    Review order
+                  </Button>
+                </>
               )}
             </>
           )}
