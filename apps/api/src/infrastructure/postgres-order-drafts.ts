@@ -90,6 +90,8 @@ export function createPostgresOrderDrafts(
             }
           : null;
       const session = await lockedSession(client, actor.sessionId);
+      if (actor.role === "INTERNAL_ADMIN" && company?.status !== "ACTIVE")
+        throw new DraftError("forbidden");
       if (actor.role === "SALES_STAFF") {
         const rows = (
           await client.query(

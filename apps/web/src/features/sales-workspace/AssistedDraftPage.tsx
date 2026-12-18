@@ -167,21 +167,38 @@ export function AssistedDraftPage({
     "";
   return (
     <Page
-      title="Assisted customer order"
-      eyebrow="Sales assisted ordering"
-      description="Prepare the order, add private notes and request customer confirmation."
+      title={client.adminDraft ? "Create order" : "Assisted customer order"}
+      eyebrow={
+        client.adminDraft ? "Order management" : "Sales assisted ordering"
+      }
+      description={
+        client.adminDraft
+          ? "Prepare a saved draft using the selected company’s catalogue and delivery locations."
+          : "Prepare the order, add private notes and request customer confirmation."
+      }
     >
-      <Link to={`/customers/${companyId}`}>← Back to customer</Link>
+      {client.adminDraft ? (
+        <Link
+          className="button button-secondary"
+          to={"/orders?companyId=" + companyId}
+        >
+          ← Back to orders
+        </Link>
+      ) : (
+        <Link to={`/customers/${companyId}`}>← Back to customer</Link>
+      )}
       <SalesStatus state={state} reload={reload} />
       {state.data && (
         <>
           <SalesPanel
             title={state.data.company.tradeName || state.data.company.legalName}
           >
-            <p>
-              Only the customer can confirm and accept current terms for
-              submission. Sales cannot approve or submit this order.
-            </p>
+            {!client.adminDraft && (
+              <p>
+                Only the customer can confirm and accept current terms for
+                submission. Sales cannot approve or submit this order.
+              </p>
+            )}
             {state.data.closed ? (
               <>
                 <p>
@@ -211,7 +228,12 @@ export function AssistedDraftPage({
                       ),
                     }));
                     const created = model.snapshot().data?.basket;
-                    if (ok && created) setParams({ draft: created.draft.id });
+                    if (ok && created)
+                      setParams(
+                        client.adminDraft
+                          ? { compose: companyId, draft: created.draft.id }
+                          : { draft: created.draft.id },
+                      );
                   } else
                     await change(async (b, s) => ({
                       ...b,
@@ -300,7 +322,9 @@ export function AssistedDraftPage({
                 >
                   {state.data.basket
                     ? "Save delivery location"
-                    : "Create assisted draft"}
+                    : client.adminDraft
+                      ? "Create draft"
+                      : "Create assisted draft"}
                 </Button>
               </form>
             )}
@@ -382,57 +406,81 @@ export function AssistedDraftPage({
                   />
                 )}
               />
-              <SalesContacts
-                client={client}
-                companyId={companyId}
-                select={setContact}
-                busy={busy}
-              />
-              <SalesPanel title="Request customer confirmation">
-                <p>
-                  {contact
-                    ? `Selected contact: ${contact.displayName}`
-                    : "Choose an active customer contact above."}
-                </p>
-                <p>
-                  This freezes the saved items and delivery location. The
-                  designated contact or a company Customer Admin can confirm or
-                  reject. Confirmation alone does not submit to ERP.
-                </p>
-                <Button
-                  unavailable={
-                    busy ||
-                    !contact ||
-                    !state.data.basket.items.length ||
-                    !state.data.basket.draft.deliveryAddressId
-                  }
-                  onClick={async () => {
-                    const b = state.data?.basket;
-                    if (!b || !contact) return;
-                    const ok = await model.write(async (d, s) => {
-                      await client.requestConfirmation(
-                        companyId,
-                        b.draft,
-                        contact.id,
-                        s,
-                        `sales-confirmation:${b.draft.id}`,
-                      );
-                      return d;
-                    });
-                    if (ok)
-                      navigate(`/customers/${companyId}/orders/${b.draft.id}`, {
-                        replace: true,
+              {client.adminDraft ? (
+                !state.data.basket.items.length && (
+                  <Button
+                    variant="danger"
+                    unavailable={busy}
+                    onClick={async () => {
+                      if (!window.confirm("Delete this empty draft?")) return;
+                      const ok = await model.write(async (d, s) => {
+                        await client.deleteEmpty(companyId, d.basket!.draft, s);
+                        return { ...d, basket: null };
                       });
-                  }}
-                >
-                  Request customer confirmation
-                </Button>
-              </SalesPanel>
-              <PrivateOrderNotes
-                client={client}
-                companyId={companyId}
-                orderId={state.data.basket.draft.id}
-              />
+                      if (ok) navigate("/orders?companyId=" + companyId);
+                    }}
+                  >
+                    Delete empty draft
+                  </Button>
+                )
+              ) : (
+                <>
+                  <SalesContacts
+                    client={client}
+                    companyId={companyId}
+                    select={setContact}
+                    busy={busy}
+                  />
+                  <SalesPanel title="Request customer confirmation">
+                    <p>
+                      {contact
+                        ? `Selected contact: ${contact.displayName}`
+                        : "Choose an active customer contact above."}
+                    </p>
+                    <p>
+                      This freezes the saved items and delivery location. The
+                      designated contact or a company Customer Admin can confirm
+                      or reject. Confirmation alone does not submit to ERP.
+                    </p>
+                    <Button
+                      unavailable={
+                        busy ||
+                        !contact ||
+                        !state.data.basket.items.length ||
+                        !state.data.basket.draft.deliveryAddressId
+                      }
+                      onClick={async () => {
+                        const b = state.data?.basket;
+                        if (!b || !contact) return;
+                        const ok = await model.write(async (d, s) => {
+                          await client.requestConfirmation(
+                            companyId,
+                            b.draft,
+                            contact.id,
+                            s,
+                            `sales-confirmation:${b.draft.id}`,
+                          );
+                          return d;
+                        });
+                        if (ok)
+                          navigate(
+                            `/customers/${companyId}/orders/${b.draft.id}`,
+                            {
+                              replace: true,
+                            },
+                          );
+                      }}
+                    >
+                      Request customer confirmation
+                    </Button>
+                  </SalesPanel>
+                  <PrivateOrderNotes
+                    client={client}
+                    companyId={companyId}
+                    orderId={state.data.basket.draft.id}
+                  />
+                </>
+              )}
             </>
           )}
         </>
