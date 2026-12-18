@@ -1,6 +1,10 @@
 import { Router, json, type RequestHandler } from "express";
 import type { SessionService } from "./services/sessions.js";
-import { DraftError, type SalesDraftService } from "./services/order-drafts.js";
+import {
+  DraftError,
+  type SalesDraftService,
+  type AdminDraftService,
+} from "./services/order-drafts.js";
 import { AuthorizationError } from "./services/authorization.js";
 import { SessionError } from "./services/session-state.js";
 import {
@@ -11,10 +15,11 @@ import {
 import { HttpError, sendSuccess, requestIdFor } from "./http.js";
 export function createSalesDraftRouter(
   sessions?: SessionService,
-  service?: SalesDraftService,
+  service?: SalesDraftService | AdminDraftService,
+  scope: "sales" | "admin" = "sales",
 ) {
   const router = Router(),
-    path = "/api/v1/sales/companies/:companyId/order-drafts";
+    path = "/api/v1/" + scope + "/companies/:companyId/order-drafts";
   let inFlight = 0;
   const attempts = new Map<string, { count: number; until: number }>();
   const guard: RequestHandler = (req, res, next) => {
@@ -72,11 +77,15 @@ export function createSalesDraftRouter(
       | "items"
       | "add"
       | "updateItem"
+      | "removeDraft"
       | "removeItem",
   ) {
     router[method](
       path + suffix,
-      authorize("sales-drafts.manage", sessions),
+      authorize(
+        scope === "sales" ? "sales-drafts.manage" : "admin-drafts.manage",
+        sessions,
+      ),
       guard,
       json({ limit: operation === "create" ? "8kb" : "2kb", inflate: false }),
       async (req, res, next) => {
@@ -88,6 +97,19 @@ export function createSalesDraftRouter(
             actor = actorFor(req),
             id = req.params.id as string,
             requestId = requestIdFor(res);
+          if (operation === "removeDraft") {
+            if (!("remove" in s)) throw new DraftError("forbidden");
+            sendSuccess(
+              res,
+              await (s as ReturnType<AdminDraftService>).remove(
+                actor,
+                id,
+                req.body,
+                requestId,
+              ),
+            );
+            return;
+          }
           const value =
             operation === "create"
               ? await s.create(actor, req.body, requestId)
@@ -146,6 +168,7 @@ export function createSalesDraftRouter(
     );
   }
   route("post", "", "create");
+  if (scope === "admin") route("delete", "/:id", "removeDraft");
   route("get", "/:id", "find");
   route("patch", "/:id", "update");
   route("get", "/:id/items", "items");

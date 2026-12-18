@@ -12,7 +12,7 @@ for (const provider of ["json", "postgresql"]) {
         ? "Set B2B_TEST_MIGRATIONS_DATABASE_URL"
         : false,
   };
-  async function fixture(t) {
+  async function fixture(t, admin = false) {
     const f = await salesFixture(t, provider),
       vite = await createServer({
         root: fileURLToPath(new URL("../../", import.meta.url)),
@@ -34,11 +34,46 @@ for (const provider of ["json", "postgresql"]) {
       });
       return fetch(f.url + path, init);
     });
-    const user = await f.session.login(f.data.users[1].email, oldPassword);
-    f.client = new SalesClient(f.session, user);
+    const user = await f.session.login(
+      f.data.users[admin ? 0 : 1].email,
+      oldPassword,
+    );
+    f.client = new SalesClient(f.session, user, admin);
     f.signal = new AbortController().signal;
     return f;
   }
+  test(
+    provider +
+      ": Admin can build and reopen a scoped draft with company pricing and stock",
+    options,
+    async (t) => {
+      const f = await fixture(t, true),
+        c = f.client,
+        cid = f.company,
+        s = f.signal;
+      assert.equal((await c.company(cid, s)).id, cid);
+      const catalog = await c.catalog(cid, 0, s),
+        product = catalog.items[0],
+        addresses = await c.addresses(cid, s);
+      assert.ok(Object.hasOwn(product, "availableQuantity"));
+      assert.deepEqual(await c.product(cid, product.id, s), product);
+      const b = await c.create(cid, addresses[0].id, s, { source: "PHONE" });
+      const edited = await c.item(
+        cid,
+        b.draft,
+        {
+          kind: "add",
+          productId: product.id,
+          quantity: product.minimumOrderQuantity,
+        },
+        s,
+      );
+      assert.deepEqual((await c.draftState(cid, b.draft.id, s)).basket, edited);
+      await assert.rejects(c.basket(f.data.companies[1].id, b.draft.id, s));
+      assert.ok(!f.requests.some((r) => r.path.startsWith("/api/v1/sales/")));
+    },
+  );
+
   test(
     `${provider}: real Sales client composes assigned customer, draft, notes, request and retained decision`,
     options,

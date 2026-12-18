@@ -1,3 +1,4 @@
+import { adminCompanyActor } from "./admin-company-state.js";
 import { createHash } from "node:crypto";
 import type { OrderSummary } from "../repositories/orders.js";
 import type { OrderDraft, DraftActor } from "../repositories/order-drafts.js";
@@ -16,6 +17,12 @@ export function draftActor(
   draftId(identity.userId);
   draftId(identity.sessionId);
   draftId(identity.companyId);
+  if (identity.role === "INTERNAL_ADMIN") {
+    if (account?.companyId !== null || account.role !== "INTERNAL_ADMIN")
+      throw new DraftError("forbidden");
+    adminCompanyActor(identity, account, session, time);
+    return;
+  }
   if (identity.role === "SALES_STAFF") {
     salesListingActor(identity, account, session, time);
     return;

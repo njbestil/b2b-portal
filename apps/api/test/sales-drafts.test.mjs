@@ -11,6 +11,7 @@ import { createAuthorization } from "../dist/services/authorization.js";
 import {
   createOrderDrafts,
   createSalesDrafts,
+  createAdminDrafts,
 } from "../dist/services/order-drafts.js";
 import { createPostgresOrderDrafts } from "../dist/infrastructure/postgres-order-drafts.js";
 import { createJsonOrderDrafts } from "../dist/infrastructure/json/order-drafts.js";
@@ -137,6 +138,92 @@ for (const provider of ["json", "postgresql"]) {
     };
     return f;
   }
+  test(
+    provider +
+      ": admin drafts require active company, ownership and normal staff authority",
+    opts,
+    async (t) => {
+      const f = await setup(t),
+        admin = await f.actor(0),
+        other = f.data.companies[1].id;
+      await f.assign(false);
+      const factory = createAdminDrafts(f.repo, async (event) => {
+          f.events.push(event);
+          return f.record(event);
+        }),
+        s = factory(f.company);
+      const input = { source: "EMAIL", deliveryAddressId: f.address };
+      await assert.rejects(s.create(f.sales, input, randomUUID()));
+      await assert.rejects(s.create(await f.actor(2), input, randomUUID()));
+      await assert.rejects(factory(other).create(admin, input, randomUUID()));
+      const { draft } = await s.create(admin, input, randomUUID());
+      assert.equal(draft.createdByUserId, admin.userId);
+      await assert.rejects(factory(other).find(admin, draft.id));
+      const product = f.data.products.find(
+        (p) =>
+          p.active &&
+          f.data.customer_product_access.some(
+            (x) =>
+              x.companyId === f.company && x.productId === p.id && x.eligible,
+          ),
+      );
+      await assert.rejects(
+        s.changeItem(
+          admin,
+          draft.id,
+          undefined,
+          "add",
+          { version: draft.version, productId: randomUUID(), quantity: "1" },
+          randomUUID(),
+        ),
+      );
+      const added = await s.changeItem(
+        admin,
+        draft.id,
+        undefined,
+        "add",
+        {
+          version: draft.version,
+          productId: product.id,
+          quantity: product.minimumOrderQuantity,
+        },
+        randomUUID(),
+      );
+      assert.equal(added.items.length, 1);
+      assert.deepEqual(
+        f.events.map((e) => e.action),
+        ["order.created", "order.draft_item_added"],
+      );
+      assert.ok(
+        f.events.every(
+          (e) =>
+            e.actorUserId === admin.userId &&
+            e.actorRole === "INTERNAL_ADMIN" &&
+            e.companyId === f.company,
+        ),
+      );
+      const foreign = await createOrderDrafts(f.repo, f.record).create(
+        await f.actor(2),
+        {},
+        randomUUID(),
+      );
+      await assert.rejects(s.find(admin, foreign.draft.id));
+      if (provider === "json") {
+        const rows = await f.security.store.read("companies");
+        await f.security.store.replace(
+          "companies",
+          rows.map((c) =>
+            c.id === f.company ? { ...c, status: "SUSPENDED" } : c,
+          ),
+        );
+      } else
+        await f.pool.query(
+          "update companies set status='SUSPENDED' where id=$1",
+          [f.company],
+        );
+      await assert.rejects(s.items(admin, draft.id), { code: "forbidden" });
+    },
+  );
   test(
     `${provider}: assigned Sales creates/edits own unsubmitted draft, preserving item/address/version rules`,
     opts,
@@ -378,6 +465,7 @@ for (const provider of ["json", "postgresql"]) {
         server = createApp({
           sessions: f.auth,
           salesDrafts: f.factory,
+          adminDrafts: createAdminDrafts(f.repo, f.record),
           orderDrafts: createOrderDrafts(f.repo, f.record),
           logger() {},
         }).listen(0, "127.0.0.1");
@@ -402,6 +490,22 @@ for (const provider of ["json", "postgresql"]) {
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
       assert.equal((await call(path, "POST", {})).status, 400);
+      const adminPath = path.replace("/sales/", "/admin/");
+      assert.equal(
+        (await call(adminPath, "POST", { source: "PHONE" })).status,
+        403,
+      );
+      assert.equal(
+        (
+          await call(
+            adminPath,
+            "POST",
+            { source: "PHONE" },
+            (await f.login(0)).accessToken,
+          )
+        ).status,
+        201,
+      );
       const created = await call(path, "POST", {
         source: "PHONE",
         poReference: " PO1 ",

@@ -253,11 +253,13 @@ export function createTenantQueries(repositories: RepositoryPorts) {
       input?: PageRequest,
     ) {
       const page = pageRequest(input),
-        { scope } = await access(actor, "catalog.read", companyId);
+        { scope, company } = await access(actor, "catalog.read", companyId);
+      if (actor.role === "INTERNAL_ADMIN" && company.status !== "ACTIVE")
+        throw notFound();
       return pageView(
         await repositories.catalog.listEligible(scope, page),
         page,
-        productView,
+        actor.role === "INTERNAL_ADMIN" ? customerProductView : productView,
         () => true,
       );
     },
@@ -267,10 +269,14 @@ export function createTenantQueries(repositories: RepositoryPorts) {
       productId: unknown,
     ) {
       const key = id(productId),
-        { scope } = await access(actor, "catalog.read", companyId);
+        { scope, company } = await access(actor, "catalog.read", companyId);
+      if (actor.role === "INTERNAL_ADMIN" && company.status !== "ACTIVE")
+        throw notFound();
       const row = await repositories.catalog.findEligibleById(scope, key);
       if (!row || row.id !== key) throw notFound();
-      return productView(row);
+      return actor.role === "INTERNAL_ADMIN"
+        ? customerProductView(row)
+        : productView(row);
     },
     async listOrderHistory(
       actor: AuthorizedActor,
