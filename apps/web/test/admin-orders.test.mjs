@@ -146,6 +146,7 @@ test("connected Orders workspace renders company and filter controls without voi
     ),
   );
   assert.match(html, />Company</);
+  assert.match(html, /Create order/);
   assert.match(html, />Search order number</);
   assert.match(html, />Order status</);
   assert.match(html, /type="date"/);

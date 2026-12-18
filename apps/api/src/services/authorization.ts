@@ -25,6 +25,7 @@ export const permissions = Object.freeze({
     "CUSTOMER_ADMIN",
     "CUSTOMER_USER",
   ]),
+  "admin-drafts.manage": Object.freeze(["INTERNAL_ADMIN"]),
   "sales-drafts.manage": Object.freeze(["SALES_STAFF"]),
   "company-profile.read": Object.freeze([
     "INTERNAL_ADMIN",

@@ -6,7 +6,10 @@ import { businessFixture } from "./order-business-fixture.mjs";
 import { createApp } from "../../dist/app.js";
 import { createLogin } from "../../dist/services/login.js";
 import { verifyPassword } from "../../dist/infrastructure/passwords.js";
-import { createSalesDrafts } from "../../dist/services/order-drafts.js";
+import {
+  createAdminDrafts,
+  createSalesDrafts,
+} from "../../dist/services/order-drafts.js";
 import { createCompanyProfiles } from "../../dist/services/company-profiles.js";
 import { createDeliveryAddresses } from "../../dist/services/delivery-addresses.js";
 import { createOrderNotes } from "../../dist/services/order-notes.js";
@@ -109,6 +112,7 @@ export async function salesFixture(t, provider, configure = () => ({})) {
         ? createPostgresDeliveryAddresses(store, f.now)
         : createJsonDeliveryAddresses(store, f.now),
     ),
+    adminDrafts: createAdminDrafts(f.repo, f.record),
     salesDrafts: createSalesDrafts(f.repo, f.record),
     orderNotes: createOrderNotes(
       sql

@@ -285,7 +285,17 @@ export function submissionQuote(
     value.confirmationId !== confirmationId ||
     !entityId(confirmationId) ||
     typeof value.token !== "string" ||
-    !/^assisted-[a-f0-9]{64}$/.test(value.token) ||
+    !/^assisted-[a-f0-9]{64}$/.test(value.token)
+  )
+    throw new RemoteError("unavailable");
+  return { confirmationId, ...quoteDetails(value) };
+}
+export function quoteDetails(
+  value: unknown,
+): Omit<SubmissionQuote, "confirmationId"> {
+  if (
+    !object(value) ||
+    typeof value.token !== "string" ||
     typeof value.currency !== "string" ||
     !/^[A-Z]{3}$/.test(value.currency) ||
     !money(value.total) ||
@@ -331,7 +341,6 @@ export function submissionQuote(
   if (new Set(items.map((r) => r.itemId)).size !== items.length)
     throw new RemoteError("unavailable");
   return {
-    confirmationId,
     token: value.token,
     currency: value.currency,
     total: value.total,

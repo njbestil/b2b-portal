@@ -1,0 +1,215 @@
+import { useState, useRef } from "react";
+import { Link } from "react-router";
+import { Button } from "../../shared/ui";
+import { Page } from "../../shell/pages";
+import { RemoteError, remoteMessage } from "../../shared/remote";
+import {
+  quoteDetails,
+  type SubmissionQuote,
+} from "../customer-confirmations/api";
+import "./checkout.css";
+import type { Basket, DraftClient } from "./api";
+type Review = Omit<SubmissionQuote, "confirmationId"> & {
+  priceChanged: boolean;
+};
+export function checkoutReview(
+  data: Record<string, unknown>,
+  basket: Basket,
+): Review {
+  if (
+    data.version !== basket.draft.version ||
+    typeof data.priceChanged !== "boolean" ||
+    typeof data.token !== "string" ||
+    !/^direct-[a-f0-9]{64}$/.test(data.token)
+  )
+    throw new RemoteError("unavailable");
+  const quote = quoteDetails(data);
+  if (
+    quote.items.length !== basket.items.length ||
+    quote.items.some(
+      (line) =>
+        !basket.items.some(
+          (i) => i.id === line.itemId && i.quantity === line.quantity,
+        ),
+    )
+  )
+    throw new RemoteError("unavailable");
+  return { ...quote, priceChanged: data.priceChanged };
+}
+export function Checkout({
+  client,
+  basket,
+  onBack,
+}: {
+  client: Pick<DraftClient, "review" | "place">;
+  basket: Basket;
+  onBack: () => void;
+}) {
+  const [quote, setQuote] = useState<Review | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [sent, setSent] = useState(false),
+    [uncertain, setUncertain] = useState(false);
+  const lock = useRef(false);
+  const id = basket.draft.id;
+  async function run(submit: boolean) {
+    if (lock.current || sent) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (submit && quote) {
+        await client.place(basket, quote.token);
+        setSent(true);
+      } else {
+        setQuote(null);
+        setQuote(checkoutReview(await client.review(basket), basket));
+      }
+    } catch (e) {
+      const err = e instanceof RemoteError ? e : new RemoteError("unavailable");
+      if (submit && err.code === "unavailable") {
+        setUncertain(true);
+        setError(
+          "Submission could not be confirmed. Check company orders or retry the same request.",
+        );
+      } else {
+        setQuote(null);
+        setUncertain(false);
+        setError(
+          err.code === "conflict"
+            ? "Prices, delivery, availability or the draft may have changed. Check the saved draft and review current details again."
+            : remoteMessage(err),
+        );
+      }
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
+  return (
+    <Page
+      title={sent ? "Order submitted" : "Review order"}
+      eyebrow="Checkout"
+      description={
+        sent
+          ? "Your order was submitted for processing. Track its status for ERP confirmation."
+          : "Confirm quantities, current prices and delivery before placing your order."
+      }
+    >
+      <section className="panel draft-panel">
+        {sent ? (
+          <>
+            <h2>Submission receipt</h2>
+            <p>
+              Order reference <strong>{id}</strong>
+            </p>
+            <Link
+              className="button button-primary"
+              to={"/orders/history/" + id}
+            >
+              Track order
+            </Link>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" unavailable={busy} onClick={onBack}>
+              ← Back to draft
+            </Button>
+            <p role="status">{busy ? "Checking order…" : ""}</p>
+            <div role="alert">{error}</div>
+            {!quote && (
+              <Button unavailable={busy} onClick={() => void run(false)}>
+                Get current prices and delivery
+              </Button>
+            )}
+          </>
+        )}
+        {quote && (
+          <>
+            <ReviewDetails quote={quote} />
+            {!sent && (
+              <>
+                <p>
+                  Placing this order accepts these prices and delivery details.
+                  Availability will be checked again.
+                </p>
+                <Button unavailable={busy} onClick={() => void run(true)}>
+                  {uncertain
+                    ? "Retry same submission"
+                    : "Accept prices and place order"}
+                </Button>
+              </>
+            )}
+          </>
+        )}
+        <p>
+          <Link to="/orders/history">View company orders</Link>
+        </p>
+      </section>
+    </Page>
+  );
+}
+
+export function ReviewDetails({ quote }: { quote: Review }) {
+  return (
+    <>
+      {quote.priceChanged && (
+        <p role="status">
+          Prices have changed since your last review. Check the amounts below.
+        </p>
+      )}
+      <div
+        className="checkout-lines"
+        tabIndex={0}
+        role="region"
+        aria-label="Order items"
+      >
+        <table>
+          <caption>Order items</caption>
+          <thead>
+            <tr>
+              <th scope="col">Product</th>
+              <th scope="col">Quantity</th>
+              <th scope="col">Unit price</th>
+              <th scope="col">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {quote.items.map((i) => (
+              <tr key={i.itemId}>
+                <th scope="row">{i.name}</th>
+                <td>
+                  {i.quantity} {i.sellingUom}
+                </td>
+                <td>
+                  {i.currency} {i.unitPrice}
+                </td>
+                <td>
+                  {i.currency} {i.lineTotal}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={3}>
+                Order total
+              </th>
+              <td>
+                <strong>
+                  {quote.currency} {quote.total}
+                </strong>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <section className="checkout-delivery">
+        <h2>Deliver to {quote.delivery.label}</h2>
+        <p>{quote.delivery.line1}</p>
+        {quote.delivery.contactName && <p>{quote.delivery.contactName}</p>}
+        {quote.delivery.contactPhone && <p>{quote.delivery.contactPhone}</p>}
+      </section>
+    </>
+  );
+}

@@ -2,7 +2,8 @@ export interface DraftActor {
   readonly userId: string;
   readonly sessionId: string;
   readonly companyId: string;
-  readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER" | "SALES_STAFF";
+  readonly role:
+    "CUSTOMER_ADMIN" | "CUSTOMER_USER" | "SALES_STAFF" | "INTERNAL_ADMIN";
   readonly accessExpiresAt: string;
 }
 export interface OrderDraft {

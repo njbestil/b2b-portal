@@ -1,3 +1,6 @@
+import { SalesClient } from "../sales-workspace/api";
+import { AssistedDraftPage } from "../sales-workspace/AssistedDraftPage";
+import { entityId } from "../../shared/remote";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
@@ -150,6 +153,7 @@ function Detail({
   );
 }
 function Orders({
+  actorId,
   client,
   company,
   order,
@@ -157,6 +161,7 @@ function Orders({
   client: AdminOrdersClient;
   company: string;
   order: string;
+  actorId: string | undefined;
 }) {
   const [filters, setFilters] = useState<HistoryFilters>(emptyFilters),
     [applied, setApplied] = useState<HistoryFilters>(emptyFilters),
@@ -251,6 +256,14 @@ function Orders({
                     {date(o.createdAt)} (Dubai)
                   </time>
                 </Link>
+                {o.status === "DRAFT" && o.createdByUserId === actorId && (
+                  <Link
+                    className="button button-secondary"
+                    to={"/orders?compose=" + company + "&draft=" + o.id}
+                  >
+                    Edit draft
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -291,13 +304,16 @@ function Orders({
   );
 }
 export function AdminOrdersWorkspace({
+  actorId,
   client,
   admin,
 }: {
   client: AdminOrdersClient;
   admin: AdminClient;
+  actorId?: string;
 }) {
-  const [q, setQ] = useSearchParams(),
+  const [creating, setCreating] = useState(false),
+    [q, setQ] = useSearchParams(),
     [offset, setOffset] = useState(0),
     read = useCallback(
       (s: AbortSignal) => admin.companies(offset, s),
@@ -319,19 +335,43 @@ export function AdminOrdersWorkspace({
     <Page
       title="Orders"
       eyebrow="Order management"
-      description="Inspect persisted company orders and their recorded evidence."
+      description="Select a company to review its orders or create a draft."
     >
-      <p>Internal Admin · Read-only company scope</p>
+      {creating ? (
+        <Button variant="secondary" onClick={() => setCreating(false)}>
+          Cancel order creation
+        </Button>
+      ) : company &&
+        state.data?.items.some(
+          (c) => c.id === company && c.status === "ACTIVE",
+        ) ? (
+        <Link
+          className="button button-primary"
+          to={"/orders?compose=" + company}
+        >
+          + Create order
+        </Link>
+      ) : (
+        <Button onClick={() => setCreating(true)}>Create order</Button>
+      )}
       <p role="status">{state.busy ? "Loading company directory…" : ""}</p>
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
       <label className="field">
-        <span>Company</span>
+        <span>
+          {creating ? "Choose an active company for the new order" : "Company"}
+        </span>
         <select
-          value={company}
+          value={creating ? "" : company}
           onChange={(e) =>
-            setQ(e.target.value ? { companyId: e.target.value } : {})
+            setQ(
+              e.target.value
+                ? creating
+                  ? { compose: e.target.value }
+                  : { companyId: e.target.value }
+                : {},
+            )
           }
         >
           <option value="">Select a company</option>
@@ -339,7 +379,11 @@ export function AdminOrdersWorkspace({
             <option value={company}>Selected company record {company}</option>
           )}
           {state.data?.items.map((c) => (
-            <option key={c.id} value={c.id}>
+            <option
+              key={c.id}
+              value={c.id}
+              disabled={creating && c.status !== "ACTIVE"}
+            >
               {c.legalName} · {c.status}
             </option>
           ))}
@@ -366,20 +410,29 @@ export function AdminOrdersWorkspace({
           Next companies
         </Button>
       </nav>
-      {company ? (
-        <Orders key={company} client={client} company={company} order={order} />
+      {creating ? null : company ? (
+        <Orders
+          actorId={actorId}
+          key={company}
+          client={client}
+          company={company}
+          order={order}
+        />
       ) : (
-        <p>Choose a real company to load its orders.</p>
+        <p>Select a company to load its orders.</p>
       )}
     </Page>
   );
 }
 export function AdminOrdersEntry() {
+  const [params] = useSearchParams();
+  const compose = params.get("compose");
   const { client, user } = useAuth(),
     adapters = useMemo(
       () =>
         user
           ? {
+              drafts: new SalesClient(client, user, true),
               orders: new AdminOrdersClient(client, user),
               admin: new AdminClient(client, user),
             }
@@ -401,8 +454,17 @@ export function AdminOrdersEntry() {
         <Link to="/login">Sign in</Link>
       </Page>
     );
+  if (compose && entityId(compose))
+    return (
+      <AssistedDraftPage
+        key={user.id + compose + (params.get("draft") ?? "")}
+        client={adapters.drafts}
+        companyId={compose}
+      />
+    );
   return (
     <AdminOrdersWorkspace
+      actorId={user.id}
       key={user.id}
       client={adapters.orders}
       admin={adapters.admin}

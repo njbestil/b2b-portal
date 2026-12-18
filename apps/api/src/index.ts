@@ -43,6 +43,7 @@ import { createApplications } from "./services/applications.js";
 import {
   createOrderDrafts,
   createSalesDrafts,
+  createAdminDrafts,
 } from "./services/order-drafts.js";
 import { createMockCustomerCatalogSource } from "./infrastructure/mock-customer-catalog-adapter.js";
 import { createMockSubmissionAdapter } from "./infrastructure/mock-submission-adapter.js";
@@ -232,6 +233,7 @@ try {
           }
         : undefined,
     ),
+    adminDrafts: createAdminDrafts(selectedStorage.orderDrafts, record),
     salesDrafts: createSalesDrafts(selectedStorage.orderDrafts, record),
     confirmationRequests: createConfirmationRequests(
       selectedStorage.confirmationRequests,

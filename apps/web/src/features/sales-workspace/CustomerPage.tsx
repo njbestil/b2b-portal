@@ -102,6 +102,9 @@ export function SalesCatalog({
                     ? `${p.price.currency} ${p.price.amount} / ${p.sellingUom}`
                     : "Price unavailable"}
                 </span>
+                {p.availableQuantity !== undefined && (
+                  <span>Available: {p.availableQuantity ?? "Unknown"}</span>
+                )}
                 {render?.(p)}
               </li>
             ))}

@@ -34,7 +34,10 @@ import { createOrderDraftRouter } from "./order-draft-route.js";
 import { createSalesDraftRouter } from "./sales-draft-route.js";
 import { createConfirmationRequestRouter } from "./confirmation-request-route.js";
 import type { ConfirmationRequestService } from "./services/confirmation-requests.js";
-import type { SalesDraftService } from "./services/order-drafts.js";
+import type {
+  SalesDraftService,
+  AdminDraftService,
+} from "./services/order-drafts.js";
 import type { OrderDraftService } from "./services/order-drafts.js";
 import { createCompanyProfileRouter } from "./company-profile-route.js";
 import type { CompanyProfileService } from "./services/company-profiles.js";
@@ -100,6 +103,7 @@ interface AppOptions {
   orderNotes?: OrderNotesService;
   orderDrafts?: OrderDraftService;
   salesDrafts?: SalesDraftService;
+  adminDrafts?: AdminDraftService;
   confirmationRequests?: ConfirmationRequestService;
   customerConfirmations?: CustomerConfirmationService;
   orderSubmission?: import("./infrastructure/postgres-order-submission.js").OrderSubmission;
@@ -200,6 +204,9 @@ export function createApp(options: AppOptions = {}) {
   );
   app.use(createSalesStaffRouter(options.sessions, options.salesStaff));
   app.use(createSalesDraftRouter(options.sessions, options.salesDrafts));
+  app.use(
+    createSalesDraftRouter(options.sessions, options.adminDrafts, "admin"),
+  );
   app.use(
     createConfirmationRequestRouter(
       options.sessions,
