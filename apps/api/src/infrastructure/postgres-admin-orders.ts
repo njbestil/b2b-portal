@@ -18,7 +18,7 @@ export function createPostgresAdminOrders(
 ): AdminOrderRepository {
   const run = async <T>(
     a: AdminCompanyActor,
-    company: string,
+    company: string | null,
     work: (c: PoolClient) => Promise<T>,
   ) => {
     try {
@@ -30,6 +30,7 @@ export function createPostgresAdminOrders(
         };
         admit();
         if (
+          company !== null &&
           !(await c.query("SELECT id FROM companies WHERE id=$1", [company]))
             .rowCount
         )
@@ -53,7 +54,7 @@ export function createPostgresAdminOrders(
       run(a, company, async (c) => {
         const rows = (
           await c.query(
-            `WITH matching AS MATERIALIZED (SELECT ${fields} FROM orders WHERE company_id=$1
+            `WITH matching AS MATERIALIZED (SELECT ${fields} FROM orders WHERE ($1::uuid IS NULL OR company_id=$1)
         AND ($2::text IS NULL OR strpos(lower(normalize(coalesce(order_number,''),NFKC)),$2)>0)
         AND ($3::text IS NULL OR order_status=$3) AND ($4::text IS NULL OR created_at >= ($4::date::timestamp AT TIME ZONE 'UTC'))
         AND ($5::text IS NULL OR created_at < (($5::date + 1)::timestamp AT TIME ZONE 'UTC')))

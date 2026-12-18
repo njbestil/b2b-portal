@@ -16,7 +16,7 @@ export interface AdminOrderRecord extends OrderHistoryRecord {
 export interface AdminOrderRepository {
   list(
     a: AdminCompanyActor,
-    companyId: string,
+    companyId: string | null,
     page: PageRequest,
     filters: HistoryFilters,
   ): Promise<Page<OrderSummary>>;
