@@ -25,9 +25,11 @@ export function CompanySections({ companyId }: { companyId?: string }) {
   const base = companyId ? `/customers/${companyId}` : "/company";
   return (
     <nav aria-label="Company sections" className="company-sections">
-      <NavLink to={companyId ? `${base}/company` : base} end>
-        Company profile
-      </NavLink>
+      {companyId && (
+        <NavLink to={`${base}/company`} end>
+          Company profile
+        </NavLink>
+      )}
       <NavLink to={`${base}/addresses`}>Delivery addresses</NavLink>
     </nav>
   );

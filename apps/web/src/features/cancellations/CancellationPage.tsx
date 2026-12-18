@@ -1,3 +1,5 @@
+import { Pagination } from "../../shared/Pagination";
+import { Drawer } from "../../shared/Drawer";
 import {
   useEffect,
   useId,
@@ -213,20 +215,22 @@ function Connected() {
     ),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState(""),
+    [opened, setOpened] = useState(false),
     selectId = useId();
   useEffect(() => {
     void model.load((s) => client.orders(offset, s));
     return () => model.cancel();
   }, [client, offset, model]);
-  const order =
-    state.data?.items.find((o) => o.id === selected) ?? state.data?.items[0];
+  const order = state.data?.items.find((o) => o.id === selected);
   return (
     <Page
       title="Order cancellations"
       eyebrow="Order management"
       description="Request a cancellation and check whether it was requested, approved or rejected."
     >
-      <Link to="/orders">Back to drafts</Link>
+      <Link className="button button-secondary back-link" to="/orders">
+        Back to drafts
+      </Link>
       <p role="status">{state.busy ? "Loading company orders…" : ""}</p>
       <div role="alert">{state.error ? remoteMessage(state.error) : ""}</div>
       {state.error && (
@@ -247,8 +251,12 @@ function Connected() {
               <select
                 id={selectId}
                 value={order?.id ?? ""}
-                onChange={(e) => setSelected(e.target.value)}
+                onChange={(e) => {
+                  setSelected(e.target.value);
+                  setOpened(false);
+                }}
               >
+                <option value="">Choose an order</option>
                 {state.data.items.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.number}
@@ -258,33 +266,28 @@ function Connected() {
             </div>
           )}
           {order && (
-            <CancellationPanel key={order.id} client={client} order={order} />
+            <Button
+              variant="secondary"
+              aria-haspopup="dialog"
+              onClick={() => setOpened(true)}
+            >
+              View {order.number}
+            </Button>
           )}
-          <div className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={offset === 0}
-              onClick={() => {
-                setSelected("");
-                setOffset((n) => Math.max(0, n - 20));
-              }}
-            >
-              Previous
-            </Button>
-            <span>Page {Math.floor(offset / 20) + 1}</span>
-            <Button
-              variant="secondary"
-              unavailable={
-                offset + 20 >= state.data.total || offset + 20 > 100000
-              }
-              onClick={() => {
-                setSelected("");
-                setOffset((n) => n + 20);
-              }}
-            >
-              Next
-            </Button>
-          </div>
+          {opened && order && (
+            <Drawer title="Order cancellation" onClose={() => setOpened(false)}>
+              <CancellationPanel key={order.id} client={client} order={order} />
+            </Drawer>
+          )}
+          <Pagination
+            label="Cancellation pages"
+            offset={offset}
+            total={state.data.total}
+            onPageChange={(n) => {
+              setSelected("");
+              setOffset(n);
+            }}
+          />
         </>
       )}
     </Page>

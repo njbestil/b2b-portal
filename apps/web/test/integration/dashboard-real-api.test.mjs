@@ -44,7 +44,7 @@ for (const provider of ["json", "postgresql"])
           r = await client.read(s);
         assert.equal(r.scope, scope);
         assert.equal(r.recent.length, 6);
-        assert.equal(r.attention.length, 5);
+        assert.equal(r.attention.length, i === 0 ? 4 : 5);
         if (i === 1) {
           await f.changeAssignment({ active: false });
           assert.equal((await client.read(s)).metrics[0].value, 0);

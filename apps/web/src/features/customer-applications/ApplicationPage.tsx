@@ -243,7 +243,10 @@ export function ApplicationPage() {
         <Button type="submit">Submit application</Button>
       </form>
       <p className="application-switch">
-        Already applied? <Link to="/login">Back to login</Link>
+        Already applied?{" "}
+        <Link className="button button-secondary back-link" to="/login">
+          Back to login
+        </Link>
       </p>
     </div>
   );

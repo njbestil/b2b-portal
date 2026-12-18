@@ -71,6 +71,41 @@ for (const provider of ["json", "postgresql"]) {
       !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
   };
   test(
+    provider + ": overlapping configuration reads share only the current probe",
+    opts,
+    async (t) => {
+      const f = await configurationFixture(t, provider);
+      const token = (await f.login()).accessToken;
+      const entered = barrier();
+      const release = barrier();
+      let probes = 0;
+      f.beforeProbe = async () => {
+        probes++;
+        entered.resolve();
+        await release.promise;
+      };
+      t.after(() => release.resolve());
+      const first = get(f, token);
+      await entered.promise;
+      const check = f.diagnostics.checkAccess;
+      f.diagnostics.checkAccess = (actor) => {
+        check(actor);
+        release.resolve();
+      };
+      const second = get(f, token);
+      const responses = await Promise.all([first, second]);
+      assert.deepEqual(
+        responses.map((r) => r.status),
+        [200, 200],
+      );
+      assert.equal(probes, 1);
+      f.healthy = false;
+      const fresh = await get(f, token);
+      assert.equal((await fresh.json()).data.health.storage.status, "down");
+      assert.equal(probes, 2);
+    },
+  );
+  test(
     provider +
       ": normal Admin sees actual policy/health; selectors and other roles cannot read or mutate configuration",
     opts,

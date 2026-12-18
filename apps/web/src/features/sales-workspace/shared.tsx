@@ -1,5 +1,6 @@
+import { Pagination } from "../../shared/Pagination";
 import type { ReactNode } from "react";
-import { Button } from "../../shared/ui";
+
 import { RemoteFailure } from "../../shared/remote-ui";
 import type { RemoteState } from "../../shared/remote";
 export function SalesStatus({
@@ -42,25 +43,16 @@ export function SalesPaging({
   setOffset: (n: number) => void;
 }) {
   return (
-    <div className="catalog-pagination">
-      <Button
-        variant="secondary"
-        unavailable={busy || offset === 0}
-        onClick={() => setOffset(Math.max(0, offset - 20))}
-      >
-        Previous
-      </Button>
-      <span>
-        Page {offset / 20 + 1} · {total} records
-      </span>
-      <Button
-        variant="secondary"
-        unavailable={busy || offset + 20 >= total || offset + 20 > 100000}
-        onClick={() => setOffset(offset + 20)}
-      >
-        Next
-      </Button>
-    </div>
+    <>
+      <p>{total} records</p>
+      <Pagination
+        label="Sales records"
+        offset={offset}
+        total={total}
+        onPageChange={setOffset}
+        busy={busy}
+      />
+    </>
   );
 }
 export function SalesPanel({

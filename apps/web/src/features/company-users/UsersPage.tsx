@@ -1,3 +1,5 @@
+import { Drawer } from "../../shared/Drawer";
+import { Pagination } from "../../shared/Pagination";
 import {
   useCallback,
   useEffect,
@@ -10,7 +12,13 @@ import {
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  TableEmptyRow,
+  RefreshButton,
+} from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
 import {
@@ -34,8 +42,13 @@ export function UsersTable({
   onDeactivate: (u: CompanyUser) => void;
 }) {
   return (
-    <article className="panel company-users-panel">
-      <div className="company-users-table-wrap" tabIndex={0}>
+    <article className="panel company-users-panel table-directory">
+      <div
+        className="company-users-table-wrap card-table"
+        role="region"
+        aria-label="Company users"
+        tabIndex={0}
+      >
         <table className="data-table company-users-table">
           <caption className="visually-hidden">
             Customer accounts in your company
@@ -57,6 +70,11 @@ export function UsersTable({
             </tr>
           </thead>
           <tbody>
+            {!items.length && (
+              <TableEmptyRow columns={6}>
+                No customer accounts are available on this page.
+              </TableEmptyRow>
+            )}
             {items.map((u) => (
               <tr key={u.id}>
                 <td>
@@ -101,11 +119,6 @@ export function UsersTable({
           </tbody>
         </table>
       </div>
-      {!items.length && (
-        <p className="empty-state">
-          No customer accounts are available on this page.
-        </p>
-      )}
     </article>
   );
 }
@@ -208,7 +221,9 @@ export function CreateUserForm({
         </div>
         <p>Role: Customer User</p>
         <div className="company-users-actions">
-          <Button type="submit">Create user</Button>
+          <Button icon="plus" type="submit">
+            Create user
+          </Button>
           <Button variant="secondary" unavailable={busy} onClick={onCancel}>
             Cancel
           </Button>
@@ -311,25 +326,27 @@ function UsersPage({
       title="Company users"
       eyebrow="Customer-side access"
       description="Create and manage operational buyers for your company only."
+      actions={
+        <div className="page-header-actions">
+          <Button
+            icon="plus"
+            unavailable={busy || creating || !state.data}
+            onClick={() => setCreating(true)}
+          >
+            Create Customer User
+          </Button>
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={() => {
+              setMessage("");
+              reload();
+            }}
+            label="Refresh users"
+          />
+        </div>
+      }
     >
-      <div className="company-users-actions">
-        <Button
-          unavailable={busy || creating || !state.data}
-          onClick={() => setCreating(true)}
-        >
-          Create Customer User
-        </Button>
-        <Button
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={() => {
-            setMessage("");
-            reload();
-          }}
-        >
-          Refresh users
-        </Button>
-      </div>
       <p className="scope-note">
         You can create Customer Users only. Customer Admin accounts and other
         companies are outside these management actions.
@@ -356,11 +373,13 @@ function UsersPage({
         </p>
       )}
       {creating && (
-        <CreateUserForm
-          busy={busy}
-          onCreate={create}
-          onCancel={() => setCreating(false)}
-        />
+        <Drawer title="Create Customer User" onClose={() => setCreating(false)}>
+          <CreateUserForm
+            busy={busy}
+            onCreate={create}
+            onCancel={() => setCreating(false)}
+          />
+        </Drawer>
       )}{" "}
       {state.data && (
         <>
@@ -370,33 +389,16 @@ function UsersPage({
             busy={busy}
             onDeactivate={setTarget}
           />
-          <div className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={state.busy || offset === 0}
-              onClick={() => {
-                setOffset(Math.max(0, offset - 20));
-                setCreating(false);
-              }}
-            >
-              Previous
-            </Button>
-            <span>Page {offset / 20 + 1}</span>
-            <Button
-              variant="secondary"
-              unavailable={
-                state.busy ||
-                offset + 20 >= state.data.total ||
-                offset + 20 > 100000
-              }
-              onClick={() => {
-                setOffset(offset + 20);
-                setCreating(false);
-              }}
-            >
-              Next
-            </Button>
-          </div>
+          <Pagination
+            offset={offset}
+            total={state.data.total}
+            busy={state.busy}
+            onPageChange={(next) => {
+              setOffset(next);
+              setCreating(false);
+            }}
+            label="User pages"
+          />
         </>
       )}
       <DeactivationDialog

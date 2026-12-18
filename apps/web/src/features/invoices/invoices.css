@@ -11,12 +11,6 @@
   border-collapse: collapse;
   text-align: start;
 }
-.invoice-table th,
-.invoice-table td {
-  padding: 1rem;
-  border-block-end: 1px solid var(--border);
-  vertical-align: top;
-}
 .invoice-table td:nth-child(2) {
   overflow-wrap: anywhere;
   max-width: 16rem;

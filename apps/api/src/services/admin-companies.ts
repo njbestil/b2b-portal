@@ -13,7 +13,11 @@ export function checkedAdminPage(input?: PageRequest) {
   }
 }
 export function createAdminCompanies(repository: AdminCompanyRepository) {
-  return async (actor: AuthorizedActor, input?: PageRequest) => {
+  return async (
+    actor: AuthorizedActor,
+    input?: PageRequest,
+    filter?: "active" | "unassigned",
+  ) => {
     requirePermission(actor, "accounts.status.read");
     const page = checkedAdminPage(input);
     const result = await repository.list(
@@ -23,6 +27,7 @@ export function createAdminCompanies(repository: AdminCompanyRepository) {
         accessExpiresAt: actor.accessExpiresAt,
       },
       page,
+      filter,
     );
     try {
       const ids = result.items.map((row) => statusId(row.id));

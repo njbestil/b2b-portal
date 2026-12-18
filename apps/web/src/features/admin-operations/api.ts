@@ -324,10 +324,18 @@ export class AdminClient {
       signal,
     );
   }
-  async companies(offset: number, s: AbortSignal) {
+  async companies(
+    offset: number,
+    s: AbortSignal,
+    filter?: "active" | "unassigned",
+  ) {
     pageOffset(offset);
     return pageView(
-      await this.call(`/api/v1/admin/companies?offset=${offset}&limit=20`, s),
+      await this.call(
+        `/api/v1/admin/companies?offset=${offset}&limit=20` +
+          (filter ? "&filter=" + filter : ""),
+        s,
+      ),
       offset,
       companyView,
     );

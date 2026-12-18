@@ -6,6 +6,36 @@ import { join } from "node:path";
 import { dashboardFixture } from "./helpers/dashboard-fixture.mjs";
 import { barrier } from "./helpers/auth-fixture.mjs";
 import { createDashboard } from "../dist/services/dashboard.js";
+import { analytics, dubaiDay } from "../dist/services/dashboard-analytics.js";
+
+test("Admin analytics separates Dubai days, exact amounts and mixed currencies", () => {
+  const now = "2026-12-01T20:00:00Z";
+  const group = {
+    day: dubaiDay(Date.parse(now)),
+    companyId: randomUUID(),
+    companyName: "Example",
+    status: "CONFIRMED",
+    count: 1,
+    currency: "AED",
+    amount: "0.1",
+  };
+  const rows = [
+    group,
+    { ...group, amount: "0.2" },
+    { ...group, day: "2026-11-25", currency: "USD" },
+  ];
+  const [week, month] = analytics(rows, now, {}).periods;
+  assert.equal(week.daily.at(-1).day, "2026-12-02");
+  assert.equal(week.amount, "0.3");
+  assert.equal(week.byValue[0].amount, "0.3");
+  assert.equal(week.previousCount, 1);
+  assert.equal(week.previousAmount, null);
+  assert.equal(month.count, 3);
+  assert.equal(month.amount, null);
+  assert.deepEqual(month.byValue, []);
+  assert.equal(month.byCount[0].count, 3);
+});
+import { createPostgresApplications } from "../dist/infrastructure/postgres-applications.js";
 const counts = (r) =>
   Object.fromEntries(r.metrics.map((m) => [m.key, m.value]));
 for (const provider of ["json", "postgresql"]) {
@@ -48,7 +78,7 @@ for (const provider of ["json", "postgresql"]) {
       assert.deepEqual(counts(await f.service(buyer)), counts(own));
       for (const r of [portal, assigned, own]) {
         assert.equal(r.recent.length, 6);
-        assert.equal(r.attention.length, 5);
+        assert.equal(r.attention.length, r === portal ? 4 : 5);
         assert.ok(r.recent.every((o) => o.status !== "DRAFT"));
         assert.doesNotMatch(
           JSON.stringify(r),
@@ -56,6 +86,15 @@ for (const provider of ["json", "postgresql"]) {
         );
       }
       assert.equal(portal.recent[0].orderNumber, "FOREIGN-1");
+      assert.equal(own.analytics, undefined);
+      assert.equal(assigned.analytics, undefined);
+      for (const period of portal.analytics.periods) {
+        assert.equal(period.daily.length, period.days);
+        assert.equal(
+          period.statuses.reduce((sum, s) => sum + s.count, 0),
+          period.count,
+        );
+      }
       for (const r of [own, assigned])
         assert.ok(
           [...r.recent, ...r.attention].every(
@@ -101,6 +140,16 @@ for (const provider of ["json", "postgresql"]) {
       assert.equal(r.status, 200);
       assert.equal(r.headers.get("cache-control"), "no-store");
       assert.equal((await r.json()).data.scope, "company");
+      const query = "/orders?from=2026-12-02&to=2026-12-02&status=DELIVERED";
+      assert.equal((await get(query)).status, 400);
+      const adminToken = (await f.login(0)).accessToken;
+      const filtered = await fetch(f.url + "/api/v1/dashboard" + query, {
+        headers: { authorization: "Bearer " + adminToken },
+      });
+      assert.equal(filtered.status, 200);
+      const result = (await filtered.json()).data;
+      assert.equal(result.filteredCount, 1);
+      assert.equal(result.recent[0].orderNumber, "FOREIGN-1");
       for (const q of [
         "?companyId=" + f.data.companies[1].id,
         "?role=INTERNAL_ADMIN",
@@ -271,3 +320,251 @@ test("JSON ambiguous primary assignments fail closed without exposing either com
   );
   await assert.rejects(f.service(a));
 });
+
+test("Admin trade overview retains complete scoped counts and keeps exception monitoring separate", async (t) => {
+  const f = await dashboardFixture(t),
+    a = await f.actor();
+  const result = await f.service(a);
+  assert.deepEqual(
+    Object.fromEntries(result.tradeMetrics.map((m) => [m.key, m.value])),
+    {
+      openOrders: 17,
+      fulfillingOrders: 4,
+      awaitingConfirmation: 4,
+      deliveredOrders: 5,
+    },
+  );
+  assert.equal(result.erpExceptions, null);
+  const raw = await f.repo.read(a);
+  const exception = {
+    id: randomUUID(),
+    companyName: "Synthetic company",
+    orderNumber: null,
+    status: "FAILED",
+    updatedAt: "2026-12-02T01:00:00.000Z",
+  };
+  const read = (rows) =>
+    createDashboard({ read: async () => ({ ...raw, erpExceptions: rows }) })(a);
+  assert.deepEqual((await read([exception])).erpExceptions, [exception]);
+  for (const rows of [
+    [{ ...exception, status: "SUCCESS" }],
+    [exception, exception],
+    Array(6).fill(exception),
+    [{ ...exception, updatedAt: "invalid" }],
+    [{ ...exception, id: "invalid" }],
+  ])
+    await assert.rejects(read(rows));
+  assert.equal((await f.service(await f.actor(2))).erpExceptions, undefined);
+});
+test(
+  "PostgreSQL Admin exceptions use transaction update order, exclude resolved transactions and limit to five",
+  { skip: !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL },
+  async (t) => {
+    const f = await dashboardFixture(t, "postgresql"),
+      a = await f.actor();
+    const ids = [];
+    for (let i = 0; i < 8; i++) {
+      const id = randomUUID();
+      ids.push(id);
+      await f.pool.query(
+        "INSERT INTO integration_transactions(id,company_id,order_id,operation,idempotency_key,status,created_at,updated_at) VALUES($1::uuid,$2,$3,'OTHER',$1::text,$4,'2026-01-01T00:00:00Z',$5)",
+        [
+          id,
+          f.orders[0].companyId,
+          f.orders[0].id,
+          i === 7 ? "SUCCESS" : i % 2 ? "RETRYING" : "FAILED",
+          new Date(Date.UTC(2026, 11, i + 1)).toISOString(),
+        ],
+      );
+    }
+    const result = await f.service(a);
+    assert.deepEqual(
+      result.erpExceptions.map((r) => r.id),
+      ids.slice(2, 7).reverse(),
+    );
+    assert.ok(
+      result.erpExceptions.every(
+        (r) => r.status === "FAILED" || r.status === "RETRYING",
+      ),
+    );
+    assert.equal((await f.service(await f.actor(2))).erpExceptions, undefined);
+  },
+);
+
+for (const provider of ["json", "postgresql"]) {
+  test(
+    provider +
+      ": Orders today uses the Dubai day, excludes drafts and counts beyond the recent feed",
+    {
+      skip:
+        provider === "postgresql" &&
+        !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
+    },
+    async (t) => {
+      const f = await dashboardFixture(t, provider);
+      f.clock.value = Date.parse("2026-12-02T12:00:00.000Z");
+      const actor = await f.actor();
+      const moments = [
+        "2026-12-01T19:59:59.999Z",
+        "2026-12-01T20:00:00.000Z",
+        "2026-12-02T19:59:59.999Z",
+        "2026-12-02T20:00:00.000Z",
+      ];
+      const rows = Array.from({ length: 10 }, (_, i) => ({
+        ...f.orders[i],
+        createdAt: moments[i < 4 ? i : 1],
+        status: i === 9 ? "DRAFT" : "SUBMITTED",
+      }));
+      if (provider === "json") await f.security.store.replace("orders", rows);
+      else {
+        await f.pool.query("DELETE FROM orders");
+        for (const r of rows)
+          await f.pool.query(
+            "INSERT INTO orders(id,company_id,created_by_user_id,order_number,created_at,order_status,integration_status) VALUES($1,$2,$3,$4,$5,$6,$7)",
+            [
+              r.id,
+              r.companyId,
+              r.createdByUserId,
+              r.orderNumber,
+              r.createdAt,
+              r.status,
+              r.integrationStatus,
+            ],
+          );
+      }
+      const result = await f.service(actor);
+      assert.equal(result.ordersToday, 7);
+      assert.equal(result.recent.length, 6);
+      assert.equal((await f.service(await f.actor(2))).ordersToday, undefined);
+    },
+  );
+}
+
+test(
+  "PostgreSQL dashboard card details use Dubai month, complete exact totals and actionable retry flags",
+  { skip: !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL },
+  async (t) => {
+    const f = await dashboardFixture(t, "postgresql");
+    f.clock.value = Date.parse("2026-12-02T12:00:00.000Z");
+    const actor = await f.actor();
+    await f.pool.query(
+      "UPDATE companies SET created_at='2026-11-30T19:59:59.999Z'",
+    );
+    await f.pool.query(
+      "UPDATE companies SET created_at='2026-11-30T20:00:00Z' WHERE id=$1",
+      [f.data.companies[0].id],
+    );
+    await f.pool.query("UPDATE orders SET created_at='2026-11-01T00:00:00Z'");
+    const ids = [f.orders[2].id, f.orders[3].id];
+    for (let i = 0; i < 2; i++)
+      await f.pool.query(
+        "UPDATE orders SET created_at='2026-12-01T20:00:00Z',currency='AED',total_amount=$2,order_status='SUBMITTED',integration_status='FAILED' WHERE id=$1",
+        [ids[i], i ? "0.2" : "0.1"],
+      );
+    for (const [i, patch] of [
+      {
+        status: "FAILED",
+        retryable: true,
+        code: "ERP_TIMEOUT",
+        outcome: "rejected",
+      },
+      {
+        status: "FAILED",
+        retryable: true,
+        code: "ERP_TIMEOUT",
+        outcome: "unknown",
+      },
+      {
+        status: "RETRYING",
+        retryable: true,
+        code: "ERP_TIMEOUT",
+        outcome: "rejected",
+      },
+      {
+        status: "FAILED",
+        retryable: true,
+        code: "BUSINESS_REJECTED",
+        outcome: "rejected",
+      },
+      {
+        status: "FAILED",
+        retryable: false,
+        code: "ERP_TIMEOUT",
+        outcome: "rejected",
+      },
+    ].entries()) {
+      const id = randomUUID();
+      const orderId = f.orders[i + 2].id;
+      await f.pool.query(
+        "UPDATE orders SET order_status='SUBMITTED',integration_status='FAILED' WHERE id=$1",
+        [orderId],
+      );
+      await f.pool.query(
+        "INSERT INTO integration_transactions(id,company_id,order_id,operation,idempotency_key,status,retryable,error_code,response_payload) VALUES($1,$2,$3,'ORDER_SUBMISSION',$4,$5,$6,$7,$8)",
+        [
+          id,
+          f.data.companies[0].id,
+          orderId,
+          id,
+          patch.status,
+          patch.retryable,
+          patch.code,
+          { outcome: patch.outcome, code: patch.code },
+        ],
+      );
+    }
+    let result = await f.service(actor);
+    assert.deepEqual(
+      result.recent
+        .filter((order) => order.total !== null)
+        .map((order) => order.total.amount)
+        .sort(),
+      ["0.1", "0.2"],
+    );
+    assert.deepEqual(result.cardDetails, {
+      companiesAddedThisMonth: 1,
+      applicationsRequiringReview: 0,
+      retryableExceptions: 1,
+      todayOrderValue: { amount: "0.3", currency: "AED" },
+    });
+    await createPostgresApplications(f.pool).submit({
+      companyId: randomUUID(),
+      administratorUserId: randomUUID(),
+      deliveryAddressId: randomUUID(),
+      companyName: "Synthetic applicant",
+      tradeLicenseReference: randomUUID(),
+      businessEmail: "business@example.test",
+      phone: "555",
+      billingAddress: "Billing",
+      deliveryAddress: "Delivery",
+      administratorName: "Applicant",
+      administratorEmail: randomUUID() + "@example.test",
+      administratorMobile: "556",
+      passwordHash: f.passwordHash,
+      createdAt: new Date(f.now()).toISOString(),
+    });
+    assert.equal(
+      (await f.service(actor)).cardDetails.applicationsRequiringReview,
+      1,
+    );
+    await f.pool.query("UPDATE orders SET currency='USD' WHERE id=$1", [
+      ids[1],
+    ]);
+    assert.equal((await f.service(actor)).cardDetails.todayOrderValue, null);
+    await f.pool.query(
+      "UPDATE orders SET currency='AED',total_amount=NULL WHERE id=$1",
+      [ids[1]],
+    );
+    assert.equal((await f.service(actor)).cardDetails.todayOrderValue, null);
+    assert.equal((await f.service(await f.actor(2))).cardDetails, undefined);
+    const raw = await f.repo.read(actor);
+    await assert.rejects(
+      createDashboard({
+        read: async () => ({
+          ...raw,
+          cardDetails: { ...raw.cardDetails, retryableExceptions: -1 },
+        }),
+      })(actor),
+    );
+  },
+);

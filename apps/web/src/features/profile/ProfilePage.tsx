@@ -1,3 +1,4 @@
+import { RecordSummary, Badge } from "../../shared/ui";
 import {
   useCallback,
   useEffect,
@@ -9,7 +10,7 @@ import {
 } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Button, Field } from "../../shared/ui";
+import { Button, Field, RefreshButton } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
 import {
@@ -238,16 +239,15 @@ function ProfilePage({ client }: { client: ProfileClient }) {
     >
       <div className="profile-workspace">
         <div className="profile-actions">
-          <Button
+          <RefreshButton
             variant="secondary"
             unavailable={state.busy}
             onClick={() => {
               setMessage("");
               reload();
             }}
-          >
-            Refresh profile
-          </Button>
+            label="Refresh profile"
+          />
         </div>
         <p role="status" ref={status} tabIndex={-1}>
           {state.busy ? "Loading or updating profile…" : message}
@@ -270,20 +270,19 @@ function ProfilePage({ client }: { client: ProfileClient }) {
         {state.data && (
           <>
             <section className="panel profile-details">
-              <dl>
-                <div>
-                  <dt>Role</dt>
-                  <dd>{state.data.role.replaceAll("_", " ")}</dd>
-                </div>
-                <div>
-                  <dt>Company</dt>
-                  <dd>{state.data.companyId ?? "Internal account"}</dd>
-                </div>
-                <div>
-                  <dt>Access</dt>
-                  <dd>Active · normal access</dd>
-                </div>
-              </dl>
+              <RecordSummary
+                icon="users"
+                title={state.data.displayName}
+                subtitle={state.data.role.replaceAll("_", " ")}
+              >
+                <Badge tone="success">Active</Badge>
+              </RecordSummary>
+              {state.data.companyId && (
+                <details className="order-refs">
+                  <summary>Company ID</summary>
+                  {state.data.companyId}
+                </details>
+              )}
               <ContactForm
                 key={state.data.version}
                 profile={state.data}

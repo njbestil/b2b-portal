@@ -23,6 +23,8 @@ export function createPortalConfigurationRouter(
 ) {
   const router = Router(),
     results = new WeakMap<Request, PortalConfiguration>();
+  // A dashboard remount can overlap an earlier read that is still probing.
+  const pending = new Map<string, Promise<PortalConfiguration>>();
   const error = (e: unknown) =>
     e instanceof AuthorizationError || e instanceof SessionError
       ? authorizationHttpError(e)
@@ -47,10 +49,17 @@ export function createPortalConfigurationRouter(
             "Configuration does not accept selectors.",
           );
         if (!diagnostics) throw new ConfigurationError();
-        results.set(
-          req,
-          portalConfiguration(await diagnostics.report(actorFor(req))),
-        );
+        const actor = actorFor(req);
+        diagnostics.checkAccess(actor);
+        let report = pending.get(actor.sessionId);
+        if (!report) {
+          report = diagnostics
+            .report(actor)
+            .then((health) => portalConfiguration(health))
+            .finally(() => pending.delete(actor.sessionId));
+          pending.set(actor.sessionId, report);
+        }
+        results.set(req, await report);
         next();
       } catch (e) {
         next(error(e));

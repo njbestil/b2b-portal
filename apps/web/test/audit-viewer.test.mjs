@@ -75,11 +75,12 @@ test("audit client bounds filters and validates projection without forwarding pr
   );
   assert.equal(calls, 1);
 });
-test("audit inspection uses a native disclosure and renders escaped, curated IDs", () => {
+test("audit drawer content renders escaped, curated IDs", () => {
   const html = renderToStaticMarkup(
     createElement(AuditDetails, { entry: row }),
   );
-  assert.match(html, /<details><summary>Inspect record/);
+  assert.match(html, /<dl class="audit-details"/);
+  assert.doesNotMatch(html, /<details>|<summary>/);
   assert.match(html, /requestId/);
   assert.match(html, /Company ID/);
   assert.doesNotMatch(html, /role="button"|PRIVATE/);

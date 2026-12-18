@@ -1,3 +1,5 @@
+import { Drawer } from "../../shared/Drawer";
+import { Pagination } from "../../shared/Pagination";
 import {
   useEffect,
   useId,
@@ -7,7 +9,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Page } from "../../shell/pages";
-import { Badge, Button } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  TableEmptyRow,
+  RefreshButton,
+  RecordSummary,
+} from "../../shared/ui";
 import { RemoteError, RemoteModel, remoteMessage } from "../../shared/remote";
 import { useAuth } from "../authentication/AuthContext";
 import { InvoiceClient, type Invoice, type InvoiceAdapter } from "./api";
@@ -18,8 +26,9 @@ const date = (value: string) => (
 export function InvoiceDetails({ invoice }: { invoice: Invoice }) {
   return (
     <>
-      <h2>Invoice {invoice.invoiceNumber}</h2>
-      <Badge tone="info">Available</Badge>
+      <RecordSummary icon="file" title={`Invoice ${invoice.invoiceNumber}`}>
+        <Badge tone="info">Available</Badge>
+      </RecordSummary>
       <dl className="invoice-details">
         <dt>Order reference</dt>
         <dd>{invoice.orderId}</dd>
@@ -109,13 +118,15 @@ function Detail({ id, adapter }: { id: string; adapter: InvoiceAdapter }) {
         </>
       )}
       <p role="status">{download}</p>
-      <Button
-        variant="secondary"
-        unavailable={state.busy || downloading}
-        onClick={() => setReload((n) => n + 1)}
-      >
-        Refresh invoice
-      </Button>
+      {(state.error || state.needsReload) && (
+        <Button
+          variant="secondary"
+          unavailable={state.busy || downloading}
+          onClick={() => setReload((n) => n + 1)}
+        >
+          Reload details
+        </Button>
+      )}
     </section>
   );
 }
@@ -137,24 +148,25 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
     void model.load((s) => adapter.list(offset, s));
     return () => model.cancel();
   }, [adapter, model, offset, reload]);
-  const current =
-    state.data?.items.find((v) => v.id === selected)?.id ??
-    state.data?.items[0]?.id;
+  const current = selected;
   return (
     <Page
       title="Invoices"
       eyebrow="Your account"
       description="View your company’s issued invoices and download mock documents."
+      actions={
+        <div className="page-header-actions">
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={() => setReload((n) => n + 1)}
+            label="Refresh invoices"
+          />
+        </div>
+      }
     >
       <div className="panel-head">
         <Badge tone="neutral">Read only · ERP</Badge>
-        <Button
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={() => setReload((n) => n + 1)}
-        >
-          Refresh invoices
-        </Button>
       </div>
       <p role="status">
         {state.busy
@@ -166,9 +178,12 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
       <div role="alert">{state.error ? remoteMessage(state.error) : ""}</div>
       {state.data && !state.busy && !state.error && (
         <>
-          <section className="panel invoice-list" aria-label="Company invoices">
+          <section
+            className="panel invoice-list table-directory"
+            aria-label="Company invoices"
+          >
             <div
-              className="invoice-table"
+              className="invoice-table card-table"
               role="region"
               aria-labelledby={tableCaptionId}
               tabIndex={0}
@@ -186,6 +201,11 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {!state.data.items.length && (
+                    <TableEmptyRow columns={6}>
+                      No invoices on this page.
+                    </TableEmptyRow>
+                  )}
                   {state.data.items.map((v) => (
                     <tr key={v.id}>
                       <th scope="row">{v.invoiceNumber}</th>
@@ -200,7 +220,7 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
                       <td>
                         <button
                           className="button button-secondary"
-                          aria-pressed={current === v.id}
+                          aria-haspopup="dialog"
                           onClick={() => setSelected(v.id)}
                         >
                           View {v.invoiceNumber}
@@ -211,29 +231,21 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
                 </tbody>
               </table>
             </div>
-            {!state.data.items.length && <p>No invoices on this page.</p>}
-            <div className="catalog-pagination">
-              <Button
-                variant="secondary"
-                unavailable={offset === 0}
-                onClick={() => setOffset((n) => Math.max(0, n - 20))}
-              >
-                Previous
-              </Button>
-              <span>Page {Math.floor(offset / 20) + 1}</span>
-              <Button
-                variant="secondary"
-                unavailable={
-                  offset + 20 >= state.data.total || offset + 20 > 100000
-                }
-                onClick={() => setOffset((n) => n + 20)}
-              >
-                Next
-              </Button>
-            </div>
+
+            <Pagination
+              offset={offset}
+              total={state.data.total}
+              busy={state.busy}
+              onPageChange={setOffset}
+              label="Invoice pages"
+            />
           </section>
-          {current && <Detail key={current} id={current} adapter={adapter} />}
         </>
+      )}
+      {current && (
+        <Drawer title="Invoice details" onClose={() => setSelected(null)}>
+          <Detail key={current} id={current} adapter={adapter} />
+        </Drawer>
       )}
     </Page>
   );

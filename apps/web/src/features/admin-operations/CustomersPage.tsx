@@ -1,7 +1,14 @@
 import { useCallback, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Drawer } from "../../shared/Drawer";
+import { Link, useSearchParams } from "react-router";
 import { Page } from "../../shell/pages";
-import { Badge, Button } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  TableEmptyRow,
+  RefreshButton,
+  RecordSummary,
+} from "../../shared/ui";
 import { RemoteError } from "../../shared/remote";
 import { type AdminClient } from "./api";
 import { AdminNavigation, Paging, ResourceStatus, useResource } from "./shared";
@@ -86,6 +93,7 @@ function AssignmentEditor({
             {validation}
           </p>
           <Paging
+            label="Sales Staff account pages"
             offset={offset}
             total={state.data.staff.total}
             busy={state.busy}
@@ -94,6 +102,10 @@ function AssignmentEditor({
               setSelected("");
             }}
           />
+        </>
+      )}
+      <div className="admin-ops-actions">
+        {state.data && !state.busy && (
           <Button
             unavailable={
               state.needsReload ||
@@ -103,15 +115,17 @@ function AssignmentEditor({
           >
             Save primary assignment
           </Button>
-        </>
-      )}
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh assignment
-      </Button>
+        )}
+        {(state.error || state.needsReload) && (
+          <Button
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={state.refresh}
+          >
+            Reload details
+          </Button>
+        )}
+      </div>
     </section>
   );
 }
@@ -148,20 +162,29 @@ function CompanyDetails({
     if (saved) onChanged();
   }
   return (
-    <article className="panel admin-ops-detail">
-      <h2>Customer details</h2>
+    <div className="admin-ops-detail customer-drawer-content">
       <ResourceStatus state={state} />
       {state.data && !state.busy && (
         <>
-          <h3>{state.data.company.legalName}</h3>
-          <Badge tone="neutral">{state.data.status}</Badge>
+          <RecordSummary icon="users" title={state.data.company.legalName}>
+            <Badge
+              tone={state.data.status === "ACTIVE" ? "success" : "neutral"}
+            >
+              {state.data.status}
+            </Badge>
+          </RecordSummary>
           <dl>
             <dt>Trade name</dt>
             <dd>{state.data.company.tradeName}</dd>
             <dt>ERP customer reference</dt>
             <dd>{state.data.company.erpCustomerReference ?? "Unavailable"}</dd>
           </dl>
-          <Link to={`/customers/${id}/company`}>Open company profile</Link>
+          <Link
+            className="button button-primary"
+            to={`/customers/${id}/company`}
+          >
+            Open company profile
+          </Link>
           {["ACTIVE", "SUSPENDED"].includes(state.data.status) ? (
             <Button
               variant="secondary"
@@ -181,13 +204,15 @@ function CompanyDetails({
           <AssignmentEditor company={id} client={client} />
         </>
       )}
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh customer
-      </Button>
+      {(state.error || state.needsReload) && (
+        <Button
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+        >
+          Reload details
+        </Button>
+      )}
       <dialog ref={dialog} className="admin-ops-dialog" aria-labelledby={title}>
         <h2 id={title}>
           {next === "SUSPENDED"
@@ -212,41 +237,81 @@ function CompanyDetails({
           </Button>
         </div>
       </dialog>
-    </article>
+    </div>
   );
 }
+
+function CustomerDrawer({
+  id,
+  client,
+  onChanged,
+  onClose,
+}: {
+  id: string;
+  client: AdminClient;
+  onChanged: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Drawer title="Customer details" onClose={onClose}>
+      <CompanyDetails id={id} client={client} onChanged={onChanged} />
+    </Drawer>
+  );
+}
+
 export function CustomersPage({ client }: { client: AdminClient }) {
+  const [params] = useSearchParams();
+  const requested = params.get("filter");
+  const filter =
+    requested === "active" || requested === "unassigned"
+      ? requested
+      : undefined;
   const tableCaptionId = useId();
   const [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     read = useCallback(
-      (s: AbortSignal) => client.companies(offset, s),
-      [client, offset],
+      (s: AbortSignal) => client.companies(offset, s, filter),
+      [client, offset, filter],
     ),
-    state = useResource(read),
-    current =
-      state.data?.items.find((c) => c.id === selected)?.id ??
-      state.data?.items[0]?.id;
+    state = useResource(read);
   return (
     <Page
       title="Customer management"
       eyebrow="Customer accounts"
       description="Manage account status and primary Sales Staff assignments."
+      actions={
+        <div className="page-header-actions">
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={state.refresh}
+            label="Refresh customers"
+          />
+        </div>
+      }
     >
       <AdminNavigation />
+      {filter && (
+        <p>
+          {filter === "active"
+            ? "Active customers"
+            : "Active customers without a primary sales assignment"}{" "}
+          ·{" "}
+          <Link to="/customers" onClick={() => setOffset(0)}>
+            Show all customers
+          </Link>
+        </p>
+      )}
       <ResourceStatus state={state} />
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh customers
-      </Button>
-      {state.data && !state.busy && !state.error && (
+
+      {state.data && !state.error && (
         <>
-          <section className="panel admin-ops-panel">
+          <section
+            className="panel admin-ops-panel table-directory"
+            aria-busy={state.busy}
+          >
             <div
-              className="admin-ops-table"
+              className="admin-ops-table card-table"
               role="region"
               aria-labelledby={tableCaptionId}
               tabIndex={0}
@@ -262,6 +327,11 @@ export function CustomersPage({ client }: { client: AdminClient }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {!state.data.items.length && (
+                    <TableEmptyRow columns={4}>
+                      No customers on this page.
+                    </TableEmptyRow>
+                  )}
                   {state.data.items.map((c) => (
                     <tr key={c.id}>
                       <th scope="row">
@@ -270,14 +340,21 @@ export function CustomersPage({ client }: { client: AdminClient }) {
                       </th>
                       <td>{c.erpCustomerReference ?? "Unavailable"}</td>
                       <td>
-                        <Badge tone="neutral">{c.status}</Badge>
+                        <Badge
+                          tone={c.status === "ACTIVE" ? "success" : "neutral"}
+                        >
+                          {c.status}
+                        </Badge>
                       </td>
                       <td>
                         <button
                           type="button"
                           className="button button-secondary"
-                          aria-pressed={current === c.id}
-                          onClick={() => setSelected(c.id)}
+                          aria-haspopup="dialog"
+                          aria-disabled={state.busy || undefined}
+                          onClick={() => {
+                            if (!state.busy) setSelected(c.id);
+                          }}
                         >
                           View {c.tradeName}
                         </button>
@@ -287,23 +364,25 @@ export function CustomersPage({ client }: { client: AdminClient }) {
                 </tbody>
               </table>
             </div>
-            {!state.data.items.length && <p>No customers on this page.</p>}
+
             <Paging
+              label="Customer pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
               setOffset={setOffset}
             />
           </section>
-          {current && (
-            <CompanyDetails
-              key={current}
-              id={current}
-              client={client}
-              onChanged={state.refresh}
-            />
-          )}
         </>
+      )}
+      {selected && (
+        <CustomerDrawer
+          key={selected}
+          id={selected}
+          client={client}
+          onChanged={state.refresh}
+          onClose={() => setSelected(null)}
+        />
       )}
     </Page>
   );

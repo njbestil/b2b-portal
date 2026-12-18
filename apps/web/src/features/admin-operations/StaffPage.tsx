@@ -1,6 +1,14 @@
+import { Drawer } from "../../shared/Drawer";
 import { useCallback, useId, useRef, useState } from "react";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import {
+  Badge,
+  RecordSummary,
+  Button,
+  Field,
+  TableEmptyRow,
+  RefreshButton,
+} from "../../shared/ui";
 import type { AdminClient, Staff } from "./api";
 import { AdminNavigation, Paging, ResourceStatus, useResource } from "./shared";
 function StaffDetails({
@@ -31,52 +39,77 @@ function StaffDetails({
   }
   return (
     <section className="panel admin-ops-detail">
-      <h2>{user.displayName}</h2>
+      <RecordSummary
+        icon="users"
+        title={user.displayName}
+        subtitle={user.email ?? "Email unavailable"}
+      >
+        {state.data && !state.busy && (
+          <Badge tone={state.data.status === "ACTIVE" ? "success" : "warning"}>
+            {state.data.status}
+          </Badge>
+        )}
+      </RecordSummary>
       <ResourceStatus state={state} />
       {state.data && !state.busy && (
         <>
-          <p>Current account status: {state.data.status}</p>
-          <p>
-            {user.mustChangePassword
-              ? "First-login password change required."
-              : "First-login requirement complete."}
-          </p>
-          <p>
-            Current assignments stay in history. Deactivation revokes current
-            sessions; reactivation requires fresh sign-in.
-          </p>
-          {state.data.status !== "ACTIVE" && (
-            <Button
-              unavailable={state.needsReload}
-              onClick={() => {
-                setNext("ACTIVE");
-                dialog.current?.showModal();
-              }}
-            >
-              Activate Sales Staff
-            </Button>
-          )}
-          {["ACTIVE", "SUSPENDED"].includes(state.data.status) && (
-            <Button
-              variant="danger"
-              unavailable={state.needsReload}
-              onClick={() => {
-                setNext("DEACTIVATED");
-                dialog.current?.showModal();
-              }}
-            >
-              Deactivate Sales Staff
-            </Button>
-          )}
+          <dl className="staff-facts">
+            <div>
+              <dt>Role</dt>
+              <dd>Sales Staff</dd>
+            </div>
+            <div>
+              <dt>First login</dt>
+              <dd>
+                <Badge tone={user.mustChangePassword ? "warning" : "success"}>
+                  {user.mustChangePassword
+                    ? "Password change required"
+                    : "Complete"}
+                </Badge>
+              </dd>
+            </div>
+          </dl>
+          <section className="staff-access">
+            <h3>Account access</h3>
+            <p>
+              Deactivation ends active sessions and keeps assignment history.
+              After reactivation, the staff member must sign in again.
+            </p>
+            {state.data.status !== "ACTIVE" && (
+              <Button
+                unavailable={state.needsReload}
+                onClick={() => {
+                  setNext("ACTIVE");
+                  dialog.current?.showModal();
+                }}
+              >
+                Activate Sales Staff
+              </Button>
+            )}
+            {["ACTIVE", "SUSPENDED"].includes(state.data.status) && (
+              <Button
+                variant="danger"
+                unavailable={state.needsReload}
+                onClick={() => {
+                  setNext("DEACTIVATED");
+                  dialog.current?.showModal();
+                }}
+              >
+                Deactivate Sales Staff
+              </Button>
+            )}
+          </section>
         </>
       )}
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh staff status
-      </Button>
+      {(state.error || state.needsReload) && (
+        <Button
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+        >
+          Reload details
+        </Button>
+      )}
       <dialog ref={dialog} className="admin-ops-dialog" aria-labelledby={title}>
         <h2 id={title}>
           {next === "ACTIVE" ? "Activate" : "Deactivate"} Sales Staff account?
@@ -178,7 +211,11 @@ function CreateStaff({
           onChange={(e) => setPassword(e.target.value)}
         />
         <p role="alert">{validation}</p>
-        <Button type="submit" unavailable={state.busy || state.needsReload}>
+        <Button
+          icon="plus"
+          type="submit"
+          unavailable={state.busy || state.needsReload}
+        >
           Create account
         </Button>
       </form>
@@ -205,34 +242,45 @@ function CreateStaff({
 export function StaffPage({ client }: { client: AdminClient }) {
   const tableCaptionId = useId();
   const [offset, setOffset] = useState(0),
-    [selected, setSelected] = useState<string | null>(null),
+    [selected, setSelected] = useState<Staff | null>(null),
+    [creating, setCreating] = useState(false),
     read = useCallback(
       (s: AbortSignal) => client.staff(offset, s),
       [client, offset],
     ),
     state = useResource(read),
-    current =
-      state.data?.items.find((u) => u.id === selected) ?? state.data?.items[0];
+    current = selected;
   return (
     <Page
       title="Sales Staff"
       eyebrow="Internal user management"
       description="Manage Sales Staff access and one primary assignment per customer."
+      actions={
+        <div className="page-header-actions">
+          <Button
+            icon="plus"
+            aria-haspopup="dialog"
+            onClick={() => setCreating(true)}
+          >
+            Create Sales Staff
+          </Button>
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={state.refresh}
+            label="Refresh Sales Staff"
+          />
+        </div>
+      }
     >
       <AdminNavigation />
       <ResourceStatus state={state} />
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh Sales Staff
-      </Button>
+
       {state.data && !state.busy && !state.error && (
         <>
-          <section className="panel admin-ops-panel">
+          <section className="panel admin-ops-panel table-directory">
             <div
-              className="admin-ops-table"
+              className="admin-ops-table card-table"
               role="region"
               aria-labelledby={tableCaptionId}
               tabIndex={0}
@@ -248,6 +296,11 @@ export function StaffPage({ client }: { client: AdminClient }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {!state.data.items.length && (
+                    <TableEmptyRow columns={4}>
+                      No Sales Staff on this page.
+                    </TableEmptyRow>
+                  )}
                   {state.data.items.map((u) => (
                     <tr key={u.id}>
                       <th scope="row">
@@ -255,15 +308,19 @@ export function StaffPage({ client }: { client: AdminClient }) {
                         <small>{u.email ?? "Email unavailable"}</small>
                       </th>
                       <td>
-                        <Badge tone="neutral">{u.status}</Badge>
+                        <Badge
+                          tone={u.status === "ACTIVE" ? "success" : "neutral"}
+                        >
+                          {u.status}
+                        </Badge>
                       </td>
                       <td>{u.mustChangePassword ? "Required" : "Complete"}</td>
                       <td>
                         <button
                           type="button"
                           className="button button-secondary"
-                          aria-pressed={current?.id === u.id}
-                          onClick={() => setSelected(u.id)}
+                          aria-haspopup="dialog"
+                          onClick={() => setSelected(u)}
                         >
                           Manage {u.displayName}
                         </button>
@@ -273,31 +330,38 @@ export function StaffPage({ client }: { client: AdminClient }) {
                 </tbody>
               </table>
             </div>
-            {!state.data.items.length && <p>No Sales Staff on this page.</p>}
+
             <Paging
+              label="Sales Staff pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
               setOffset={setOffset}
             />
           </section>
-          {current && (
-            <StaffDetails
-              key={current.id}
-              user={current}
-              client={client}
-              onChanged={state.refresh}
-            />
-          )}
         </>
       )}
-      <CreateStaff
-        client={client}
-        onCreated={async () => {
-          await state.model.load(read);
-          return !state.model.snapshot().error;
-        }}
-      />
+      {creating && (
+        <Drawer title="Create Sales Staff" onClose={() => setCreating(false)}>
+          <CreateStaff
+            client={client}
+            onCreated={async () => {
+              await state.model.load(read);
+              return !state.model.snapshot().error;
+            }}
+          />
+        </Drawer>
+      )}
+      {current && (
+        <Drawer title="Sales Staff details" onClose={() => setSelected(null)}>
+          <StaffDetails
+            key={current.id}
+            user={current}
+            client={client}
+            onChanged={state.refresh}
+          />
+        </Drawer>
+      )}
     </Page>
   );
 }

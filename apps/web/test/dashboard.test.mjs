@@ -42,7 +42,7 @@ const data = {
     "awaitingConfirmation",
     "deliveredOrders",
   ].map((key, i) => ({ key, value: i === 0 ? 32 : 0 })),
-  recent: [row],
+  recent: [{ ...row, total: { amount: "1234.5", currency: "NZD" } }],
   attention: [row],
 };
 test("Dashboard DTO enforces role scope, fixed metrics and bounded public projections", async () => {
@@ -122,6 +122,7 @@ test("Dashboard renders real all-time metrics and accessible bounded tables/link
   assert.match(html, /role="region"/);
   assert.match(html, /href="\/orders\/history\//);
   assert.match(html, /ERP processing exception/);
+  assert.match(html, /NZD 1,234\.50/);
   assert.doesNotMatch(
     html,
     /AED|8,420|184|Last 12 months|Expected tomorrow|Confirm order|Retry now|Frequently purchased/,
@@ -137,5 +138,190 @@ test("Dashboard renders real all-time metrics and accessible bounded tables/link
     ),
   );
   assert.match(empty, /No recent non-draft orders/);
+  assert.match(
+    empty,
+    /<th scope="col">Order<\/th><th scope="col">Created<\/th><th scope="col">Total<\/th><th scope="col">Status<\/th>/,
+  );
+  assert.match(
+    empty,
+    /colSpan="5">No recent non-draft orders in this scope\./i,
+  );
   assert.match(empty, /No matching attention records/);
+});
+
+test("Admin greeting uses Dubai time at morning, afternoon and evening boundaries", () => {
+  for (const [time, period] of [
+    ["2026-12-02T00:59:00Z", "evening"],
+    ["2026-12-02T01:00:00Z", "morning"],
+    ["2026-12-02T07:59:00Z", "morning"],
+    ["2026-12-02T08:00:00Z", "afternoon"],
+    ["2026-12-02T14:00:00Z", "evening"],
+  ]) {
+    assert.equal(
+      ui.dashboardGreeting(" Noura Hassan ", new Date(time)),
+      `Good ${period}, Noura`,
+    );
+  }
+});
+
+test("Admin action centre links to review and order records using live counts, without sample financial metrics", () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(ui.DashboardSummary, {
+        data: {
+          ...data,
+          scope: "portal",
+          companyId: null,
+          ordersToday: 2,
+          tradeMetrics: data.metrics,
+          erpExceptions: [],
+          metrics: [
+            { key: "activeCompanies", value: 2 },
+            { key: "pendingCompanies", value: 3 },
+            { key: "orders", value: 7 },
+            { key: "erpExceptions", value: 1 },
+          ],
+        },
+        role: "INTERNAL_ADMIN",
+      }),
+    ),
+  );
+  assert.match(html, /href="\/customer-applications"/);
+  assert.match(html, /3 pending company records/);
+  assert.match(html, /3 items/);
+  assert.match(html, /href="\/orders\?companyId=/);
+  assert.match(html, /Platform overview/);
+  assert.match(html, /Orders today/);
+  assert.match(html, /Order value unavailable/);
+  assert.doesNotMatch(html, /All portal companies · Company and ERP counts/);
+  assert.match(html, /Active companies/);
+  assert.match(html, /Pending companies/);
+  assert.doesNotMatch(html, /Platform operations|Integration monitoring/);
+  assert.doesNotMatch(html, /Dashboard destinations|Your workspace/);
+  assert.doesNotMatch(html, /Portal orders/);
+  assert.doesNotMatch(
+    html,
+    /AED|\+8 this month|Frequently purchased|Contact Daniel/,
+  );
+});
+
+test("Admin DTO retains compatible counts and exception feed without rendering removed lower panels", () => {
+  const admin = { ...user, companyId: null, role: "INTERNAL_ADMIN" };
+  const exception = {
+    id,
+    companyName: "Synthetic exception company",
+    orderNumber: "PO-100",
+    status: "FAILED",
+    updatedAt: "2026-12-02T01:00:00.000Z",
+  };
+  const dto = {
+    ...data,
+    scope: "portal",
+    companyId: null,
+    metrics: [
+      "activeCompanies",
+      "pendingCompanies",
+      "orders",
+      "erpExceptions",
+    ].map((key) => ({ key, value: 1 })),
+    tradeMetrics: data.metrics,
+    erpExceptions: [exception],
+    attention: [],
+  };
+  const parsed = api.dashboardData(dto, admin);
+  assert.equal(parsed.ordersToday, null);
+  assert.equal(
+    api.dashboardData({ ...dto, ordersToday: 4 }, admin).ordersToday,
+    4,
+  );
+  assert.throws(() => api.dashboardData({ ...dto, ordersToday: -1 }, admin));
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(ui.DashboardSummary, { data: parsed, role: admin.role }),
+    ),
+  );
+  assert.doesNotMatch(html, /Synthetic exception company/);
+  assert.doesNotMatch(html, /PO-100/);
+  assert.doesNotMatch(html, /Last updated/);
+  for (const patch of [
+    { tradeMetrics: undefined },
+    { tradeMetrics: data.metrics.map((m) => ({ ...m, value: -1 })) },
+    { erpExceptions: undefined },
+    { erpExceptions: Array(6).fill(exception) },
+    { erpExceptions: [{ ...exception, status: "SUCCESS" }] },
+    { erpExceptions: [exception, exception] },
+  ])
+    assert.throws(() => api.dashboardData({ ...dto, ...patch }, admin));
+  assert.equal(
+    api.dashboardData({ ...dto, erpExceptions: null }, admin).erpExceptions,
+    null,
+  );
+});
+
+test("Admin card details show meaningful live figures, exact money and explicit unavailable states", () => {
+  const details = {
+    companiesAddedThisMonth: 8,
+    applicationsRequiringReview: 4,
+    retryableExceptions: 2,
+    todayOrderValue: { currency: "AED", amount: "9007199254740993.125" },
+  };
+  const adminData = {
+    ...data,
+    scope: "portal",
+    companyId: null,
+    ordersToday: 86,
+    cardDetails: details,
+    tradeMetrics: data.metrics,
+    erpExceptions: [],
+    metrics: [
+      "activeCompanies",
+      "pendingCompanies",
+      "orders",
+      "erpExceptions",
+    ].map((key) => ({ key, value: 12 })),
+  };
+  const admin = { ...user, companyId: null, role: "INTERNAL_ADMIN" };
+  const parsed = api.dashboardData(adminData, admin);
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(ui.DashboardSummary, { data: parsed, role: admin.role }),
+    ),
+  );
+  for (const text of [
+    "+8 this month",
+    "4 require review",
+    "2 retryable",
+    "AED 9,007,199,254,740,993.125",
+  ])
+    assert.ok(html.includes(text), text);
+  assert.doesNotMatch(
+    html,
+    /Company status is|Integration is Failed|dashboard-scope-note/,
+  );
+  assert.equal(
+    ui.adminMetricDetail("orders", { ...parsed, ordersToday: 0 }),
+    "No orders yet today",
+  );
+  assert.equal(
+    ui.adminMetricDetail("orders", { ...parsed, cardDetails: null }),
+    "Order value unavailable",
+  );
+  for (const patch of [
+    { retryableExceptions: -1 },
+    { applicationsRequiringReview: 1.5 },
+    { todayOrderValue: { amount: "NaN", currency: "AED" } },
+    { todayOrderValue: { amount: "1", currency: "<x>" } },
+  ])
+    assert.throws(() =>
+      api.dashboardData(
+        { ...adminData, cardDetails: { ...details, ...patch } },
+        admin,
+      ),
+    );
 });

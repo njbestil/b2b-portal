@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { Button } from "../../shared/ui";
+import { Button, RefreshButton } from "../../shared/ui";
 import { RemoteModel, remoteMessage } from "../../shared/remote";
 import type { ConfirmationClient, SubmissionQuote } from "./api";
 
@@ -37,15 +37,14 @@ export function AssistedSubmission({
       <div role="alert">
         {state.error ? remoteMessage(state.error, state.needsReload) : ""}
       </div>
-      <Button
+      <RefreshButton
         variant="secondary"
         unavailable={state.busy}
         onClick={() =>
           void model.load((s) => client.quote(id, confirmationId, s))
         }
-      >
-        Refresh submission prices
-      </Button>
+        label="Refresh submission prices"
+      />
       {state.data && !state.busy && !state.needsReload && !state.saved && (
         <>
           <SubmissionQuoteDetails quote={state.data} />

@@ -25,7 +25,7 @@
 }
 .history-layout {
   display: grid;
-  grid-template-columns: minmax(14rem, 1fr) minmax(0, 2.4fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   margin-block: 1.25rem;
   align-items: start;
@@ -128,8 +128,6 @@
 }
 .history-table th,
 .history-table td {
-  padding: 0.75rem 0.5rem;
-  border-block-end: 1px solid var(--border);
   overflow-wrap: anywhere;
   max-inline-size: 18rem;
 }

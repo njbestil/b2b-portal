@@ -12,6 +12,7 @@ import {
   dashboardExceptionStatuses,
 } from "../../services/dashboard.js";
 import { SessionError } from "../../services/session-state.js";
+import { dubaiDay } from "../../services/dashboard-analytics.js";
 export function createJsonDashboard(
   security: JsonSecurityCoordinator,
   now = Date.now,
@@ -19,7 +20,7 @@ export function createJsonDashboard(
   const sessions = createJsonSessionFile(security.directory),
     assignments = createJsonSalesAssignmentFile(security);
   return {
-    read: (a) =>
+    read: (a, filter) =>
       security.run(async () => {
         try {
           try {
@@ -46,13 +47,17 @@ export function createJsonDashboard(
           const observedAt = new Date(now()).toISOString(),
             companies = await security.store.read("companies");
           let allowed = new Set<string>();
-          if (a.role === "SALES_STAFF") {
+          if (
+            a.role === "SALES_STAFF" ||
+            (a.role === "INTERNAL_ADMIN" && !filter)
+          ) {
             const { rows } = await assignments.read();
             allowed = new Set(
               rows
                 .filter(
                   (r) =>
-                    r.salesStaffUserId === a.userId &&
+                    (a.role === "INTERNAL_ADMIN" ||
+                      r.salesStaffUserId === a.userId) &&
                     r.active &&
                     r.isPrimary &&
                     r.endedAt === null &&
@@ -87,8 +92,63 @@ export function createJsonDashboard(
               createdAt: r.createdAt,
               status: r.status,
               integrationStatus: r.integrationStatus,
+              total: r.submittedSnapshot
+                ? {
+                    amount: r.submittedSnapshot.total,
+                    currency: r.submittedSnapshot.currency,
+                  }
+                : null,
             });
+          const admin = a.role === "INTERNAL_ADMIN";
+          const filtered =
+            admin && filter
+              ? sorted.filter((row) => {
+                  const day = dubaiDay(Date.parse(row.createdAt));
+                  return (
+                    day >= filter.from &&
+                    day <= filter.to &&
+                    (!filter.status || row.status === filter.status)
+                  );
+                })
+              : null;
           const result = {
+            ...(filtered ? { filteredCount: filtered.length } : {}),
+            ...(admin && !filter
+              ? {
+                  groups: sorted.map((r) => ({
+                    day: dubaiDay(Date.parse(r.createdAt)),
+                    companyId: r.companyId,
+                    companyName: names.get(r.companyId)!,
+                    status: r.status,
+                    count: 1,
+                    amount: r.submittedSnapshot?.total ?? null,
+                    currency: r.submittedSnapshot?.currency ?? null,
+                  })),
+                  operations: {
+                    unassigned: scoped.filter(
+                      (c) => c.status === "ACTIVE" && !allowed.has(c.id),
+                    ).length,
+                    cancellations: null,
+                    lastSync: null,
+                    oldestApplication: null,
+                    failed: rows.filter((r) => r.integrationStatus === "FAILED")
+                      .length,
+                    retrying: rows.filter(
+                      (r) => r.integrationStatus === "RETRYING",
+                    ).length,
+                    oldestFailure:
+                      sorted
+                        .filter((r) => r.integrationStatus === "FAILED")
+                        .at(-1)?.createdAt ?? null,
+                    oldestConfirmation:
+                      sorted
+                        .filter(
+                          (r) => r.status === "PENDING_CUSTOMER_CONFIRMATION",
+                        )
+                        .at(-1)?.createdAt ?? null,
+                  },
+                }
+              : {}),
             observedAt,
             counts: {
               companies: scoped.length,
@@ -97,6 +157,15 @@ export function createJsonDashboard(
               pendingCompanies: scoped.filter((c) => c.status === "PENDING")
                 .length,
               orders: rows.length,
+              ordersToday: sorted.filter(
+                (r) =>
+                  new Date(Date.parse(r.createdAt) + 4 * 60 * 60 * 1000)
+                    .toISOString()
+                    .slice(0, 10) ===
+                  new Date(Date.parse(observedAt) + 4 * 60 * 60 * 1000)
+                    .toISOString()
+                    .slice(0, 10),
+              ).length,
               openOrders: rows.filter((r) =>
                 openDashboardStatuses.includes(r.status),
               ).length,
@@ -111,12 +180,16 @@ export function createJsonDashboard(
                 dashboardExceptionStatuses.includes(r.integrationStatus),
               ).length,
             },
-            recent: sorted.slice(0, 6).map(project),
+            recent:
+              filtered && filter
+                ? filtered.slice(filter.offset, filter.offset + 6).map(project)
+                : sorted.slice(0, 6).map(project),
             attention: sorted
               .filter(
                 (r) =>
                   r.status === "PENDING_CUSTOMER_CONFIRMATION" ||
-                  dashboardExceptionStatuses.includes(r.integrationStatus),
+                  (a.role !== "INTERNAL_ADMIN" &&
+                    dashboardExceptionStatuses.includes(r.integrationStatus)),
               )
               .slice(0, 5)
               .map(project),

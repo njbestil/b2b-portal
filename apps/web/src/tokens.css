@@ -16,6 +16,7 @@
   --neutral-100: #eef1ef;
   --neutral-50: #f7f8f7;
   --white: #fff;
+  --table-header-surface: var(--surface-muted);
   --blue-700: #195f94;
   --blue-100: #e4f1fa;
   --amber-700: #87590b;

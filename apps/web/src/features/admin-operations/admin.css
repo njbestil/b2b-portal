@@ -22,9 +22,6 @@
 }
 .admin-ops-table th,
 .admin-ops-table td {
-  padding: 1rem;
-  border-block-end: 1px solid var(--border);
-  vertical-align: top;
   overflow-wrap: anywhere;
   min-inline-size: 7rem;
 }
@@ -76,6 +73,7 @@
   display: grid;
   gap: 1rem;
   max-inline-size: 36rem;
+  margin-block-end: var(--space-4);
 }
 .admin-ops-filters {
   display: grid;

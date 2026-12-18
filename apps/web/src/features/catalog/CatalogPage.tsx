@@ -1,3 +1,4 @@
+import { Pagination } from "../../shared/Pagination";
 import {
   useCallback,
   useId,
@@ -113,10 +114,7 @@ export function CatalogView({
   }
   const availabilityId = useId();
   const data = state.kind === "ready" ? state.data : null;
-  const hasNext =
-    !!data &&
-    query.offset + query.limit <= 100000 &&
-    query.offset + query.limit < data.total;
+
   return (
     <>
       <form
@@ -243,29 +241,20 @@ export function CatalogView({
               ))}
             </ul>
           )}
-          <nav aria-label="Product pages" className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={query.offset === 0}
-              onClick={() => page(Math.max(0, query.offset - query.limit))}
-            >
-              Previous
-            </Button>
-            <span>
+          <>
+            <p>
               {data.items.length
                 ? `${query.offset + 1}–${query.offset + data.items.length} of ${data.total}`
                 : `0 shown of ${data.total}`}
-            </span>
-            <Button
-              variant="secondary"
-              unavailable={!hasNext}
-              onClick={() => {
-                if (hasNext) page(query.offset + query.limit);
-              }}
-            >
-              Next
-            </Button>
-          </nav>
+            </p>
+            <Pagination
+              label="Product pages"
+              offset={query.offset}
+              total={data.total}
+              onPageChange={page}
+              pageSize={query.limit}
+            />
+          </>
         </>
       )}
       <p className="catalog-disclaimer">
@@ -287,7 +276,7 @@ export function ProductView({
 }) {
   return (
     <>
-      <Link className="catalog-back" to={back}>
+      <Link className="button button-secondary back-link" to={back}>
         Back to products
       </Link>
       <p role="status">{state.kind === "loading" ? "Loading product…" : ""}</p>
