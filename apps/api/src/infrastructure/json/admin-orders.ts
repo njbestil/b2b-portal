@@ -35,7 +35,7 @@ export function createJsonAdminOrders(
   }
   const run = <T>(
     a: AdminCompanyActor,
-    company: string,
+    company: string | null,
     work: () => Promise<T>,
   ) =>
     security.run(async () => {
@@ -51,6 +51,7 @@ export function createJsonAdminOrders(
         };
         await admit();
         if (
+          company !== null &&
           !(await security.store.read("companies")).some(
             (c) => c.id === company,
           )
@@ -75,7 +76,7 @@ export function createJsonAdminOrders(
         const rows = (await security.store.read("orders"))
           .filter(
             (r) =>
-              r.companyId === company &&
+              (company === null || r.companyId === company) &&
               (!f.status || r.status === f.status) &&
               (!f.search ||
                 catalogFold(r.orderNumber ?? "").includes(f.search)) &&

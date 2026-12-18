@@ -134,14 +134,61 @@ for (const provider of ["json", "postgresql"]) {
         token = (await f.login()).accessToken;
       const get = (url, proof = token) =>
         fetch(url, { headers: { authorization: "Bearer " + proof } });
+      const globalPath = f.url + "/api/v1/admin/orders";
+      const first = await get(globalPath + "?limit=20");
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get("cache-control"), "no-store");
+      const { data } = await first.json();
+      assert.equal(data.total, 25);
+      assert.equal(data.items.length, 20);
+      const second = (await (await get(globalPath + "?offset=20")).json()).data;
+      const rows = [...data.items, ...second.items];
+      assert.equal(new Set(rows.map((r) => r.id)).size, 25);
+      assert.ok(
+        rows.some(
+          (r) => r.id === f.foreign.id && r.companyId === f.foreign.companyId,
+        ),
+      );
+      assert.deepEqual(
+        rows.map((r) => r.id),
+        [...rows]
+          .sort(
+            (a, b) =>
+              b.createdAt.localeCompare(a.createdAt) ||
+              a.id.localeCompare(b.id),
+          )
+          .map((r) => r.id),
+      );
+      assert.deepEqual(Object.keys(rows[0]).sort(), [
+        "companyId",
+        "createdAt",
+        "createdByUserId",
+        "id",
+        "integrationStatus",
+        "orderNumber",
+        "status",
+      ]);
+      const drafts = await get(globalPath + "?status=DRAFT");
+      assert.deepEqual(
+        (await drafts.json()).data.items.map((r) => r.id),
+        [f.orders[0].id],
+      );
+      for (const bad of [
+        "?companyId=" + company,
+        "?limit=101",
+        "?from=invalid",
+        "?status=DRAFT&status=CONFIRMED",
+      ])
+        assert.equal((await get(globalPath + bad)).status, 400);
+      await assert.rejects(f.service.list(await f.actor(), null));
       const ok = await get(path);
       assert.equal(ok.status, 200);
       assert.equal(ok.headers.get("cache-control"), "no-store");
-      for (const i of [1, 2, 3])
-        assert.equal(
-          (await get(path, (await f.login(i)).accessToken)).status,
-          403,
-        );
+      for (const i of [1, 2, 3]) {
+        const proof = (await f.login(i)).accessToken;
+        for (const url of [path, globalPath])
+          assert.equal((await get(url, proof)).status, 403);
+      }
       for (const suffix of [
         "?role=INTERNAL_ADMIN",
         "?companyId=" + company,

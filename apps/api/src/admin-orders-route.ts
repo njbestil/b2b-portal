@@ -5,7 +5,11 @@ import {
   authorizationHttpError,
 } from "./authorization-middleware.js";
 import type { SessionService } from "./services/sessions.js";
-import { AdminOrderError, type AdminOrders } from "./services/admin-orders.js";
+import {
+  allAdminCompanies,
+  AdminOrderError,
+  type AdminOrders,
+} from "./services/admin-orders.js";
 import { AccountStatusError } from "./services/account-status.js";
 import { AuthorizationError } from "./services/authorization.js";
 import { SessionError } from "./services/session-state.js";
@@ -15,12 +19,16 @@ export function createAdminOrdersRouter(
   orders?: AdminOrders,
 ) {
   const router = Router();
-  for (const detail of [false, true])
+  for (const route of ["global", "company", "detail"] as const)
     router.get(
-      "/api/v1/admin/companies/:companyId/orders" + (detail ? "/:orderId" : ""),
+      route === "global"
+        ? "/api/v1/admin/orders"
+        : "/api/v1/admin/companies/:companyId/orders" +
+            (route === "detail" ? "/:orderId" : ""),
       authorize("accounts.status.read", sessions),
       async (req, res, next) => {
         try {
+          const detail = route === "detail";
           if (!orders) throw new AdminOrderError("unavailable");
           if (
             Object.keys(req.query).some(
@@ -48,7 +56,7 @@ export function createAdminOrdersRouter(
               }
             : await orders.list(
                 actorFor(req),
-                req.params.companyId,
+                route === "global" ? allAdminCompanies : req.params.companyId,
                 {
                   offset: number(req.query.offset, 0),
                   limit: number(req.query.limit, 20),

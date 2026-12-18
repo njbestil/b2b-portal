@@ -139,6 +139,7 @@ export function adminOrderDetail(
     current,
   };
 }
+export const allAdminCompanies = Symbol("all admin companies");
 export function createAdminOrders(repository: AdminOrderRepository) {
   const identity = (a: AuthorizedActor) => {
     requirePermission(a, "accounts.status.read");
@@ -158,7 +159,7 @@ export function createAdminOrders(repository: AdminOrderRepository) {
       raw: unknown = {},
     ) {
       const actor = identity(a),
-        companyId = statusId(company),
+        companyId = company === allAdminCompanies ? null : statusId(company),
         page = checkedAdminPage(input),
         filters = adminOrderFilters(raw);
       const result = await repository.list(actor, companyId, page, filters);
@@ -174,7 +175,7 @@ export function createAdminOrders(repository: AdminOrderRepository) {
       const items = result.items.map(adminOrderSummary);
       if (
         new Set(items.map((i) => i.id)).size !== items.length ||
-        items.some((i) => i.companyId !== companyId)
+        (companyId !== null && items.some((i) => i.companyId !== companyId))
       )
         throw new AdminOrderError("unavailable");
       return { items, total: result.total, ...page };
