@@ -1,3 +1,5 @@
+import { creationOrigin } from "../creation-origin.js";
+import { parseOrderOrigin } from "../../services/order-origin.js";
 import { randomUUID } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -128,6 +130,7 @@ export function createJsonOrderDrafts(
                     "updatedAt",
                     "items",
                     "commercialBaseline",
+                    "creationOrigin",
                     "confirmation",
                     "erpOrderReference",
                     "submittedSnapshot",
@@ -249,6 +252,13 @@ export function createJsonOrderDrafts(
         const time = new Date(now()).toISOString();
         const row: JsonOrder = {
           id: draftIdValue,
+          creationOrigin: creationOrigin(
+            actor,
+            draftIdValue,
+            time,
+            null,
+            parseOrderOrigin(actor.role, {}),
+          ),
           companyId: actor.companyId,
           createdByUserId: actor.userId,
           orderNumber: null,
@@ -405,7 +415,7 @@ export function createJsonOrderDrafts(
         );
         return result;
       }),
-    create: (actor, addressId) =>
+    create: (actor, addressId, origin) =>
       run(actor, async (rows, check) => {
         await address(actor, addressId);
         let id: string;
@@ -424,6 +434,7 @@ export function createJsonOrderDrafts(
           createdAt: time,
           updatedAt: time,
           deliveryAddressId: addressId,
+          creationOrigin: creationOrigin(actor, id, time, addressId, origin),
           status: "DRAFT",
           integrationStatus: "NOT_SENT",
         };

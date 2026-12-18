@@ -25,7 +25,7 @@ export async function assistedFixture(t, decision = "CONFIRMED", approver = 3) {
   let draft = (
     await sales.create(
       f.sales,
-      { deliveryAddressId: f.draft.deliveryAddressId },
+      { source: "PHONE", deliveryAddressId: f.draft.deliveryAddressId },
       randomUUID(),
     )
   ).draft;

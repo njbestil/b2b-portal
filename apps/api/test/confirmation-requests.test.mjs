@@ -139,7 +139,7 @@ async function fixture(t, provider) {
   let draft = (
     await f.service.create(
       f.sales,
-      { deliveryAddressId: f.address },
+      { source: "PHONE", deliveryAddressId: f.address },
       randomUUID(),
     )
   ).draft;

@@ -862,3 +862,40 @@ test("JSON rechecks expiry after address reads and before publishing a draft", a
   );
   assert.deepEqual(await f.orders(), before);
 });
+for (const provider of ["json", "postgresql"])
+  test(
+    provider +
+      ": origin binds the authenticated customer and keeps legacy records unknown",
+    {
+      skip:
+        provider === "postgresql" &&
+        !process.env.B2B_TEST_MIGRATIONS_DATABASE_URL,
+    },
+    async (t) => {
+      const f = await fixture(t, provider);
+      await assert.rejects(
+        f.create(f.ca, { source: "PHONE" }),
+        isCode("invalid_input"),
+      );
+      const draft = await f.create(f.ca, { poReference: " PO-9 " });
+      const origin = async (id) =>
+        provider === "json"
+          ? (await f.orders()).find((o) => o.id === id)?.creationOrigin
+          : (
+              await f.pool.query(
+                "select creation_origin from orders where id=$1",
+                [id],
+              )
+            ).rows[0].creation_origin;
+      assert.equal((await origin(f.data.orders[0].id)) ?? null, null);
+      const saved = await origin(draft.id);
+      assert.equal(saved.source, "PORTAL");
+      assert.equal(saved.poReference, "PO-9");
+      assert.equal(saved.actorId, f.ca.userId);
+      assert.equal(saved.version, draft.version);
+      assert.doesNotMatch(
+        JSON.stringify(await f.service.find(f.ca, draft.id)),
+        /creationOrigin|internalRemarks/,
+      );
+    },
+  );

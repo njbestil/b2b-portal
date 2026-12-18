@@ -95,6 +95,9 @@ export interface OrderDraftRepository {
   create(
     actor: DraftActor,
     deliveryAddressId: string | null,
+    origin: ReturnType<
+      typeof import("../services/order-origin.js").parseOrderOrigin
+    >,
   ): Promise<OrderDraft>;
   find(actor: DraftActor, id: string): Promise<OrderDraft | null>;
   update(

@@ -53,6 +53,7 @@ export interface JsonOrder extends OrderSummary {
   readonly confirmation?: import("../../repositories/confirmation-requests.js").StoredConfirmation;
   readonly erpOrderReference?: string;
   readonly submittedSnapshot?: import("../../repositories/order-snapshots.js").OrderSnapshot;
+  readonly creationOrigin?: import("../creation-origin.js").CreationOrigin;
   readonly commercialBaseline?: readonly import("../../repositories/order-drafts.js").DraftCommercialTerm[];
   readonly items?: readonly import("../../repositories/order-drafts.js").DraftItem[];
   readonly deliveryAddressId?: string | null;

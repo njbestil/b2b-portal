@@ -137,7 +137,7 @@ async function fixture(t, provider) {
   let draft = (
     await f.service.create(
       f.sales,
-      { deliveryAddressId: f.address },
+      { source: "PHONE", deliveryAddressId: f.address },
       randomUUID(),
     )
   ).draft;
@@ -494,7 +494,7 @@ for (const provider of ["json", "postgresql"]) {
       }
       await f.service.create(
         f.sales,
-        { deliveryAddressId: f.address },
+        { source: "PHONE", deliveryAddressId: f.address },
         randomUUID(),
       );
       assert.equal(

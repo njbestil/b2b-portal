@@ -141,6 +141,9 @@ export function AssistedDraftPage({
     draftId = params.get("draft"),
     navigate = useNavigate(),
     [address, setAddress] = useState(""),
+    [source, setSource] = useState(""),
+    [poReference, setPO] = useState(""),
+    [internalRemarks, setRemarks] = useState(""),
     [contact, setContact] = useState<Contact | null>(null),
     read = useCallback(
       async (s: AbortSignal) => {
@@ -204,6 +207,7 @@ export function AssistedDraftPage({
                         companyId,
                         selectedAddress,
                         s,
+                        { source, poReference, internalRemarks },
                       ),
                     }));
                     const created = model.snapshot().data?.basket;
@@ -220,6 +224,54 @@ export function AssistedDraftPage({
                     }));
                 }}
               >
+                {!state.data.basket && (
+                  <>
+                    <label className="field">
+                      Order source
+                      <select
+                        required
+                        disabled={busy}
+                        value={source}
+                        onChange={(e) => setSource(e.target.value)}
+                      >
+                        <option value="">Choose a source</option>
+                        {Object.entries({
+                          PHONE: "Phone",
+                          WHATSAPP: "WhatsApp",
+                          EMAIL: "Email",
+                          WALK_IN: "Walk-in",
+                          PURCHASE_ORDER: "Purchase order",
+                          INTERNAL: "Internal",
+                          OTHER: "Other",
+                        }).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field">
+                      Customer PO reference (optional)
+                      <input
+                        maxLength={100}
+                        disabled={busy}
+                        value={poReference}
+                        onChange={(e) => setPO(e.target.value)}
+                      />
+                    </label>
+                    <label className="field">
+                      Internal remarks{" "}
+                      {source === "OTHER" ? "(required)" : "(optional)"}
+                      <input
+                        disabled={busy}
+                        maxLength={1000}
+                        required={source === "OTHER"}
+                        value={internalRemarks}
+                        onChange={(e) => setRemarks(e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
                 <label className="field">
                   Delivery location
                   <select
@@ -236,7 +288,16 @@ export function AssistedDraftPage({
                     ))}
                   </select>
                 </label>
-                <Button type="submit" unavailable={busy || !selectedAddress}>
+                <Button
+                  type="submit"
+                  unavailable={
+                    busy ||
+                    !selectedAddress ||
+                    (!state.data.basket &&
+                      (!source ||
+                        (source === "OTHER" && !internalRemarks.trim())))
+                  }
+                >
                   {state.data.basket
                     ? "Save delivery location"
                     : "Create assisted draft"}
