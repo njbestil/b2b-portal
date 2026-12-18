@@ -1,3 +1,4 @@
+import { Pagination } from "../../shared/Pagination";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import "./processing.css";
 import { Link } from "react-router";
@@ -46,7 +47,9 @@ export function ProcessingPage({ adapter }: { adapter: ProcessingAdapter }) {
       description="Check the latest update for your company’s submitted orders."
     >
       <div className="panel-head">
-        <Link to="/orders">Back to drafts</Link>
+        <Link className="button button-secondary back-link" to="/orders">
+          Back to drafts
+        </Link>
         <Button
           variant="secondary"
           unavailable={busy}
@@ -82,25 +85,13 @@ export function ProcessingPage({ adapter }: { adapter: ProcessingAdapter }) {
               <OrderProcessingStatus order={order} />
             </article>
           ))}
-          <div className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={offset === 0 || busy}
-              onClick={() => setOffset((n) => Math.max(0, n - 20))}
-            >
-              Previous
-            </Button>
-            <span>Page {Math.floor(offset / 20) + 1}</span>
-            <Button
-              variant="secondary"
-              unavailable={
-                offset + 20 >= data.total || offset + 20 > 100000 || busy
-              }
-              onClick={() => setOffset((n) => n + 20)}
-            >
-              Next
-            </Button>
-          </div>
+          <Pagination
+            label="Processing pages"
+            offset={offset}
+            total={data.total}
+            onPageChange={setOffset}
+            busy={busy}
+          />
         </section>
       )}
     </Page>

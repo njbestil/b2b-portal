@@ -17,12 +17,13 @@ import { ReviewError } from "../services/application-decisions.js";
 import { SessionError } from "../services/session-state.js";
 import { checkedPending } from "../services/applications.js";
 
-const bundle = `SELECT c.id AS "companyId",c.created_at AS "createdAt",u.id AS "administratorUserId",d.id AS "deliveryAddressId",
+export const pendingApplicationBundle = `SELECT c.id AS "companyId",c.created_at AS "createdAt",u.id AS "administratorUserId",d.id AS "deliveryAddressId",
   c.legal_name AS "companyName",c.trade_license_reference AS "tradeLicenseReference",c.contact_email AS "businessEmail",c.contact_phone AS phone,c.billing_address->>'line1' AS "billingAddress",
   d.address->>'line1' AS "deliveryAddress",u.display_name AS "administratorName",u.email AS "administratorEmail",u.mobile AS "administratorMobile"
   FROM companies c JOIN users u ON u.id=c.initial_admin_user_id AND u.company_id=c.id
   JOIN delivery_addresses d ON d.id=c.initial_delivery_address_id AND d.company_id=c.id AND d.active AND d.is_default
   WHERE c.status='PENDING' AND u.status='PENDING' AND u.role='CUSTOMER_ADMIN' AND u.must_change_password=true AND u.password_hash ~ '^scrypt-v1\\$[a-f0-9]{32}\\$[a-f0-9]{64}$'`;
+const bundle = pendingApplicationBundle;
 export function createPostgresApplicationReviews(
   pool: Pool,
   now = Date.now,

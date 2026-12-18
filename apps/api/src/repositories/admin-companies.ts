@@ -10,5 +10,6 @@ export interface AdminCompanyRepository {
   list(
     actor: AdminCompanyActor,
     page: PageRequest,
+    filter?: "active" | "unassigned",
   ): Promise<Page<CompanyProfile>>;
 }

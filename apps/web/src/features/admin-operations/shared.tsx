@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
+import { navigationFor } from "../../shell/navigation";
 import { RemoteModel, remoteMessage } from "../../shared/remote";
-import { Button } from "../../shared/ui";
+import { Pagination } from "../../shared/Pagination";
 export function useResource<T>(read: (signal: AbortSignal) => Promise<T>) {
   const model = useMemo(() => new RemoteModel<T>(), []),
     state = useSyncExternalStore(
@@ -36,49 +37,50 @@ export function ResourceStatus({
   );
 }
 export function AdminNavigation() {
-  return (
-    <nav className="admin-ops-links" aria-label="Operations">
-      <Link to="/customers">Customers</Link>
-      <Link to="/sales-staff">Sales Staff</Link>
-      <Link to="/erp-integrations">ERP integrations</Link>
-      <Link to="/operations/diagnostics">System diagnostics</Link>
-      <Link to="/customer-applications">Applications</Link>
-    </nav>
+  const { pathname } = useLocation();
+  const sidebar = new Set<string>(
+    navigationFor("Internal Admin").map((page) => page.path),
   );
+  const destinations = [
+    { path: "/customers", label: "Customers" },
+    { path: "/sales-staff", label: "Sales Staff" },
+    { path: "/erp-integrations", label: "ERP integrations" },
+    { path: "/customer-applications", label: "Applications" },
+  ].filter((item) => item.path !== pathname && !sidebar.has(item.path));
+  return destinations.length ? (
+    <nav className="admin-ops-links" aria-label="Additional operations">
+      {destinations.map((item) => (
+        <Link key={item.path} to={item.path}>
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  ) : null;
 }
 export function Paging({
   offset,
   total,
   busy,
   setOffset,
+  label = "Table pages",
 }: {
   offset: number;
   total: number;
   busy: boolean;
   setOffset: (offset: number) => void;
+  label?: string;
 }) {
   return (
-    <div className="catalog-pagination">
-      <Button
-        variant="secondary"
-        unavailable={busy || offset === 0}
-        onClick={() => setOffset(Math.max(0, offset - 20))}
-      >
-        Previous
-      </Button>
-      <span>
-        Page {Math.floor(offset / 20) + 1} · {total} records
-      </span>
-      <Button
-        variant="secondary"
-        unavailable={busy || offset + 20 >= total || offset + 20 > 100000}
-        onClick={() => setOffset(offset + 20)}
-      >
-        Next
-      </Button>
-    </div>
+    <Pagination
+      offset={offset}
+      total={total}
+      busy={busy}
+      onPageChange={setOffset}
+      label={label}
+    />
   );
 }
+
 export const recordedDate = (v: string) => (
   <time dateTime={v}>{new Date(v).toLocaleString("en-AE")}</time>
 );

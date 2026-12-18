@@ -1,3 +1,4 @@
+import { Icon } from "../../shared/Icon";
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Page } from "../../shell/pages";
@@ -225,7 +226,9 @@ export function SalesCustomerPage({
       eyebrow="Assigned customer"
       description="Account overview, contacts and assisted ordering."
     >
-      <Link to="/customers">← Back to assigned customers</Link>
+      <Link className="button button-secondary back-link" to="/customers">
+        Back to assigned customers
+      </Link>
       <SalesStatus state={state} reload={reload} />
       {state.data && (
         <>
@@ -233,6 +236,7 @@ export function SalesCustomerPage({
             className="button button-primary"
             to={`/customers/${companyId}/assisted-order`}
           >
+            <Icon name="plus" />
             Create order for customer
           </Link>
           <div className="sales-detail-grid">
@@ -247,10 +251,16 @@ export function SalesCustomerPage({
                   <Badge tone="success">Active</Badge>
                 </dd>
               </dl>
-              <Link to={`/customers/${companyId}/company`}>
+              <Link
+                className="button button-secondary"
+                to={`/customers/${companyId}/company`}
+              >
                 Company information
               </Link>
-              <Link to={`/customers/${companyId}/addresses`}>
+              <Link
+                className="button button-secondary"
+                to={`/customers/${companyId}/addresses`}
+              >
                 Delivery locations
               </Link>
             </SalesPanel>

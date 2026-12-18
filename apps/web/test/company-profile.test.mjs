@@ -265,7 +265,9 @@ test("actual company view separates editable fields from read-only legal/licence
   assert.ok(view.includes("view-only"));
   const nav = render(CompanySections, {});
   assert.ok(nav.includes('href="/company/addresses"'));
-  assert.ok(nav.includes('aria-current="page"'));
+  assert.ok(!nav.includes('href="/company"'));
+  const scopedNav = render(CompanySections, { companyId: id });
+  assert.ok(scopedNav.includes(`href="/customers/${id}/company"`));
 });
 test("actual route denies preview data access and normal Customer User reaches the read screen without management authority", async () => {
   let calls = 0;

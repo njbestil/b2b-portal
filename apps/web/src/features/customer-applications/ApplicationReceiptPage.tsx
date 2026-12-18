@@ -37,7 +37,7 @@ export function ApplicationReceiptPage() {
           <dt>Receipt reference</dt>
           <dd>{reference}</dd>
         </dl>
-        <Link className="button button-secondary" to="/login">
+        <Link className="button button-secondary back-link" to="/login">
           Back to login
         </Link>
       </section>

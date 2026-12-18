@@ -1,6 +1,15 @@
+import { Drawer } from "../../shared/Drawer";
+import { Pagination } from "../../shared/Pagination";
 import { useCallback, useMemo, useState } from "react";
 import { Page } from "../../shell/pages";
-import { Button, Field } from "../../shared/ui";
+import {
+  RecordSummary,
+  Badge,
+  Button,
+  Field,
+  TableEmptyRow,
+  RefreshButton,
+} from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
 import {
@@ -13,8 +22,14 @@ import {
 import "./audit.css";
 export function AuditDetails({ entry }: { entry: AuditEntry }) {
   return (
-    <details>
-      <summary>Inspect record {entry.id}</summary>
+    <>
+      <RecordSummary
+        icon="clock"
+        title={entry.action}
+        subtitle={new Date(entry.createdAt).toLocaleString("en-AE")}
+      >
+        <Badge>{entry.targetType}</Badge>
+      </RecordSummary>
       <dl className="audit-details">
         {Object.entries({
           "Record ID": entry.id,
@@ -28,13 +43,14 @@ export function AuditDetails({ entry }: { entry: AuditEntry }) {
           </div>
         ))}
       </dl>
-    </details>
+    </>
   );
 }
 function AuditPage({ client }: { client: AuditClient }) {
   const [inputs, setInputs] = useState({ ...emptyAuditFilters }),
     [filters, setFilters] = useState({ ...emptyAuditFilters }),
     [offset, setOffset] = useState(0),
+    [selected, setSelected] = useState<AuditEntry | null>(null),
     read = useCallback(
       (signal: AbortSignal) => client.list(filters, offset, signal),
       [client, filters, offset],
@@ -47,6 +63,16 @@ function AuditPage({ client }: { client: AuditClient }) {
       title="Audit logs"
       eyebrow="Governance"
       description="Immutable record of important portal activity."
+      actions={
+        <div className="page-header-actions">
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={reload}
+            label="Refresh records"
+          />
+        </div>
+      }
     >
       <form
         className="audit-filters"
@@ -128,9 +154,6 @@ function AuditPage({ client }: { client: AuditClient }) {
         >
           Clear filters
         </Button>
-        <Button variant="secondary" unavailable={state.busy} onClick={reload}>
-          Refresh records
-        </Button>
       </form>
       <p role="status">
         {state.busy
@@ -144,8 +167,13 @@ function AuditPage({ client }: { client: AuditClient }) {
       </div>
       {state.data && (
         <>
-          <article className="panel audit-panel">
-            <div className="audit-table" tabIndex={0}>
+          <article className="panel audit-panel table-directory">
+            <div
+              className="audit-table card-table"
+              role="region"
+              aria-label="Audit records"
+              tabIndex={0}
+            >
               <table className="audit-records">
                 <caption className="visually-hidden">
                   Audit records, newest first
@@ -167,6 +195,11 @@ function AuditPage({ client }: { client: AuditClient }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {!state.data.items.length && (
+                    <TableEmptyRow columns={6}>
+                      No audit records match these filters.
+                    </TableEmptyRow>
+                  )}
                   {state.data.items.map((r) => (
                     <tr key={r.id}>
                       <td>
@@ -179,43 +212,34 @@ function AuditPage({ client }: { client: AuditClient }) {
                       <td>{r.action}</td>
                       <td>{r.targetType}</td>
                       <td>
-                        <AuditDetails entry={r} />
+                        <Button
+                          variant="secondary"
+                          aria-haspopup="dialog"
+                          aria-label={"Inspect record " + r.id}
+                          onClick={() => setSelected(r)}
+                        >
+                          Inspect record
+                        </Button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {!state.data.items.length && (
-              <p className="empty-state">
-                No audit records match these filters.
-              </p>
-            )}
           </article>
-          <div className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={state.busy || offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - 20))}
-            >
-              Previous
-            </Button>
-            <span>
-              Page {offset / 20 + 1} · {state.data.total} records
-            </span>
-            <Button
-              variant="secondary"
-              unavailable={
-                state.busy ||
-                offset + 20 >= state.data.total ||
-                offset + 20 > 100000
-              }
-              onClick={() => setOffset(offset + 20)}
-            >
-              Next
-            </Button>
-          </div>
+          <Pagination
+            offset={offset}
+            total={state.data.total}
+            busy={state.busy}
+            onPageChange={setOffset}
+            label="Audit pages"
+          />
         </>
+      )}
+      {selected && (
+        <Drawer title="Audit record details" onClose={() => setSelected(null)}>
+          <AuditDetails entry={selected} />
+        </Drawer>
       )}
     </Page>
   );

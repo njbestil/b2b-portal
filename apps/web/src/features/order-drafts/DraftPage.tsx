@@ -1,3 +1,4 @@
+import { Pagination } from "../../shared/Pagination";
 import { Checkout } from "./Checkout";
 import { DraftCheck } from "./DraftCheck";
 import {
@@ -329,6 +330,7 @@ function Connected() {
             page.
           </p>
           <Button
+            icon="plus"
             unavailable={busy || loading || reloadRequired}
             onClick={() =>
               void action(async () => {
@@ -357,31 +359,20 @@ function Connected() {
           {drafts.length === 0 && !busy && !loading && (
             <p>No accessible drafts on this page.</p>
           )}
-          <nav aria-label="Order pages">
-            <Button
-              variant="secondary"
-              unavailable={busy || loading || offset === 0}
-              onClick={() => {
+          <>
+            <p>{total} company orders</p>
+            <Pagination
+              label="Order pages"
+              offset={offset}
+              total={total}
+              onPageChange={(n) => {
                 setLoading(true);
-                setOffset(Math.max(0, offset - 20));
+                setOffset(n);
               }}
-            >
-              Previous
-            </Button>{" "}
-            <span>
-              Page {Math.floor(offset / 20) + 1} · {total} company orders
-            </span>{" "}
-            <Button
-              variant="secondary"
-              unavailable={busy || loading || offset + 20 >= total}
-              onClick={() => {
-                setLoading(true);
-                setOffset(offset + 20);
-              }}
-            >
-              Next
-            </Button>
-          </nav>
+              busy={busy || loading}
+              maxOffset={Number.MAX_SAFE_INTEGER}
+            />
+          </>
         </section>
         <section className="panel draft-panel">
           <h2>

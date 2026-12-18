@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Badge, Button } from "../../shared/ui";
+import { Badge, RefreshButton } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
 import { ConfigurationClient, type Configuration } from "./api";
@@ -123,9 +123,12 @@ function ConfigurationPage({ client }: { client: ConfigurationClient }) {
     >
       <div className="portal-configuration-toolbar">
         <Badge>Internal Admin only</Badge>
-        <Button variant="secondary" unavailable={state.busy} onClick={reload}>
-          Refresh configuration
-        </Button>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={reload}
+          label="Refresh configuration"
+        />
       </div>
       <p role="status">
         {state.busy ? (

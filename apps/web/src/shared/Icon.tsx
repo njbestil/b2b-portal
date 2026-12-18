@@ -2,6 +2,19 @@ import type { ReactNode } from "react";
 
 // Shell icons reused from src/App.tsx in the supplied Figma export.
 const paths = {
+  plus: <path d="M12 5v14M5 12h14" />,
+  refresh: (
+    <>
+      <path d="M20 7v5h-5" />
+      <path d="M20 12a8 8 0 1 0-2.3 5.7" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
   grid: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1" />

@@ -8,11 +8,13 @@ export function Page({
   title,
   description,
   eyebrow = "Workspace",
+  actions,
   children,
 }: {
   title: string;
   description: string;
   eyebrow?: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -32,6 +34,7 @@ export function Page({
           </h1>
           <p>{description}</p>
         </div>
+        {actions}
       </div>
       {children}
     </div>
@@ -160,7 +163,7 @@ export function FeaturePlaceholder({ page }: { page: WorkspacePage }) {
           This route establishes the layout and navigation only. Business data
           and actions will be connected in their own issues.
         </p>
-        <Link className="button button-secondary" to="/dashboard">
+        <Link className="button button-secondary back-link" to="/dashboard">
           Back to dashboard
         </Link>
       </section>
@@ -185,7 +188,7 @@ export function UnavailablePage({ notFound = false }: { notFound?: boolean }) {
             ? "Check the address or return to your dashboard."
             : "This is a frontend preview restriction, not a substitute for server-side authorization."}
         </p>
-        <Link className="button button-primary" to="/dashboard">
+        <Link className="button button-secondary back-link" to="/dashboard">
           Back to dashboard
         </Link>
       </div>

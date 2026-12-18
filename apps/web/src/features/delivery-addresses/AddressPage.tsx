@@ -1,3 +1,4 @@
+import { Drawer } from "../../shared/Drawer";
 import {
   useCallback,
   useEffect,
@@ -323,6 +324,7 @@ export function AddressView({
             )}
             {canManage && (
               <Button
+                icon="plus"
                 unavailable={state.busy || state.needsReload}
                 onClick={(event) =>
                   open({ kind: "create" }, event.currentTarget)
@@ -556,33 +558,49 @@ function AddressScreen({
           return client.select(state.data, id);
         }}
       />
-      {editor &&
-        client.access.canEdit &&
-        (editor.kind === "deactivate" && current ? (
-          <DeactivateAddress
-            key={`${current.id}:${state.data?.version}`}
-            current={current}
-            choices={state.data?.items ?? []}
-            busy={state.busy || state.needsReload}
-            cancel={close}
-            commit={async (replacement) => {
-              const saved = await model.write((collection, signal) =>
-                client.deactivate(collection, current.id, replacement, signal),
-              );
-              if (saved) close();
-            }}
-          />
-        ) : (
-          (editor.kind === "create" || current) && (
-            <AddressEditor
-              key={editor.kind === "create" ? "create" : current?.id}
+      {editor && client.access.canEdit && (
+        <Drawer
+          title={
+            editor.kind === "create"
+              ? "Add delivery address"
+              : editor.kind === "update"
+                ? "Edit delivery address"
+                : "Deactivate delivery address"
+          }
+          onClose={close}
+        >
+          {editor.kind === "deactivate" && current ? (
+            <DeactivateAddress
+              key={`${current.id}:${state.data?.version}`}
               current={current}
+              choices={state.data?.items ?? []}
               busy={state.busy || state.needsReload}
-              commit={commit}
               cancel={close}
+              commit={async (replacement) => {
+                const saved = await model.write((collection, signal) =>
+                  client.deactivate(
+                    collection,
+                    current.id,
+                    replacement,
+                    signal,
+                  ),
+                );
+                if (saved) close();
+              }}
             />
-          )
-        ))}
+          ) : (
+            (editor.kind === "create" || current) && (
+              <AddressEditor
+                key={editor.kind === "create" ? "create" : current?.id}
+                current={current}
+                busy={state.busy || state.needsReload}
+                commit={commit}
+                cancel={close}
+              />
+            )
+          )}
+        </Drawer>
+      )}
     </Page>
   );
 }

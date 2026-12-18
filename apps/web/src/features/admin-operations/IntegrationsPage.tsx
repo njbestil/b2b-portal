@@ -1,6 +1,15 @@
+import { Drawer } from "../../shared/Drawer";
+import { useSearchParams } from "react-router";
 import { useCallback, useId, useRef, useState } from "react";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import {
+  Badge,
+  RecordSummary,
+  Button,
+  Field,
+  TableEmptyRow,
+  RefreshButton,
+} from "../../shared/ui";
 import {
   type AdminClient,
   type Filters,
@@ -19,18 +28,19 @@ import {
 export function TransactionDetails({ row }: { row: Transaction }) {
   return (
     <>
-      <h2>Transaction {row.id}</h2>
-      <Badge
-        tone={
-          row.status === "SUCCESS"
-            ? "success"
-            : row.status === "FAILED"
-              ? "danger"
-              : "neutral"
-        }
-      >
-        {row.status}
-      </Badge>
+      <RecordSummary icon="pulse" title="ERP transaction" subtitle={row.id}>
+        <Badge
+          tone={
+            row.status === "SUCCESS"
+              ? "success"
+              : row.status === "FAILED"
+                ? "danger"
+                : "neutral"
+          }
+        >
+          {row.status}
+        </Badge>
+      </RecordSummary>
       <dl className="admin-ops-fields">
         <dt>Company ID</dt>
         <dd>{row.companyId}</dd>
@@ -94,13 +104,15 @@ function Details({ id, client }: { id: string; client: AdminClient }) {
           )}
         </>
       )}
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh transaction
-      </Button>
+      {(state.error || state.needsReload) && (
+        <Button
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+        >
+          Reload details
+        </Button>
+      )}
       <dialog ref={dialog} className="admin-ops-dialog" aria-labelledby={title}>
         <h2 id={title}>Request one further ERP attempt?</h2>
         <p>
@@ -126,8 +138,13 @@ function Details({ id, client }: { id: string; client: AdminClient }) {
 const empty: Filters = { q: "", status: "", companyId: "", orderId: "" };
 export function IntegrationsPage({ client }: { client: AdminClient }) {
   const tableCaptionId = useId();
-  const [draft, setDraft] = useState<Filters>(empty),
-    [filters, setFilters] = useState<Filters>(empty),
+  const [params] = useSearchParams();
+  const [draft, setDraft] = useState<Filters>(() =>
+      params.get("status") === "FAILED"
+        ? { ...empty, status: "FAILED" }
+        : empty,
+    ),
+    [filters, setFilters] = useState<Filters>(draft),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [validation, setValidation] = useState(""),
@@ -138,9 +155,7 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
       [client, filters, offset],
     ),
     state = useResource(read),
-    current =
-      state.data?.items.find((t) => t.id === selected)?.id ??
-      state.data?.items[0]?.id;
+    current = selected;
   function apply(e: React.FormEvent) {
     e.preventDefault();
     try {
@@ -161,6 +176,16 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
       title="Integration monitoring"
       eyebrow="ERP synchronization"
       description="Inspect retained handoffs and explicitly retry eligible technical failures."
+      actions={
+        <div className="page-header-actions">
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={state.refresh}
+            label="Refresh transactions"
+          />
+        </div>
+      }
     >
       <AdminNavigation />
       <form className="admin-ops-filters" onSubmit={apply}>
@@ -203,18 +228,12 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
         {validation}
       </div>
       <ResourceStatus state={state} />
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Refresh transactions
-      </Button>
+
       {state.data && !state.busy && !state.error && (
         <>
-          <section className="panel admin-ops-panel">
+          <section className="panel admin-ops-panel table-directory">
             <div
-              className="admin-ops-table"
+              className="admin-ops-table card-table"
               role="region"
               aria-labelledby={tableCaptionId}
               tabIndex={0}
@@ -233,6 +252,11 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {!state.data.items.length && (
+                    <TableEmptyRow columns={7}>
+                      No transactions match on this page.
+                    </TableEmptyRow>
+                  )}
                   {state.data.items.map((t) => (
                     <tr key={t.id}>
                       <th scope="row">
@@ -254,7 +278,7 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
                         <button
                           type="button"
                           className="button button-secondary"
-                          aria-pressed={current === t.id}
+                          aria-haspopup="dialog"
                           onClick={() => setSelected(t.id)}
                         >
                           Inspect {t.id.slice(0, 8)}
@@ -265,18 +289,24 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
                 </tbody>
               </table>
             </div>
-            {!state.data.items.length && (
-              <p>No transactions match on this page.</p>
-            )}
+
             <Paging
+              label="ERP transaction pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
               setOffset={setOffset}
             />
           </section>
-          {current && <Details key={current} id={current} client={client} />}
         </>
+      )}
+      {current && (
+        <Drawer
+          title="ERP transaction details"
+          onClose={() => setSelected(null)}
+        >
+          <Details key={current} id={current} client={client} />
+        </Drawer>
       )}
     </Page>
   );

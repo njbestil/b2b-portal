@@ -1,7 +1,8 @@
+import { Pagination } from "../../shared/Pagination";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Button, Badge } from "../../shared/ui";
+import { Button, Badge, RefreshButton } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
 import { NotificationClient, type Notice, type NoticeState } from "./api";
@@ -81,9 +82,12 @@ function NotificationsPage({ client }: { client: NotificationClient }) {
         >
           Mark all as read
         </Button>
-        <Button variant="secondary" unavailable={state.busy} onClick={reload}>
-          Refresh notifications
-        </Button>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={reload}
+          label="Refresh notifications"
+        />
       </div>
       <p role="status">
         {state.busy
@@ -123,27 +127,13 @@ function NotificationsPage({ client }: { client: NotificationClient }) {
               </p>
             )}
           </article>
-          <div className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={state.busy || offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - 20))}
-            >
-              Previous
-            </Button>
-            <span>Page {offset / 20 + 1}</span>
-            <Button
-              variant="secondary"
-              unavailable={
-                state.busy ||
-                offset + 20 >= state.data.total ||
-                offset + 20 > 100000
-              }
-              onClick={() => setOffset(offset + 20)}
-            >
-              Next
-            </Button>
-          </div>
+          <Pagination
+            label="Notification pages"
+            offset={offset}
+            total={state.data.total}
+            onPageChange={setOffset}
+            busy={state.busy}
+          />
         </>
       )}
     </Page>

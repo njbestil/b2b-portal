@@ -1,3 +1,6 @@
+import { RecordSummary } from "../../shared/ui";
+import { Pagination } from "../../shared/Pagination";
+import { Drawer } from "../../shared/Drawer";
 import {
   useEffect,
   useId,
@@ -10,7 +13,13 @@ import {
 import { Link, useParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  RefreshButton,
+  TableEmptyRow,
+} from "../../shared/ui";
 import { RemoteModel, remoteMessage } from "../../shared/remote";
 import {
   HistoryClient,
@@ -61,14 +70,13 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
   const itemsCaptionId = useId();
   return (
     <>
-      <div className="history-title">
+      <RecordSummary
+        icon="box"
+        title={order.number}
+        subtitle={"Created " + date(order.createdAt)}
+      >
         <Badge tone={order.state.tone}>{statusNames[order.status]}</Badge>
-        <h2>{order.number}</h2>
-        <p>
-          Created{" "}
-          <time dateTime={order.createdAt}>{date(order.createdAt)}</time>
-        </p>
-      </div>
+      </RecordSummary>
       <div className="history-notice">
         <strong>{order.state.title}</strong>
         <p>{order.state.message}</p>
@@ -103,7 +111,7 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
             </div>
           </dl>
           <div
-            className="history-table"
+            className="history-table card-table"
             role="region"
             aria-labelledby={itemsCaptionId}
             tabIndex={0}
@@ -120,6 +128,11 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
                 </tr>
               </thead>
               <tbody>
+                {!s.items.length && (
+                  <TableEmptyRow columns={5}>
+                    No items were recorded at submission.
+                  </TableEmptyRow>
+                )}
                 {s.items.map((i) => (
                   <tr key={i.id}>
                     <th scope="row">
@@ -191,13 +204,15 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
         {state.error ? remoteMessage(state.error, uncertain) : ""}
       </div>
       <div className="history-actions">
-        <Button
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={() => void model.load((s) => client.find(id, s))}
-        >
-          Refresh order
-        </Button>
+        {(state.error || state.needsReload) && (
+          <Button
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={() => void model.load((s) => client.find(id, s))}
+          >
+            Reload details
+          </Button>
+        )}
         <Link to="/orders/cancellations">Manage cancellations</Link>
         {state.data?.order.status === "PENDING_CUSTOMER_CONFIRMATION" && (
           <Link to={`/orders/confirmations/${id}`}>
@@ -207,7 +222,9 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
         {reordered ? (
           <Link to={"/orders?draft=" + reordered}>Open new draft</Link>
         ) : uncertain ? (
-          <Link to="/orders">Check your drafts before another reorder</Link>
+          <Link className="button button-secondary" to="/orders">
+            Check your drafts before another reorder
+          </Link>
         ) : (
           state.data && (
             <Button
@@ -269,8 +286,7 @@ function Connected() {
       requestAnimationFrame(() => error.current?.focus());
     }
   }
-  const current =
-    state.data?.items.find((r) => r.id === selected) ?? state.data?.items[0];
+  const current = selected;
   return (
     <Page
       title="Company orders"
@@ -278,8 +294,12 @@ function Connected() {
       description="Track and review orders across your company."
     >
       <div className="history-actions">
-        <Link to="/orders">Drafts and new orders</Link>
-        <Link to="/orders/processing">Check processing</Link>
+        <Link className="button button-secondary" to="/orders">
+          Drafts and new orders
+        </Link>
+        <Link className="button button-secondary" to="/orders/processing">
+          Check processing
+        </Link>
       </div>
       <form className="history-filters" onSubmit={apply} noValidate>
         <Field
@@ -329,13 +349,12 @@ function Connected() {
             : ""}
       </p>
       <div role="alert">{state.error ? remoteMessage(state.error) : ""}</div>
-      <Button
+      <RefreshButton
         variant="secondary"
         unavailable={state.busy}
         onClick={() => setQuery((q) => ({ ...q, revision: q.revision + 1 }))}
-      >
-        Refresh history
-      </Button>
+        label="Refresh history"
+      />
       {!state.busy && state.data && (
         <>
           <div className="history-layout">
@@ -350,7 +369,7 @@ function Connected() {
                   <li key={o.id}>
                     <button
                       type="button"
-                      aria-pressed={o.id === current?.id}
+                      aria-haspopup="dialog"
                       onClick={() => setSelected(o.id)}
                     >
                       <span>
@@ -363,42 +382,22 @@ function Connected() {
                 ))}
               </ul>
             </section>
-            {current ? (
-              <Detail key={current.id} client={client} id={current.id} />
-            ) : (
-              <article className="panel">
-                <h2>Order details</h2>
-                <p>Select an available order to view its details.</p>
-              </article>
-            )}
           </div>
-          <div className="catalog-pagination">
-            <Button
-              variant="secondary"
-              unavailable={query.offset === 0}
-              onClick={() => {
-                setSelected("");
-                setQuery((q) => ({ ...q, offset: Math.max(0, q.offset - 20) }));
-              }}
-            >
-              Previous
-            </Button>
-            <span>Page {Math.floor(query.offset / 20) + 1}</span>
-            <Button
-              variant="secondary"
-              unavailable={
-                query.offset + 20 >= state.data.total ||
-                query.offset + 20 > 100000
-              }
-              onClick={() => {
-                setSelected("");
-                setQuery((q) => ({ ...q, offset: q.offset + 20 }));
-              }}
-            >
-              Next
-            </Button>
-          </div>
+          <Pagination
+            label="Order history pages"
+            offset={query.offset}
+            total={state.data.total}
+            onPageChange={(n) => {
+              setSelected("");
+              setQuery((q) => ({ ...q, offset: n }));
+            }}
+          />
         </>
+      )}
+      {current && (
+        <Drawer title="Order details" onClose={() => setSelected("")}>
+          <Detail key={current} client={client} id={current} />
+        </Drawer>
       )}
     </Page>
   );

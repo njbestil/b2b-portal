@@ -179,13 +179,18 @@ export function AssistedDraftPage({
     >
       {client.adminDraft ? (
         <Link
-          className="button button-secondary"
+          className="button button-secondary back-link"
           to={"/orders?companyId=" + companyId}
         >
-          ← Back to orders
+          Back to orders
         </Link>
       ) : (
-        <Link to={`/customers/${companyId}`}>← Back to customer</Link>
+        <Link
+          className="button button-secondary back-link"
+          to={`/customers/${companyId}`}
+        >
+          Back to customer
+        </Link>
       )}
       <SalesStatus state={state} reload={reload} />
       {state.data && (
@@ -311,6 +316,7 @@ export function AssistedDraftPage({
                   </select>
                 </label>
                 <Button
+                  icon={state.data.basket ? undefined : "plus"}
                   type="submit"
                   unavailable={
                     busy ||

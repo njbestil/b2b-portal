@@ -89,8 +89,24 @@ To build an individual workspace, use its package name:
 npm run build --workspace=@b2b-portal/api
 ```
 
-After building, copy `.env.example` to `.env` at the repository root. Then run
-the services in separate terminals:
+### Start the local development stack
+
+After running `npm ci`, copy `.env.example` to `.env` at the repository root if
+you need local configuration. Start all three services from one terminal:
+
+```sh
+npm run dev
+```
+
+The command builds the API and Mock ERP, then starts both services and the Vite
+development server. By default the web app opens at `http://127.0.0.1:5173/`,
+with the API on port 3000 and Mock ERP on port 3001. The web app proxies `/api`
+to the configured API port, and the API uses the local Mock ERP when
+`ERP_BASE_URL` is empty. Press Ctrl+C to stop all three. Restart the command
+after editing API or Mock ERP code. To choose a web port, run
+`npm run dev -- --port 5207`.
+
+To start either service separately after building, use:
 
 ```sh
 npm start --workspace=@b2b-portal/api

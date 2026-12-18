@@ -1,3 +1,5 @@
+import { Pagination } from "../../shared/Pagination";
+import { Drawer } from "../../shared/Drawer";
 import {
   useCallback,
   useEffect,
@@ -7,7 +9,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
 import { Badge, Button } from "../../shared/ui";
@@ -220,6 +222,7 @@ function Detail({
   );
 }
 function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
+  const navigate = useNavigate();
   const client = useMemo(() => new ReviewClient(adapter), [adapter]),
     { companyId } = useParams(),
     [params, setParams] = useSearchParams();
@@ -238,29 +241,42 @@ function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
       eyebrow="Customer onboarding"
       description="Verify submitted business details before approving access. Decisions and event processing are server controlled."
     >
-      <div className="account-review-layout">
-        {companyId ? (
-          <Detail
-            key={companyId}
-            client={client}
-            companyId={companyId}
-            refreshQueue={reload}
-          />
-        ) : (
-          <article className="panel account-form-card">
-            <h2>Select an application</h2>
-            <p>Choose an application from the review queue.</p>
-          </article>
+      <div className="account-review-layout drawer-review-layout">
+        {companyId && (
+          <Drawer
+            title="Application details"
+            onClose={() =>
+              navigate(
+                {
+                  pathname: "/customer-applications",
+                  search: offset ? "?offset=" + offset : "",
+                },
+                { replace: true },
+              )
+            }
+          >
+            <Detail
+              key={companyId}
+              client={client}
+              companyId={companyId}
+              refreshQueue={reload}
+            />
+          </Drawer>
         )}
         <aside className="panel account-queue">
-          <h2>Review queue</h2>
-          <p role="status">
-            {state.busy
-              ? "Loading applications…"
-              : data
-                ? `${data.total} applications`
-                : ""}
-          </p>
+          <div className="account-queue-header">
+            <h2>Review queue</h2>
+            <div role="status">
+              {state.busy
+                ? "Loading applications…"
+                : data && (
+                    <Badge tone="info">
+                      {data.total}{" "}
+                      {data.total === 1 ? "application" : "applications"}
+                    </Badge>
+                  )}
+            </div>
+          </div>
           {state.error && <RemoteFailure error={state.error} reload={reload} />}
           {data?.total === 0 && <p>No applications to review.</p>}
           {data && (
@@ -279,7 +295,13 @@ function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
                     >
                       <strong>{app.companyName}</strong>
                       <span>
-                        {app.status} · {app.createdAt}
+                        Submitted{" "}
+                        <time dateTime={app.createdAt}>
+                          {new Date(app.createdAt).toLocaleDateString("en-AE", {
+                            dateStyle: "medium",
+                            timeZone: "Asia/Dubai",
+                          })}
+                        </time>
                       </span>
                     </Link>
                   </li>
@@ -288,33 +310,13 @@ function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
               {data.total > 0 && data.items.length === 0 && (
                 <p>No applications on this page.</p>
               )}
-              <div className="account-actions">
-                <Button
-                  variant="secondary"
-                  unavailable={offset <= 0}
-                  onClick={() =>
-                    setParams(
-                      offset > 20 ? { offset: String(offset - 20) } : {},
-                    )
-                  }
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="secondary"
-                  unavailable={
-                    offset < 0 ||
-                    offset > Number.MAX_SAFE_INTEGER - 20 ||
-                    offset + 20 >= data.total
-                  }
-                  onClick={() => {
-                    if (offset <= Number.MAX_SAFE_INTEGER - 20)
-                      setParams({ offset: String(offset + 20) });
-                  }}
-                >
-                  Next
-                </Button>
-              </div>
+              <Pagination
+                label="Application pages"
+                offset={offset}
+                total={data.total}
+                onPageChange={(n) => setParams(n ? { offset: String(n) } : {})}
+                maxOffset={Number.MAX_SAFE_INTEGER}
+              />
             </>
           )}
         </aside>

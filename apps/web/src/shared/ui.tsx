@@ -1,4 +1,46 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
+import { Icon } from "./Icon";
+
+export function RecordSummary({
+  icon,
+  title,
+  subtitle,
+  children,
+}: {
+  icon: ComponentProps<typeof Icon>["name"];
+  title: string;
+  subtitle?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="record-summary">
+      <span className="record-symbol">
+        <Icon name={icon} />
+      </span>
+      <div>
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function TableEmptyRow({
+  columns,
+  children,
+}: {
+  columns: number;
+  children: ReactNode;
+}) {
+  return (
+    <tr>
+      <td className="table-empty-cell" colSpan={columns}>
+        {children}
+      </td>
+    </tr>
+  );
+}
 
 export function Button({
   variant = "primary",
@@ -6,10 +48,13 @@ export function Button({
   type = "button",
   unavailable = false,
   onClick,
+  icon,
+  children,
   ...props
 }: Omit<ComponentProps<"button">, "disabled"> & {
   variant?: "primary" | "secondary" | "quiet" | "danger";
   unavailable?: boolean;
+  icon?: ComponentProps<typeof Icon>["name"];
 }) {
   return (
     <button
@@ -24,6 +69,28 @@ export function Button({
         }
         onClick?.(event);
       }}
+    >
+      {icon && <Icon name={icon} />}
+      {children}
+    </button>
+  );
+}
+
+export function RefreshButton({
+  label,
+  className = "",
+  ...props
+}: Omit<ComponentProps<typeof Button>, "children" | "icon"> & {
+  label: string;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      {...props}
+      className={`icon-button ${className}`}
+      aria-label={label}
+      title={label}
+      icon="refresh"
     />
   );
 }

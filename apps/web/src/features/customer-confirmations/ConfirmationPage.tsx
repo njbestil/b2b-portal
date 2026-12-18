@@ -116,7 +116,9 @@ export function ConfirmationPage({
       eyebrow="Assisted orders"
       description="Review the order created for your company and record your decision."
     >
-      <Link to="/orders/history">Back to company orders</Link>
+      <Link className="button button-secondary back-link" to="/orders/history">
+        Back to company orders
+      </Link>
       <p role="status">
         {state.busy
           ? "Loading or recording confirmation…"
@@ -131,13 +133,15 @@ export function ConfirmationPage({
       <div role="alert">
         {state.error ? remoteMessage(state.error, state.needsReload) : ""}
       </div>
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={() => void model.load((s) => client.find(id, s))}
-      >
-        Refresh confirmation
-      </Button>
+      {(state.error || state.needsReload) && (
+        <Button
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={() => void model.load((s) => client.find(id, s))}
+        >
+          Reload details
+        </Button>
+      )}
       {state.data && !state.busy && !state.needsReload && (
         <section className="panel confirmation-summary">
           <Badge tone={record?.status === "PENDING" ? "warning" : "neutral"}>

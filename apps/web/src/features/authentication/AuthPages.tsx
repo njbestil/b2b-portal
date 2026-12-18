@@ -329,7 +329,9 @@ export function AuthPage({ mode }: { mode: Mode }) {
             </p>
           </>
         ) : (
-          <Link to="/login">Back to login</Link>
+          <Link className="button button-secondary back-link" to="/login">
+            Back to login
+          </Link>
         )}
         {mode === "forgot" && (
           <Link to="/reset-password">I have a recovery proof</Link>

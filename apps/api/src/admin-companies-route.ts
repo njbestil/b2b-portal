@@ -25,7 +25,7 @@ export function createAdminCompaniesRouter(
       try {
         if (
           Object.keys(request.query).some(
-            (key) => !["offset", "limit"].includes(key),
+            (key) => !["offset", "limit", "filter"].includes(key),
           )
         )
           throw new AccountStatusError("invalid_input");
@@ -36,12 +36,20 @@ export function createAdminCompaniesRouter(
           return Number(value);
         };
         if (!list) throw new AccountStatusError("unavailable");
+        const filter = request.query.filter;
+        if (
+          filter !== undefined &&
+          filter !== "active" &&
+          filter !== "unassigned"
+        )
+          throw new AccountStatusError("invalid_input");
         const result: PortalPage<PortalCompany> = await list(
           actorFor(request),
           {
             offset: number(request.query.offset, 0),
             limit: number(request.query.limit, 20),
           },
+          filter,
         );
         sendSuccess(response, result);
       } catch (e) {

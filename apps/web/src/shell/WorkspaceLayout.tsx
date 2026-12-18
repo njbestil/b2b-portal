@@ -99,6 +99,10 @@ export function WorkspaceLayout({
   const drawer = useRef<HTMLDialogElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const profile = roleProfiles[role];
+  const displayName = identity?.displayName.trim() || profile.name;
+  const [firstName, ...remainingNames] = displayName.split(/\s+/);
+  const lastName = remainingNames.at(-1) ?? "";
+  const initials = ([...firstName][0] + ([...lastName][0] ?? "")).toUpperCase();
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 50.01rem)");
     const closeOnDesktop = () => {
@@ -189,11 +193,11 @@ export function WorkspaceLayout({
             )}
             <div className="profile">
               <span className="avatar" aria-hidden="true">
-                {identity ? "GP" : profile.initials}
+                {identity ? initials : profile.initials}
               </span>
               <span>
-                <strong>{identity?.displayName ?? profile.name}</strong>
-                <small>{identity ? role : profile.subtitle}</small>
+                <strong>{displayName}</strong>
+                <small>{profile.subtitle}</small>
               </span>
             </div>
           </div>

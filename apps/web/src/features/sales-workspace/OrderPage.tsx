@@ -1,11 +1,11 @@
 import { useCallback, useState, useId } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Button, Badge } from "../../shared/ui";
+import { RecordSummary, Button, Badge } from "../../shared/ui";
 import { useRemote } from "../../shared/remote-ui";
 import type { SalesClient, Confirmation } from "./api";
 import { SalesStatus, SalesPaging, SalesPanel } from "./shared";
-import { SalesOrderSummary } from "./CustomerPage";
+
 export function ConfirmationStatus({
   confirmation,
 }: {
@@ -144,15 +144,36 @@ export function SalesOrderPage({
       eyebrow="Sales assisted ordering"
       description="Recorded business and customer decision states."
     >
-      <Link to={`/customers/${companyId}`}>← Back to customer</Link>
+      <Link
+        className="button button-secondary back-link"
+        to={`/customers/${companyId}`}
+      >
+        Back to customer
+      </Link>
       <SalesStatus state={state} reload={reload} />
-      <Button variant="secondary" unavailable={state.busy} onClick={reload}>
-        Refresh order status
-      </Button>
+
       {state.data && (
         <>
           <SalesPanel title="Order overview">
-            <SalesOrderSummary order={state.data} />
+            <RecordSummary
+              icon="box"
+              title={state.data.orderNumber ?? state.data.id}
+              subtitle={new Date(state.data.createdAt).toLocaleString("en-AE")}
+            >
+              <Badge>{state.data.status.replaceAll("_", " ")}</Badge>
+            </RecordSummary>
+            <p>
+              ERP integration{" "}
+              <Badge
+                tone={
+                  state.data.integrationStatus === "SUCCESS"
+                    ? "success"
+                    : "neutral"
+                }
+              >
+                {state.data.integrationStatus.replaceAll("_", " ")}
+              </Badge>
+            </p>
           </SalesPanel>
           <DecisionPanel
             client={client}
@@ -192,9 +213,7 @@ function DecisionPanel({
         to this customer.
       </p>
       <SalesStatus state={state} reload={reload} />
-      <Button variant="secondary" unavailable={state.busy} onClick={reload}>
-        Refresh customer decision
-      </Button>
+
       {state.data && (
         <ConfirmationStatus confirmation={state.data.confirmation} />
       )}

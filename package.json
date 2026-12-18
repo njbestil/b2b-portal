@@ -13,6 +13,8 @@
   },
   "packageManager": "npm@11.16.0",
   "scripts": {
+    "predev": "npm run build --workspace=@b2b-portal/api --workspace=@b2b-portal/mock-erp",
+    "dev": "node scripts/dev.mjs",
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint . --max-warnings=0",

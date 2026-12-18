@@ -30,6 +30,9 @@ const listingSql = `WITH authority AS MATERIALIZED (
   SELECT c.id,c.legal_name AS "legalName",c.trade_name AS "tradeName",c.status,c.erp_customer_reference AS "erpCustomerReference"
   FROM companies c
   WHERE EXISTS(SELECT 1 FROM authority WHERE "__role"='INTERNAL_ADMIN' AND "__status"='ACTIVE' AND "__mustChangePassword"=false)
+    AND ($5::text IS NULL OR c.status='ACTIVE')
+    AND ($5::text IS DISTINCT FROM 'unassigned' OR NOT EXISTS(
+      SELECT 1 FROM customer_sales_assignments a WHERE a.company_id=c.id AND a.active AND a.is_primary AND a.ended_at IS NULL AND a.created_at <= $6::timestamptz))
 )
 SELECT authority.*,tot.total AS "__total",p.*
 FROM (SELECT count(*)::text AS total FROM matching) tot
@@ -41,7 +44,7 @@ export function createPostgresAdminCompanies(
   now = Date.now,
 ): AdminCompanyRepository {
   return {
-    list: async (actor, input) => {
+    list: async (actor, input, filter) => {
       const page = checkedAdminPage(input),
         staff = statusId(actor.userId),
         sessionId = statusId(actor.sessionId);
@@ -52,6 +55,8 @@ export function createPostgresAdminCompanies(
             sessionId,
             page.limit,
             page.offset,
+            filter ?? null,
+            new Date(now()),
           ])
         ).rows;
         const row = rows[0];
