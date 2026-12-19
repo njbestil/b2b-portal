@@ -1,3 +1,4 @@
+import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { useCallback, useState, useId } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
@@ -174,6 +175,12 @@ export function SalesOrderPage({
                 {state.data.integrationStatus.replaceAll("_", " ")}
               </Badge>
             </p>
+            {state.data.status !== "PENDING_CUSTOMER_CONFIRMATION" && (
+              <ConfirmationDownload
+                id={orderId}
+                client={{ find: (id, s) => client.evidence(companyId, id, s) }}
+              />
+            )}
           </SalesPanel>
           <DecisionPanel
             client={client}

@@ -1,3 +1,4 @@
+import { historyOrder, historySnapshot } from "../order-history/api";
 import {
   AuthError,
   type SessionClient,
@@ -405,6 +406,17 @@ export class SalesClient {
     return this.page(`${this.base(cid)}/orders`, offset, s, (v) =>
       salesOrder(v, cid),
     );
+  }
+  async evidence(cid: string, id: string, s: AbortSignal) {
+    const data = await this.call(
+      this.base(cid) + "/orders/" + salesId(id) + "/submission-evidence",
+      s,
+    );
+    const order = historyOrder(data.order, cid);
+    if (!object(data.order) || order.id !== id) return bad();
+    return {
+      order: { ...order, snapshot: historySnapshot(data.order.snapshot) },
+    };
   }
   async order(cid: string, id: string, s: AbortSignal) {
     const r = salesOrder(

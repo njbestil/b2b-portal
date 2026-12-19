@@ -1,3 +1,4 @@
+import { historyView } from "./tenant-queries.js";
 import type { RepositoryPorts } from "../repositories/index.js";
 import type { Page, PageRequest } from "../repositories/common.js";
 import type { CompanyProfileService } from "./company-profiles.js";
@@ -77,6 +78,20 @@ export function createSalesCustomerDetail(
               : null,
           },
         };
+      });
+    },
+    evidence: (actor: AuthorizedActor, company: unknown, order: unknown) => {
+      const key = profileId(order);
+      return read(actor, company, "orders.read", async (companyId) => {
+        const row = await repositories.orders.findHistory({ companyId }, key);
+        if (
+          !row ||
+          row.id !== key ||
+          row.companyId !== companyId ||
+          row.status === "DRAFT"
+        )
+          throw new SalesAssignmentError("unavailable");
+        return { order: historyView(row) };
       });
     },
     order: (actor: AuthorizedActor, company: unknown, order: unknown) => {

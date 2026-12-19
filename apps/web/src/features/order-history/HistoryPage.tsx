@@ -171,6 +171,71 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
     </>
   );
 }
+export function ConfirmationDownload({
+  client,
+  id,
+}: {
+  client: Pick<HistoryClient, "find">;
+  id: string;
+}) {
+  const [busy, setBusy] = useState(false),
+    [failed, setFailed] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+      pending.current = null;
+    },
+    [client, id],
+  );
+  async function download() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { confirmationPdf } = await import("./confirmation-pdf");
+      const bytes = await confirmationPdf(client, id, controller.signal);
+      controller.signal.throwIfAborted();
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+      );
+      try {
+        link.href = url;
+        link.download = "order-confirmation-" + id + ".pdf";
+        link.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        unavailable={busy}
+        onClick={() => void download()}
+      >
+        {busy ? "Preparing PDF…" : "Download order confirmation (PDF)"}
+      </Button>
+      {failed && (
+        <p role="alert">
+          Confirmation unavailable. Check access and whether the order has saved
+          submission details.
+        </p>
+      )}
+    </>
+  );
+}
 function Detail({ client, id }: { client: HistoryClient; id: string }) {
   const model = useMemo(
       () => new RemoteModel<{ order: HistoryDetail; draftId?: string }>(),
@@ -204,6 +269,9 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
         {state.error ? remoteMessage(state.error, uncertain) : ""}
       </div>
       <div className="history-actions">
+        {state.data?.order.snapshot && !state.busy && !state.error && (
+          <ConfirmationDownload key={id} client={client} id={id} />
+        )}
         {(state.error || state.needsReload) && (
           <Button
             variant="secondary"
