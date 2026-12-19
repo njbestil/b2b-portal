@@ -101,6 +101,13 @@ test("history/snapshot projections preserve exact immutable values, strip privat
   assert.equal(order.state.title, "Preparing delivery");
   assert.ok(!JSON.stringify(order).includes("FAILED"));
   assert.ok(!JSON.stringify(order).includes("PRIVATE"));
+  assert.equal(
+    api.historySnapshot({
+      ...snapshot,
+      submittedBy: { ...snapshot.submittedBy, role: "INTERNAL_ADMIN" },
+    }).submittedBy,
+    "Historic Buyer",
+  );
   const s = api.historySnapshot(snapshot);
   assert.equal(s.total, "27.500000");
   assert.equal(s.items[0].unitPrice, "27.500000");
