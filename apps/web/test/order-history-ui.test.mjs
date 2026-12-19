@@ -235,3 +235,48 @@ test("customer client sends scoped cancellable reads and explicit reorder only; 
     { code: "unavailable" },
   );
 });
+
+test("confirmation PDF uses a fresh scoped read and rejects foreign, legacy and revoked records", async () => {
+  const { confirmationPdf } = await vite.ssrLoadModule(
+    "/src/features/order-history/confirmation-pdf.ts",
+  );
+  const { PDFDocument } = await import("pdf-lib");
+  const signal = new AbortController().signal;
+  let current = {
+    ...row,
+    snapshot: {
+      ...snapshot,
+      items: Array.from({ length: 30 }, (_, i) => ({
+        ...snapshot.items[0],
+        itemId: "32345678-1234-4234-8234-" + String(i).padStart(12, "0"),
+      })),
+    },
+  };
+  const client = new api.HistoryClient(
+    {
+      request: async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            requestId: id,
+            data: { order: current },
+          }),
+          {
+            status: current ? 200 : 403,
+            headers: { "content-type": "application/json" },
+          },
+        ),
+    },
+    user,
+  );
+  const pdf = await PDFDocument.load(await confirmationPdf(client, id, signal));
+  assert.equal(pdf.getTitle(), "Order confirmation");
+  assert.ok(pdf.getPageCount() > 1);
+  for (current of [
+    { ...row, snapshot: null },
+    { ...row, companyId: product, snapshot },
+    { ...row, id: product, snapshot },
+    null,
+  ])
+    await assert.rejects(confirmationPdf(client, id, signal));
+});

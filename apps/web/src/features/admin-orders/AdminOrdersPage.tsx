@@ -1,3 +1,4 @@
+import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
 import { Icon } from "../../shared/Icon";
@@ -181,6 +182,23 @@ function Detail({
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
+      {state.data?.snapshot && (
+        <ConfirmationDownload
+          id={id}
+          client={{
+            find: async (key, signal) => {
+              const o = await client.detail(company, key, signal);
+              return {
+                order: {
+                  ...o,
+                  number: o.orderNumber ?? o.id,
+                  state: processingState(o.status, o.integrationStatus),
+                },
+              };
+            },
+          }}
+        />
+      )}
       {state.data && <AdminOrderDetails order={state.data} />}
     </section>
   );

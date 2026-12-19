@@ -199,6 +199,15 @@ for (const provider of ["json", "postgresql"]) {
         ),
       );
       assert.equal(JSON.stringify(orders).includes("snapshot"), false);
+      const evidencePath =
+        "/" +
+        company.id +
+        "/orders/" +
+        orders.items[0].id +
+        "/submission-evidence";
+      const evidence = await get(evidencePath);
+      assert.equal(evidence.status, 200);
+      assert.equal((await evidence.json()).data.order.snapshot, null);
       revokeDuringRead = true;
       assert.equal((await get(`/${company.id}/catalog`)).status, 403);
       assert.equal((await get(`/${company.id}/users`)).status, 403);
@@ -216,6 +225,7 @@ for (const provider of ["json", "postgresql"]) {
         false,
       );
       assert.equal((await get(`/${company.id}/orders`)).status, 403);
+      assert.equal((await get(evidencePath)).status, 403);
       expireDuringRead = true;
       assert.equal((await get(`/${other.id}/catalog`)).status, 401);
     },
