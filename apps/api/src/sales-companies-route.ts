@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { SalesCompanyPage } from "@b2b-portal/contracts";
+import { checkedSalesPage } from "./services/sales-assignments.js";
 import type { SalesAssignmentRepository } from "./repositories/sales-assignments.js";
 import type { SessionService } from "./services/sessions.js";
 import { createSalesCompanies } from "./services/sales-companies.js";
@@ -19,7 +19,7 @@ export function createSalesCompaniesRouter(
   const router = Router(),
     list = repository ? createSalesCompanies(repository) : undefined;
   router.get(
-    "/api/v1/sales/companies",
+    ["/api/v1/sales/companies", "/api/v1/sales/orders"],
     authorize("sales.companies.read", sessions),
     async (request, response, next) => {
       try {
@@ -36,11 +36,23 @@ export function createSalesCompaniesRouter(
           return Number(value);
         };
         if (!list) throw new SalesAssignmentError("unavailable");
-        const result: SalesCompanyPage = await list(actorFor(request), {
+        const actor = actorFor(request);
+        const page = checkedSalesPage({
           offset: number(request.query.offset, 0),
           limit: number(request.query.limit, 20),
         });
-        sendSuccess(response, result);
+        if (request.path.endsWith("/orders")) {
+          if (!repository) throw new SalesAssignmentError("unavailable");
+          const result = await repository.listAssignedOrders(
+            {
+              userId: actor.userId,
+              sessionId: actor.sessionId,
+              accessExpiresAt: actor.accessExpiresAt,
+            },
+            page,
+          );
+          sendSuccess(response, { ...result, ...page });
+        } else sendSuccess(response, await list(actor, page));
       } catch (e) {
         next(
           e instanceof AuthorizationError || e instanceof SessionError

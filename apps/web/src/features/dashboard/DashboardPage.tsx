@@ -131,6 +131,11 @@ export function DashboardSummary({
   const attentionCount = attention.length + (admin ? pending : 0);
   return (
     <>
+      {sales && (
+        <Link className="button button-primary" to="/orders?create=1">
+          Create order
+        </Link>
+      )}
       {!admin && (
         <p className="scope-note">
           {data.scope === "company"
@@ -213,9 +218,7 @@ export function DashboardSummary({
                 {admin ? "Latest portal orders" : "Recent orders"}
               </h2>
             </div>
-            <Link
-              to={sales ? "/customers" : admin ? "/orders" : "/orders/history"}
-            >
+            <Link to={sales || admin ? "/orders" : "/orders/history"}>
               {admin ? (
                 <>
                   View all <Icon name="arrow" />

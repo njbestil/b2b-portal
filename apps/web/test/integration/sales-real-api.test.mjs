@@ -266,7 +266,22 @@ for (const provider of ["json", "postgresql"]) {
           { headers: { Authorization: `Bearer ${customer.accessToken}` } },
         );
       assert.equal(r.status, 403);
+      const page = await c.assignedOrders(0, s);
+      assert.ok(
+        page.items.some((o) => o.id === b.draft.id && o.companyId === cid),
+      );
+      assert.ok(
+        page.items.every(
+          (o) =>
+            o.companyId !== other &&
+            !JSON.stringify(o).includes("Synthetic private"),
+        ),
+      );
+      assert.ok(!(await c.assignedOrders(page.total, s)).items.length);
       await f.reassign();
+      assert.ok(
+        !(await c.assignedOrders(0, s)).items.some((o) => o.companyId === cid),
+      );
       assert.equal((await c.companies(0, s)).items.length, 0);
       await assert.rejects(c.basket(cid, b.draft.id, s));
       await assert.rejects(c.notes(cid, b.draft.id, 0, s));

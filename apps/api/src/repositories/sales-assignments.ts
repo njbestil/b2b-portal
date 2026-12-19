@@ -11,7 +11,15 @@ export interface SalesAssignment {
   readonly endedAt: string | null;
 }
 /** Private current-state policy port, not an assignment administration API. */
+export type AssignedOrder = Omit<
+  import("./orders.js").OrderSummary,
+  "createdByUserId"
+> & { companyName: string };
 export interface SalesAssignmentRepository {
+  listAssignedOrders(
+    actor: SalesListingActor,
+    page: PageRequest,
+  ): Promise<Page<AssignedOrder>>;
   listAssigned(
     actor: SalesListingActor,
     page: PageRequest,

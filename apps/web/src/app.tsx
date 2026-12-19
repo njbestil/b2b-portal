@@ -225,7 +225,9 @@ function AppRoutes({
                 <DraftEntry />
               ) : (page.path === "/customers" || page.path === "/orders") &&
                 role === "Sales Staff" ? (
-                <SalesEntry />
+                <SalesEntry
+                  view={page.path === "/orders" ? "orders" : "customers"}
+                />
               ) : page.path === "/orders" && role === "Internal Admin" ? (
                 <AdminOrdersEntry />
               ) : page.path === "/customers" && role === "Internal Admin" ? (
