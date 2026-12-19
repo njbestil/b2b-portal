@@ -119,6 +119,12 @@ export function ConfirmationPage({
       <Link className="button button-secondary back-link" to="/orders/history">
         Back to company orders
       </Link>
+      <Link
+        className="button button-secondary back-link"
+        to="/orders/confirmations"
+      >
+        Confirmation inbox
+      </Link>
       <p role="status">
         {state.busy
           ? "Loading or recording confirmation…"

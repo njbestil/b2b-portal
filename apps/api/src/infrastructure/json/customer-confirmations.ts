@@ -26,11 +26,18 @@ export function createJsonCustomerConfirmations(
   io: FileIo = fs,
 ): CustomerConfirmations {
   const path = join(security.directory, "orders.json");
-  async function run(
+  type Inbox = Awaited<ReturnType<CustomerConfirmations["inbox"]>>;
+  function run(a: CustomerConfirmationActor, id: number): Promise<Inbox>;
+  function run(
     a: CustomerConfirmationActor,
     id: string,
     decision?: { id: string; value: ConfirmationDecision },
-  ): Promise<ConfirmationReview> {
+  ): Promise<ConfirmationReview>;
+  async function run(
+    a: CustomerConfirmationActor,
+    id: string | number,
+    decision?: { id: string; value: ConfirmationDecision },
+  ): Promise<ConfirmationReview | Inbox> {
     return security.run(async () => {
       try {
         const account = await readJsonSecurityAccount(security, a.userId),
@@ -54,6 +61,38 @@ export function createJsonCustomerConfirmations(
           ),
           rows = parseCollection("orders", raw);
         if (!isDeepStrictEqual(raw, rows)) throw new DraftError("unavailable");
+        if (typeof id === "number") {
+          const items: Inbox = [];
+          for (const row of rows) {
+            if (
+              row.companyId !== a.companyId ||
+              row.status !== "PENDING_CUSTOMER_CONFIRMATION" ||
+              !row.confirmation
+            )
+              continue;
+            const r = checkedConfirmation(row.confirmation);
+            if (r.orderId !== row.id || r.companyId !== a.companyId)
+              throw new DraftError("unavailable");
+            if (
+              r.status === "PENDING"
+                ? r.customerUserId === a.userId || a.role === "CUSTOMER_ADMIN"
+                : r.status === "CONFIRMED" && r.decidedByUserId === a.userId
+            )
+              items.push({
+                orderId: row.id,
+                createdAt: r.createdAt,
+                action: r.status === "PENDING" ? "decide" : "submit",
+              });
+          }
+          check();
+          return items
+            .sort(
+              (x, y) =>
+                y.createdAt.localeCompare(x.createdAt) ||
+                x.orderId.localeCompare(y.orderId),
+            )
+            .slice(id, id + 21);
+        }
         const row = rows.find(
           (r) => r.id === id && r.companyId === a.companyId,
         );
@@ -180,6 +219,7 @@ export function createJsonCustomerConfirmations(
     });
   }
   return {
+    inbox: (a, offset) => run(a, offset),
     find: (a, id) => run(a, id),
     decide: (a, id, key, value) => run(a, id, { id: key, value }),
   };

@@ -61,6 +61,16 @@ export function createCustomerConfirmationRouter(
   const handle: RequestHandler = async (req, res, next) => {
     try {
       if (!service) throw new DraftError("unavailable");
+      if (req.path === "/api/v1/orders/confirmations") {
+        const offset = req.query.offset ?? "0";
+        if (
+          typeof offset !== "string" ||
+          Object.keys(req.query).some((k) => k !== "offset")
+        )
+          throw new DraftError("invalid_input");
+        sendSuccess(res, await service.inbox(actorFor(req), offset));
+        return;
+      }
       if (Object.keys(req.query).length) throw new DraftError("invalid_input");
       const actor = actorFor(req),
         value =
@@ -109,7 +119,7 @@ export function createCustomerConfirmationRouter(
     }
   };
   router.get(
-    path,
+    [path, "/api/v1/orders/confirmations"],
     authorize("orders.confirmation.decide", sessions),
     guard,
     handle,

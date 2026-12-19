@@ -587,6 +587,22 @@ export class SalesClient {
       id,
     );
   }
+  async revise(
+    cid: string,
+    id: string,
+    confirmationId: string,
+    s: AbortSignal,
+  ) {
+    const data = await this.call(
+      this.draftBase(cid) + "/orders/" + salesId(id) + "/confirmation/revise",
+      s,
+      "POST",
+      { confirmationId: salesId(confirmationId) },
+      "revision:" + confirmationId,
+    );
+    if (!entityId(data.draftId) || data.draftId === id) return bad();
+    return data.draftId;
+  }
   async requestConfirmation(
     cid: string,
     draft: Draft,

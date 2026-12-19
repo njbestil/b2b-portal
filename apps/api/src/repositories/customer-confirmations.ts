@@ -24,7 +24,13 @@ export interface ConfirmationReview {
     delivery: { label: string; line1: string } | null;
   };
 }
+export type InboxRow = {
+  orderId: string;
+  createdAt: string;
+  action: "decide" | "submit";
+};
 export interface CustomerConfirmations {
+  inbox(actor: CustomerConfirmationActor, offset: number): Promise<InboxRow[]>;
   find(
     actor: CustomerConfirmationActor,
     orderId: string,

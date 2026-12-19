@@ -214,6 +214,11 @@ for (const provider of ["json", "postgresql"]) {
         (await c.confirmation(cid, basket.draft.id, s)).reason,
         "Synthetic customer reason",
       );
+      const copy = await c.revise(cid, basket.draft.id, confirmation.id, s);
+      assert.notEqual(copy, basket.draft.id);
+      const revised = await c.basket(cid, copy, s);
+      assert.equal(revised.items.length, basket.items.length);
+      assert.equal(revised.draft.deliveryAddressId, null);
       assert.equal((await c.order(cid, basket.draft.id, s)).status, "REJECTED");
       const headers = {
         Authorization: `Bearer ${(await f.login(1)).accessToken}`,

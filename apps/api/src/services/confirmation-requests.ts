@@ -92,6 +92,37 @@ export function createConfirmationRequests(
       }
       return { confirmation: view(r) };
     },
+    async revise(
+      actor: AuthorizedActor,
+      company: unknown,
+      order: unknown,
+      body: unknown,
+      requestId: string,
+    ) {
+      const a = who(actor, company);
+      if (
+        !body ||
+        typeof body !== "object" ||
+        Object.keys(body).join(",") !== "confirmationId" ||
+        !("confirmationId" in body)
+      )
+        throw new DraftError("invalid_input");
+      const draft = await repository.revise(
+        a,
+        draftId(order),
+        draftId(body.confirmationId),
+      );
+      await audit({
+        companyId: a.companyId,
+        actorUserId: a.userId,
+        actorRole: a.role,
+        action: "order.created",
+        targetType: "order",
+        targetId: draft,
+        metadata: { requestId, orderId: draft, outcome: "success" },
+      });
+      return { draftId: draft };
+    },
     async find(actor: AuthorizedActor, company: unknown, order: unknown) {
       const a = who(actor, company),
         id = draftId(order),

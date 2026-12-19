@@ -1,3 +1,5 @@
+import { creationOrigin } from "../creation-origin.js";
+import { parseOrderOrigin } from "../../services/order-origin.js";
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -92,7 +94,71 @@ export function createJsonConfirmationRequests(
       }
     });
   }
+  async function publish(next: JsonOrder[], check: () => void) {
+    if (!isDeepStrictEqual(next, parseCollection("orders", next)))
+      throw new DraftError("unavailable");
+    const text = JSON.stringify(next, null, 2) + "\n";
+    if (Buffer.byteLength(text) > 10 * 1024 * 1024)
+      throw new DraftError("unavailable");
+    const temporary = join(
+      security.directory,
+      ".orders.confirmation." + randomUUID() + ".tmp",
+    );
+    try {
+      const h = await io.open(temporary, "wx", 0o600);
+      try {
+        await h.writeFile(text, "utf8");
+        await h.sync();
+      } finally {
+        await h.close();
+      }
+      check();
+      await io.rename(temporary, path);
+    } finally {
+      await io.unlink(temporary).catch(() => {});
+    }
+  }
   return {
+    revise: (a, id, confirmationId) =>
+      run(a, id, async (rows, row, check) => {
+        if (
+          row.status !== "REJECTED" ||
+          row.confirmation?.status !== "REJECTED" ||
+          row.confirmation.id !== confirmationId ||
+          row.integrationStatus !== "NOT_SENT" ||
+          row.submittedSnapshot ||
+          row.erpOrderReference ||
+          !row.items?.length
+        )
+          throw new DraftError("conflict");
+        const created = randomUUID(),
+          time = new Date(now()).toISOString();
+        const copy: JsonOrder = {
+          id: created,
+          companyId: a.companyId,
+          createdByUserId: a.userId,
+          orderNumber: null,
+          createdAt: time,
+          updatedAt: time,
+          status: "DRAFT",
+          integrationStatus: "NOT_SENT",
+          deliveryAddressId: null,
+          creationOrigin: creationOrigin(
+            a,
+            created,
+            time,
+            null,
+            parseOrderOrigin(a.role, { source: "INTERNAL" }),
+          ),
+          items: row.items.map((item) => ({
+            id: randomUUID(),
+            productId: item.productId,
+            quantity: item.quantity,
+          })),
+        };
+        await publish([...rows, copy], check);
+        return created;
+      }),
     find: (a, id) => run(a, id, async (_rows, row) => row.confirmation ?? null),
     request: (a, id, version, contact, key) =>
       run(a, id, async (rows, row, check) => {
@@ -170,28 +236,7 @@ export function createJsonConfirmationRequests(
               }
             : r,
         );
-        if (!isDeepStrictEqual(next, parseCollection("orders", next)))
-          throw new DraftError("unavailable");
-        const text = JSON.stringify(next, null, 2) + "\n";
-        if (Buffer.byteLength(text) > 10 * 1024 * 1024)
-          throw new DraftError("unavailable");
-        const temporary = join(
-          security.directory,
-          ".orders.confirmation." + randomUUID() + ".tmp",
-        );
-        try {
-          const h = await io.open(temporary, "wx", 0o600);
-          try {
-            await h.writeFile(text, "utf8");
-            await h.sync();
-          } finally {
-            await h.close();
-          }
-          check();
-          await io.rename(temporary, path);
-        } finally {
-          await io.unlink(temporary).catch(() => {});
-        }
+        await publish(next, check);
         return confirmation;
       }),
   };

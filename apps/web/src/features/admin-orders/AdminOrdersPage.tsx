@@ -1,3 +1,4 @@
+import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
@@ -171,6 +172,11 @@ function Detail({
   company: string;
   id: string;
 }) {
+  const { client: session, user } = useAuth();
+  const followup = useMemo(
+    () => (user ? new SalesClient(session, user, true) : null),
+    [session, user],
+  );
   const read = useCallback(
       (s: AbortSignal) => client.detail(company, id, s),
       [client, company, id],
@@ -200,6 +206,14 @@ function Detail({
         />
       )}
       {state.data && <AdminOrderDetails order={state.data} />}
+      {followup &&
+        state.data &&
+        state.data.createdByUserId === user?.id &&
+        ["PENDING_CUSTOMER_CONFIRMATION", "REJECTED"].includes(
+          state.data.status,
+        ) && (
+          <DecisionPanel client={followup} companyId={company} orderId={id} />
+        )}
     </section>
   );
 }
