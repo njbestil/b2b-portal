@@ -70,6 +70,15 @@ for (const provider of ["json", "postgresql"]) {
       );
       assert.deepEqual((await c.draftState(cid, b.draft.id, s)).basket, edited);
       await assert.rejects(c.basket(f.data.companies[1].id, b.draft.id, s));
+      const contacts = await c.contacts(cid, 0, s);
+      assert.ok(contacts.items.some((u) => u.id === f.cu.userId));
+      await c.requestConfirmation(
+        cid,
+        edited.draft,
+        f.cu.userId,
+        s,
+        "admin:" + edited.draft.id,
+      );
       assert.ok(!f.requests.some((r) => r.path.startsWith("/api/v1/sales/")));
     },
   );

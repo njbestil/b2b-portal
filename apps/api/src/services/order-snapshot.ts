@@ -45,7 +45,11 @@ export function createOrderSnapshot(input: OrderSnapshotInput): OrderSnapshot {
     draftId(input.delivery.companyId) !== companyId
   )
     throw new TypeError("Snapshot tenant mismatch.");
-  if (!["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(input.submittedBy.role))
+  if (
+    !["CUSTOMER_ADMIN", "CUSTOMER_USER", "INTERNAL_ADMIN"].includes(
+      input.submittedBy.role,
+    )
+  )
     throw new TypeError("Invalid submitting role.");
   if (
     typeof input.submittedAt !== "string" ||

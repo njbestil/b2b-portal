@@ -128,13 +128,18 @@ export function createConfirmationRequestRouter(
       }
     }
   };
-  router.get(path, authorize("sales-drafts.manage", sessions), guard, handle);
-  router.post(
-    path,
-    authorize("sales-drafts.manage", sessions),
-    guard,
-    json({ limit: "2kb", inflate: false }),
-    handle,
-  );
+  for (const scope of ["sales", "admin"] as const) {
+    const endpoint = path.replace("/sales/", "/" + scope + "/");
+    const permission =
+      scope === "sales" ? "sales-drafts.manage" : "admin-drafts.manage";
+    router.get(endpoint, authorize(permission, sessions), guard, handle);
+    router.post(
+      endpoint,
+      authorize(permission, sessions),
+      guard,
+      json({ limit: "2kb", inflate: false }),
+      handle,
+    );
+  }
   return router;
 }

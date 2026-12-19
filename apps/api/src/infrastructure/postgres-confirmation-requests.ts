@@ -78,9 +78,10 @@ export function createPostgresConfirmationRequests(
         );
         if (
           company?.status !== "ACTIVE" ||
-          assignments.length !== 1 ||
-          assignments[0].staff !== actor.userId ||
-          assignments[0].created.getTime() > now()
+          (actor.role === "SALES_STAFF" &&
+            (assignments.length !== 1 ||
+              assignments[0].staff !== actor.userId ||
+              assignments[0].created.getTime() > now()))
         )
           throw new DraftError("forbidden");
       };

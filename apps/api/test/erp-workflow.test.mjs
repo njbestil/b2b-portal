@@ -5,7 +5,10 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { authFixture } from "./helpers/auth-fixture.mjs";
 import { createAuthorization } from "../dist/services/authorization.js";
-import { createOrderDrafts } from "../dist/services/order-drafts.js";
+import {
+  createAdminDrafts,
+  createOrderDrafts,
+} from "../dist/services/order-drafts.js";
 import { createPostgresOrderDrafts } from "../dist/infrastructure/postgres-order-drafts.js";
 import { createMockCustomerCatalogSource } from "../dist/infrastructure/mock-customer-catalog-adapter.js";
 import { createMockSubmissionAdapter } from "../dist/infrastructure/mock-submission-adapter.js";
@@ -100,8 +103,13 @@ async function fixture(
   const config = { baseUrl: f.mockOrigin + "/mock-erp/v1/", timeoutMs: 4000 },
     catalogSource = createMockCustomerCatalogSource(config),
     source = {
-      async readSnapshot(signal) {
-        const data = await catalogSource.readSnapshot(signal);
+      async readSnapshot(signal, includeCredit) {
+        const data = await catalogSource.readSnapshot(signal, includeCredit);
+        if (f.credit)
+          return {
+            ...data,
+            credit: data.credit.map((r) => ({ ...r, ...f.credit })),
+          };
         if (!f.price) return data;
         return {
           ...data,
@@ -119,12 +127,16 @@ async function fixture(
   });
   f.customer = await createAuthorization(f.auth.authenticateAccess).admit(
     (await f.login(customerIndex)).accessToken,
-    "order-drafts.manage",
+    customerIndex === 0 ? "admin-drafts.manage" : "order-drafts.manage",
   );
+  if (customerIndex === 0) f.drafts = createAdminDrafts(repo, f.record)(cid);
   let d = (
     await f.drafts.create(
       f.customer,
-      { deliveryAddressId: address },
+      {
+        deliveryAddressId: address,
+        ...(customerIndex === 0 ? { source: "PHONE" } : {}),
+      },
       randomUUID(),
     )
   ).draft;
@@ -456,5 +468,69 @@ test(
     ).rows[0];
     assert.equal(row.order_status, "DRAFT");
     assert.equal(row.order_snapshot, null);
+  },
+);
+
+test(
+  "Admin direct review requires confirmation and dispatches and notifies once",
+  opts,
+  async (t) => {
+    const f = await fixture(t, { customerIndex: 0, fresh: true }),
+      { id, version } = f.draft;
+    const path =
+      f.origin +
+      "/api/v1/admin/companies/" +
+      f.data.companies[0].id +
+      "/order-drafts/" +
+      id +
+      "/";
+    const post = (step, body, token = f.token) =>
+      fetch(path + step, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          "idempotency-key": f.key,
+        },
+        body: JSON.stringify(body),
+      });
+    assert.equal(
+      (await post("checkout", { version }, (await f.login(1)).accessToken))
+        .status,
+      403,
+    );
+    const response = await post("checkout", { version });
+    assert.equal(response.status, 200);
+    const { data } = await response.json(),
+      body = { version, quoteToken: data.token };
+    assert.equal((await post("submit", body)).status, 400);
+    for (const credit of [{ status: "hold" }, { creditLimit: "1250.01" }]) {
+      f.credit = credit;
+      assert.equal(
+        (await post("submit", { ...body, confirmed: true })).status,
+        409,
+      );
+      assert.equal(f.sent.length, 0);
+    }
+    f.credit = null;
+    for (let i = 0; i < 2; i++)
+      assert.equal(
+        (await post("submit", { ...body, confirmed: true })).status,
+        202,
+      );
+    assert.equal(f.sent.length, 1);
+    assert.equal(
+      (await f.rows()).order_snapshot.submittedBy.role,
+      "INTERNAL_ADMIN",
+    );
+    assert.equal(
+      (
+        await f.pool.query(
+          "SELECT id FROM notifications WHERE target_id=$1 AND type='order.submitted'",
+          [id],
+        )
+      ).rowCount,
+      1,
+    );
   },
 );

@@ -28,7 +28,7 @@ export function createMockCustomerCatalogSource(
   if (!validated) return fail();
   const legacy = createMockCatalogSource(validated);
   return {
-    async readSnapshot(signal) {
+    async readSnapshot(signal, includeCredit = false) {
       const controller = new AbortController(),
         abort = () => controller.abort();
       signal.addEventListener("abort", abort, { once: true });
@@ -69,7 +69,10 @@ export function createMockCustomerCatalogSource(
         }
       }
       try {
-        const seed = await legacy.readSnapshot(controller.signal);
+        const seed = await legacy.readSnapshot(
+          controller.signal,
+          includeCredit,
+        );
         if (!seed.customers.length || seed.customers.length > 100)
           return fail();
         const products = new Map<string, unknown>(),
@@ -171,12 +174,15 @@ export function createMockCustomerCatalogSource(
             if (offset + items.length >= total) break;
           }
         }
-        return checkedCatalog({
+        const snapshot = checkedCatalog({
           customers: seed.customers,
           products: [...products.values()],
           prices: [...prices.values()],
           access,
         });
+        return includeCredit && seed.credit
+          ? { ...snapshot, credit: seed.credit }
+          : snapshot;
       } catch {
         return fail();
       } finally {

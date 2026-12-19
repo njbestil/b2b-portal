@@ -137,7 +137,7 @@ export function historySnapshot(v: unknown): HistorySnapshot | null {
     !timestamp(v.submittedAt) ||
     !object(v.submittedBy) ||
     !safeText(v.submittedBy.displayName, 160) ||
-    !["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(
+    !["CUSTOMER_ADMIN", "CUSTOMER_USER", "INTERNAL_ADMIN"].includes(
       v.submittedBy.role as string,
     ) ||
     !object(v.delivery) ||

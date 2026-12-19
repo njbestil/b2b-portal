@@ -65,7 +65,7 @@ export function createJsonCustomerConfirmations(
         );
         if (
           !maker ||
-          maker.role !== "SALES_STAFF" ||
+          (maker.role !== "INTERNAL_ADMIN" && maker.role !== "SALES_STAFF") ||
           maker.companyId !== null ||
           maker.id === a.userId
         )

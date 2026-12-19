@@ -55,7 +55,11 @@ export interface CatalogCache {
   }[];
 }
 export interface CatalogSource {
-  readSnapshot(signal: AbortSignal): Promise<CatalogSnapshot>;
+  /** Only direct staff checkout requests the server-only ERP credit rows. */
+  readSnapshot(
+    signal: AbortSignal,
+    includeCredit?: boolean,
+  ): Promise<CatalogSnapshot & { credit?: readonly Record<string, unknown>[] }>;
 }
 /** Hold provider publication/transaction ownership while resolving existing IDs. */
 export interface CatalogCacheRepository {

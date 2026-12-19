@@ -82,7 +82,7 @@ export function createPostgresCustomerConfirmations(
       ).rows[0];
       if (
         !creator ||
-        creator.role !== "SALES_STAFF" ||
+        (creator.role !== "INTERNAL_ADMIN" && creator.role !== "SALES_STAFF") ||
         creator.company !== null ||
         order.creator === a.userId
       )

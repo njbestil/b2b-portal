@@ -380,8 +380,12 @@ export class SalesClient {
     return v;
   }
   contacts(cid: string, offset: number, s: AbortSignal) {
-    return this.page(`${this.base(cid)}/users`, offset, s, (v) =>
-      contact(v, cid),
+    return this.page(
+      `${this.catalogueBase(cid)}/users`,
+      offset,
+      s,
+      (v) => contact(v, cid),
+      !this.adminDraft,
     );
   }
   catalog(cid: string, offset: number, s: AbortSignal) {
@@ -530,11 +534,34 @@ export class SalesClient {
     );
     return salesBasket(v, cid, this.user.id, draft.id);
   }
+  checkout(cid: string) {
+    if (!this.adminDraft) throw new RemoteError("forbidden");
+    const base = this.draftBase(cid) + "/order-drafts/";
+    return {
+      review: ({ draft }: Basket) =>
+        this.call(
+          base + salesId(draft.id) + "/checkout",
+          new AbortController().signal,
+          "POST",
+          { version: draft.version },
+        ),
+      place: async ({ draft }: Basket, quoteToken: string) => {
+        const receipt = await this.call(
+          base + salesId(draft.id) + "/submit",
+          new AbortController().signal,
+          "POST",
+          { version: draft.version, quoteToken, confirmed: true },
+          "checkout:" + quoteToken,
+        );
+        if (receipt.orderId !== draft.id) throw new RemoteError("unavailable");
+      },
+    };
+  }
   async confirmation(cid: string, id: string, s: AbortSignal) {
     return salesConfirmation(
       (
         await this.call(
-          `${this.base(cid)}/orders/${salesId(id)}/confirmation`,
+          `${this.draftBase(cid)}/orders/${salesId(id)}/confirmation`,
           s,
         )
       ).confirmation,
@@ -551,7 +578,7 @@ export class SalesClient {
     const r = salesConfirmation(
       (
         await this.call(
-          `${this.base(cid)}/orders/${salesId(draft.id)}/confirmation`,
+          `${this.draftBase(cid)}/orders/${salesId(draft.id)}/confirmation`,
           s,
           "POST",
           { version: draft.version, customerUserId: salesId(contactId) },

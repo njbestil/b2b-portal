@@ -1,5 +1,7 @@
 import type { DraftActor } from "./order-drafts.js";
-export type ConfirmationActor = DraftActor & { readonly role: "SALES_STAFF" };
+export type ConfirmationActor = DraftActor & {
+  readonly role: "SALES_STAFF" | "INTERNAL_ADMIN";
+};
 export interface PendingConfirmation {
   readonly id: string;
   readonly companyId: string;

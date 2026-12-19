@@ -9,6 +9,7 @@ import { authFixture } from "./helpers/auth-fixture.mjs";
 import { createAuthorization } from "../dist/services/authorization.js";
 import {
   createOrderDrafts,
+  createAdminDrafts,
   createSalesDrafts,
 } from "../dist/services/order-drafts.js";
 import { createPostgresOrderDrafts } from "../dist/infrastructure/postgres-order-drafts.js";
@@ -19,7 +20,7 @@ import { createJsonConfirmationRequests } from "../dist/infrastructure/json/conf
 import { createPostgresRepositories } from "../dist/infrastructure/postgres-repositories.js";
 import { createJsonRepositories } from "../dist/infrastructure/json/repositories.js";
 import { createApp } from "../dist/app.js";
-async function fixture(t, provider) {
+async function fixture(t, provider, admin = false) {
   const f = await authFixture(t, provider);
   for (let i = 0; i < f.data.users.length; i++)
     await f.setUser({ mustChangePassword: false }, i);
@@ -65,17 +66,20 @@ async function fixture(t, provider) {
       ? createJsonOrderDrafts(f.security, f.now)
       : createPostgresOrderDrafts(f.pool, f.now);
   f.events = [];
-  f.factory = createSalesDrafts(f.repo, async (e) => {
-    f.events.push(e);
-    return f.record(e);
-  });
+  f.factory = (admin ? createAdminDrafts : createSalesDrafts)(
+    f.repo,
+    async (e) => {
+      f.events.push(e);
+      return f.record(e);
+    },
+  );
   f.service = f.factory(f.company);
   f.actor = async (i = 1) =>
     createAuthorization(f.auth.authenticateAccess).admit(
       (await f.login(i)).accessToken,
       "profile.read",
     );
-  f.sales = await f.actor();
+  f.sales = await f.actor(admin ? 0 : 1);
   f.address = randomUUID();
   if (provider === "json")
     await writeFile(
@@ -233,11 +237,33 @@ for (const provider of ["json", "postgresql"]) {
     },
   );
   test(
+    provider +
+      ": Admin may request confirmation for own draft without Sales assignment",
+    opts,
+    async (t) => {
+      const f = await fixture(t, provider, true);
+      await f.assign(false);
+      const result = await f.request();
+      assert.equal(result.confirmation.status, "PENDING");
+    },
+  );
+  test(
     `${provider}: customer/foreign contact/creator, malformed body, stale version, reassignment and expired proofs cannot request`,
     opts,
     async (t) => {
       const f = await fixture(t, provider);
-      for (const actor of [await f.actor(0), await f.actor(2), { ...f.sales }])
+      await assert.rejects(
+        f.confirm.request(
+          await f.actor(0),
+          f.company,
+          f.draft.id,
+          f.key,
+          f.body,
+          randomUUID(),
+        ),
+        { code: "not_found" },
+      );
+      for (const actor of [await f.actor(2), { ...f.sales }])
         await assert.rejects(
           f.confirm.request(
             actor,
