@@ -29,35 +29,82 @@ export function createJsonSalesAssignments(
         throw new SalesAssignmentError("unavailable");
       }
     });
+  const assigned = async (
+    actor: import("../../repositories/sales-assignments.js").SalesListingActor,
+  ) => {
+    const { rows, companies } = await read(),
+      proofs = await sessions.read(),
+      account = await readJsonSecurityAccount(security, actor.userId),
+      at = now();
+    salesListingActor(
+      actor,
+      account,
+      proofs.find((r) => r.id === actor.sessionId) ?? null,
+      at,
+    );
+    const granted = new Set(
+      rows
+        .filter(
+          (a) =>
+            a.salesStaffUserId === actor.userId &&
+            a.active &&
+            a.isPrimary &&
+            a.endedAt === null &&
+            Date.parse(a.createdAt) <= at,
+        )
+        .map((a) => a.companyId),
+    );
+    const matching = companies
+      .filter((c) => c.status === "ACTIVE" && granted.has(c.id))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return matching;
+  };
   return {
+    listAssignedOrders: (actor, input) =>
+      run(async () => {
+        const page = checkedSalesPage(input);
+        const companies = new Map(
+          (await assigned(actor)).map((c) => [c.id, c.legalName]),
+        );
+        const orders = (await security.store.read("orders"))
+          .filter(
+            (o) =>
+              companies.has(o.companyId) &&
+              (o.status !== "DRAFT" || o.createdByUserId === actor.userId),
+          )
+          .sort(
+            (a, b) =>
+              Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+              a.id.localeCompare(b.id),
+          );
+        return {
+          total: orders.length,
+          items: orders
+            .slice(page.offset, page.offset + page.limit)
+            .map(
+              ({
+                id,
+                companyId,
+                createdAt,
+                orderNumber,
+                status,
+                integrationStatus,
+              }) => ({
+                id,
+                companyId,
+                companyName: companies.get(companyId)!,
+                createdAt,
+                orderNumber,
+                status,
+                integrationStatus,
+              }),
+            ),
+        };
+      }),
     listAssigned: (actor, input) => {
       const page = checkedSalesPage(input);
       return run(async () => {
-        const { rows, companies } = await read(),
-          proofs = await sessions.read(),
-          account = await readJsonSecurityAccount(security, actor.userId),
-          at = now();
-        salesListingActor(
-          actor,
-          account,
-          proofs.find((r) => r.id === actor.sessionId) ?? null,
-          at,
-        );
-        const granted = new Set(
-          rows
-            .filter(
-              (a) =>
-                a.salesStaffUserId === actor.userId &&
-                a.active &&
-                a.isPrimary &&
-                a.endedAt === null &&
-                Date.parse(a.createdAt) <= at,
-            )
-            .map((a) => a.companyId),
-        );
-        const matching = companies
-          .filter((c) => c.status === "ACTIVE" && granted.has(c.id))
-          .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        const matching = await assigned(actor);
         return {
           items: matching
             .slice(page.offset, page.offset + page.limit)

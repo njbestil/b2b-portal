@@ -26,7 +26,7 @@ type Row = CompanyProfile & {
   __invalid: boolean;
   __total: string;
 };
-const listingSql = `WITH authority AS MATERIALIZED (
+const scopeSql = `WITH authority AS MATERIALIZED (
   SELECT u.id AS "__userId",u.company_id AS "__companyId",u.display_name AS "__displayName",u.role AS "__role",u.status AS "__status",u.password_hash AS "__passwordHash",u.must_change_password AS "__mustChangePassword",
     s.id AS "__sessionId",s.refresh_token_hash AS "__refreshTokenHash",s.credential_fingerprint AS "__credentialFingerprint",s.created_at AS "__sessionCreatedAt",s.expires_at AS "__sessionExpiresAt",s.revoked_at AS "__revokedAt"
   FROM users u LEFT JOIN user_sessions s ON s.id=$2 AND s.user_id=u.id WHERE u.id=$1
@@ -41,85 +41,146 @@ const listingSql = `WITH authority AS MATERIALIZED (
   FROM companies c JOIN customer_sales_assignments a ON a.company_id=c.id
   WHERE c.status='ACTIVE' AND a.sales_staff_user_id=$1 AND a.active AND a.is_primary AND a.ended_at IS NULL AND a.created_at<=$3::timestamptz
     AND EXISTS(SELECT 1 FROM authority WHERE "__role"='SALES_STAFF' AND "__status"='ACTIVE' AND "__companyId" IS NULL AND "__mustChangePassword"=false)
-)
+)`;
+const listingSql = `${scopeSql}
 SELECT authority.*,integrity.invalid AS "__invalid",tot.total AS "__total",p.*
 FROM (SELECT count(*)::text AS total FROM matching) tot CROSS JOIN integrity
 LEFT JOIN authority ON true
 LEFT JOIN LATERAL(SELECT * FROM matching ORDER BY id LIMIT $4 OFFSET $5) p ON true
 ORDER BY p.id`;
+type Order = import("../repositories/sales-assignments.js").AssignedOrder;
+type ListingActor =
+  import("../repositories/sales-assignments.js").SalesListingActor;
+type Input = import("../repositories/common.js").PageRequest;
+const ordersSql = `${scopeSql}, scoped AS (
+ SELECT o.id,o.company_id AS "companyId",m."legalName" AS "companyName",o.order_number AS "orderNumber",o.created_at AS "createdAt",o.order_status AS status,o.integration_status AS "integrationStatus"
+ FROM orders o JOIN matching m ON m.id=o.company_id WHERE o.order_status<>'DRAFT' OR o.created_by_user_id=$1
+)
+SELECT authority.*,integrity.invalid AS "__invalid",tot.total AS "__total",p.*
+FROM (SELECT count(*)::text AS total FROM scoped) tot CROSS JOIN integrity
+LEFT JOIN authority ON true
+LEFT JOIN LATERAL(SELECT * FROM scoped ORDER BY "createdAt" DESC,id LIMIT $4 OFFSET $5) p ON true
+ORDER BY p."createdAt" DESC,p.id`;
+async function listing<T extends { id: string }>(
+  pool: Pick<Pool, "query">,
+  now: () => number,
+  actor: ListingActor,
+  input: Input,
+  sql: string,
+) {
+  const page = checkedSalesPage(input),
+    staff = assignmentId(actor.userId),
+    sessionId = assignmentId(actor.sessionId);
+  try {
+    const rows = (
+      await pool.query<Omit<Row, keyof CompanyProfile> & T>(sql, [
+        staff,
+        sessionId,
+        new Date(now()).toISOString(),
+        page.limit,
+        page.offset,
+      ])
+    ).rows;
+    const row = rows[0];
+    if (!row) throw new Error();
+    const account = row.__userId
+      ? {
+          id: row.__userId,
+          companyId: row.__companyId,
+          displayName: row.__displayName,
+          role: row.__role,
+          status: row.__status,
+          passwordHash: row.__passwordHash,
+          mustChangePassword: row.__mustChangePassword,
+          companyStatus: null,
+        }
+      : null;
+    const session = row.__sessionId
+      ? {
+          id: row.__sessionId,
+          userId: staff,
+          refreshTokenHash: row.__refreshTokenHash!,
+          credentialFingerprint: row.__credentialFingerprint,
+          createdAt: row.__sessionCreatedAt!.toISOString(),
+          expiresAt: row.__sessionExpiresAt!.toISOString(),
+          revokedAt: row.__revokedAt?.toISOString() ?? null,
+        }
+      : null;
+    salesListingActor(
+      { ...actor, userId: staff, sessionId },
+      account,
+      session,
+      now(),
+    );
+    const total = Number(row.__total);
+    if (row.__invalid || !Number.isSafeInteger(total) || total < 0)
+      throw new Error();
+    return { total, rows: rows.filter((r) => r.id !== null) };
+  } catch (e) {
+    if (
+      e instanceof SessionError ||
+      (e instanceof SalesAssignmentError && e.code === "forbidden")
+    )
+      throw e;
+    throw new SalesAssignmentError("unavailable");
+  }
+}
+
+export function createPostgresSalesOrders(
+  pool: Pick<Pool, "query">,
+  now = Date.now,
+): SalesAssignmentRepository["listAssignedOrders"] {
+  return async (actor, input) => {
+    const { rows, total } = await listing<
+      Omit<Order, "createdAt"> & { createdAt: Date }
+    >(pool, now, actor, input, ordersSql);
+    return {
+      total,
+      items: rows.map(
+        ({
+          id,
+          companyId,
+          companyName,
+          orderNumber,
+          createdAt,
+          status,
+          integrationStatus,
+        }) => ({
+          id,
+          companyId,
+          companyName,
+          orderNumber,
+          createdAt: createdAt.toISOString(),
+          status,
+          integrationStatus,
+        }),
+      ),
+    };
+  };
+}
 export function createPostgresSalesCompanies(
   pool: Pick<Pool, "query">,
   now = Date.now,
 ): SalesAssignmentRepository["listAssigned"] {
   return async (actor, input) => {
-    const page = checkedSalesPage(input),
-      staff = assignmentId(actor.userId),
-      sessionId = assignmentId(actor.sessionId);
-    try {
-      const rows = (
-        await pool.query<Row>(listingSql, [
-          staff,
-          sessionId,
-          new Date(now()).toISOString(),
-          page.limit,
-          page.offset,
-        ])
-      ).rows;
-      const row = rows[0];
-      if (!row) throw new Error();
-      const account = row.__userId
-        ? {
-            id: row.__userId,
-            companyId: row.__companyId,
-            displayName: row.__displayName,
-            role: row.__role,
-            status: row.__status,
-            passwordHash: row.__passwordHash,
-            mustChangePassword: row.__mustChangePassword,
-            companyStatus: null,
-          }
-        : null;
-      const session = row.__sessionId
-        ? {
-            id: row.__sessionId,
-            userId: staff,
-            refreshTokenHash: row.__refreshTokenHash!,
-            credentialFingerprint: row.__credentialFingerprint,
-            createdAt: row.__sessionCreatedAt!.toISOString(),
-            expiresAt: row.__sessionExpiresAt!.toISOString(),
-            revokedAt: row.__revokedAt?.toISOString() ?? null,
-          }
-        : null;
-      salesListingActor(
-        { ...actor, userId: staff, sessionId },
-        account,
-        session,
-        now(),
-      );
-      const total = Number(row.__total);
-      if (row.__invalid || !Number.isSafeInteger(total) || total < 0)
-        throw new Error();
-      return {
-        total,
-        items: rows
-          .filter((r) => r.id !== null)
-          .map(
-            ({ id, legalName, tradeName, status, erpCustomerReference }) => ({
-              id,
-              legalName,
-              tradeName,
-              status,
-              erpCustomerReference,
-            }),
-          ),
-      };
-    } catch (e) {
-      if (
-        e instanceof SessionError ||
-        (e instanceof SalesAssignmentError && e.code === "forbidden")
-      )
-        throw e;
-      throw new SalesAssignmentError("unavailable");
-    }
+    const { rows, total } = await listing<CompanyProfile>(
+      pool,
+      now,
+      actor,
+      input,
+      listingSql,
+    );
+    return {
+      total,
+      items: rows
+        .filter((r) => r.id !== null)
+        .map(({ id, legalName, tradeName, status, erpCustomerReference }) => ({
+          id,
+          legalName,
+          tradeName,
+          status,
+          erpCustomerReference,
+        })),
+    };
   };
 }

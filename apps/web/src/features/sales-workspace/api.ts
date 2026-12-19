@@ -401,6 +401,13 @@ export class SalesClient {
     if (r.id !== id) return bad();
     return r;
   }
+  assignedOrders(offset: number, s: AbortSignal) {
+    return this.page("/api/v1/sales/orders", offset, s, (v) => {
+      if (!object(v) || !entityId(v.companyId) || !safeText(v.companyName, 240))
+        return bad();
+      return { ...salesOrder(v, v.companyId), companyName: v.companyName };
+    });
+  }
   orders(cid: string, offset: number, s: AbortSignal) {
     return this.page(`${this.base(cid)}/orders`, offset, s, (v) =>
       salesOrder(v, cid),

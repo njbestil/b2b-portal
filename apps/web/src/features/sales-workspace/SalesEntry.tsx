@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { SalesOrdersPage } from "./SalesOrdersPage";
 import { useParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
@@ -12,7 +13,7 @@ import "./sales.css";
 export function SalesEntry({
   view = "customers",
 }: {
-  view?: "customers" | "customer" | "draft" | "order";
+  view?: "orders" | "customers" | "customer" | "draft" | "order";
 }) {
   const { user, client } = useAuth(),
     { salesCompanyId, salesOrderId } = useParams(),
@@ -35,6 +36,8 @@ export function SalesEntry({
         <p>Assigned-customer information is unavailable in this workspace.</p>
       </Page>
     );
+  if (view === "orders")
+    return <SalesOrdersPage key={user.id} client={adapter} />;
   if (
     view !== "customers" &&
     (!entityId(salesCompanyId) || (view === "order" && !entityId(salesOrderId)))

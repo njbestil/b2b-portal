@@ -5,7 +5,13 @@ import { Badge } from "../../shared/ui";
 import { useRemote } from "../../shared/remote-ui";
 import type { SalesClient } from "./api";
 import { SalesStatus, SalesPaging } from "./shared";
-export function SalesCustomersPage({ client }: { client: SalesClient }) {
+export function SalesCustomersPage({
+  client,
+  creating = false,
+}: {
+  client: SalesClient;
+  creating?: boolean;
+}) {
   const [offset, setOffset] = useState(0),
     read = useCallback(
       (s: AbortSignal) => client.companies(offset, s),
@@ -14,10 +20,15 @@ export function SalesCustomersPage({ client }: { client: SalesClient }) {
     { state, reload } = useRemote(read);
   return (
     <Page
-      title="Assigned customers"
+      title={creating ? "Choose a customer" : "Assigned customers"}
       eyebrow="Your portfolio"
       description="You can access only customers currently assigned to you."
     >
+      {creating && (
+        <Link className="button button-secondary back-link" to="/orders">
+          Back to orders
+        </Link>
+      )}
       <SalesStatus state={state} reload={reload} />
       {state.data && (
         <>
@@ -36,9 +47,13 @@ export function SalesCustomersPage({ client }: { client: SalesClient }) {
                 <p>ERP reference: {c.erpCustomerReference ?? "Not linked"}</p>
                 <Link
                   className="button button-secondary"
-                  to={`/customers/${c.id}`}
+                  to={
+                    creating
+                      ? `/customers/${c.id}/assisted-order`
+                      : `/customers/${c.id}`
+                  }
                 >
-                  View customer
+                  {creating ? "Create order" : "View customer"}
                 </Link>
               </article>
             ))}
