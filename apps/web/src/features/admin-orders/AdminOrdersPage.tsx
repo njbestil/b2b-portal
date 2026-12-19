@@ -1,8 +1,8 @@
-import { StaffReorder } from "../order-history/StaffReorder";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
 import { Icon } from "../../shared/Icon";
+import { StaffReorder } from "../order-history/StaffReorder";
 import { DashboardClient, dashboardOrderLink } from "../dashboard/api";
 import { SalesClient } from "../sales-workspace/api";
 import { AssistedDraftPage } from "../sales-workspace/AssistedDraftPage";
