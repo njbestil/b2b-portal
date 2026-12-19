@@ -1,3 +1,4 @@
+import { BuilderSteps, activeCart, saveCart, clearCart } from "./Builder";
 import { Pagination } from "../../shared/Pagination";
 import { Checkout } from "./Checkout";
 import { DraftCheck } from "./DraftCheck";
@@ -136,9 +137,16 @@ function Connected() {
   const errorRef = useRef<HTMLDivElement>(null),
     lock = useRef(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
-  const selected = params.get("draft"),
+  const [step, setStep] = useState(1);
+  const selected =
+      params.get("draft") ??
+      (params.has("product") ? activeCart(user!)?.id : null),
     pending = params.get("product"),
     validPending = entityId(pending) ? pending : null;
+  useEffect(() => {
+    if (basket && basket.draft.id === selected) saveCart(user!, basket);
+  }, [basket, user, selected]);
+
   const list = useCallback(() => client.list(offset), [client, offset]);
   const load = useCallback(
     () =>
@@ -214,6 +222,8 @@ function Connected() {
     if (error || formError) errorRef.current?.focus();
   }, [error, formError]);
   const choose = (id: string | null, product = validPending) => {
+    setStep(1);
+    setReviewing(null);
     if (id !== selected) setLoading(true);
     const next = new URLSearchParams();
     if (id) next.set("draft", id);
@@ -299,7 +309,11 @@ function Connected() {
         key={basket.draft.version}
         basket={basket}
         client={client}
-        onBack={() => setReviewing(null)}
+        onSent={() => clearCart(user!, basket.draft.id)}
+        onBack={() => {
+          setStep(2);
+          setReviewing(null);
+        }}
       />
     );
   return (
@@ -308,6 +322,19 @@ function Connected() {
       eyebrow="Orders"
       description="Create and manage your own draft orders."
     >
+      <BuilderSteps
+        step={selected ? step : 0}
+        basket={basket?.draft.id === selected ? basket : null}
+        busy={loading || busy || reloadRequired}
+        go={(n) => {
+          if (n === 0) choose(null, null);
+          else if (n === 3 && basket) setReviewing(basket.draft.version);
+          else setStep(n);
+        }}
+      />
+      <p className="scope-note">
+        Your company · Portal · Changes are saved to your draft.
+      </p>
       <Link to="/orders/processing">Check submitted order processing</Link>
       <Link to="/orders/history">View company order history</Link>
       <div role="status">{busy ? "Loading or saving…" : message}</div>
@@ -388,101 +415,129 @@ function Connected() {
                 Draft · {basket.draft.id.slice(0, 8)} · Saved{" "}
                 {new Date(basket.draft.updatedAt).toLocaleString()}
               </p>
-              <label htmlFor="draft-address">Delivery address</label>
-              <select
-                id="draft-address"
-                value={basket.draft.deliveryAddressId ?? ""}
-                disabled={busy || loading || reloadRequired}
-                onChange={(e) =>
-                  change((b) => client.address(b, e.target.value || null))
-                }
-              >
-                <option value="">No address selected</option>
-                {basket.draft.deliveryAddressId &&
-                  !locations.some(
-                    (a) => a.id === basket.draft.deliveryAddressId,
-                  ) && (
-                    <option value={basket.draft.deliveryAddressId}>
-                      Previously selected address unavailable
-                    </option>
-                  )}
-                {locations.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label} — {a.address.line1}
-                  </option>
-                ))}
-              </select>
-              <p>
-                <Link to="/company/addresses">Manage delivery addresses</Link>
-              </p>
-              <h3>Items</h3>
-              {basket.items.length === 0 ? (
-                <p>Your draft has no items yet.</p>
-              ) : (
-                <ul className="draft-lines">
-                  {basket.items.map((item) => (
-                    <Line
-                      key={`${item.id}:${item.quantity}`}
-                      item={item}
-                      product={products[item.productId] ?? null}
-                      busy={busy || loading || reloadRequired}
-                      save={(v) => change((b) => client.update(b, item, v))}
-                      remove={() => change((b) => client.remove(b, item))}
-                    />
-                  ))}
-                </ul>
-              )}
-              {validPending && (
-                <form onSubmit={add} noValidate>
-                  <h3>Add {products[validPending]?.name ?? "product"}</h3>
+              <Link className="button button-secondary" to="/orders">
+                Save and close
+              </Link>
+              {step === 2 && (
+                <>
+                  <label htmlFor="draft-address">Delivery address</label>
+                  <select
+                    id="draft-address"
+                    value={basket.draft.deliveryAddressId ?? ""}
+                    disabled={busy || loading || reloadRequired}
+                    onChange={(e) =>
+                      change((b) => client.address(b, e.target.value || null))
+                    }
+                  >
+                    <option value="">No address selected</option>
+                    {basket.draft.deliveryAddressId &&
+                      !locations.some(
+                        (a) => a.id === basket.draft.deliveryAddressId,
+                      ) && (
+                        <option value={basket.draft.deliveryAddressId}>
+                          Previously selected address unavailable
+                        </option>
+                      )}
+                    {locations.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.label} — {a.address.line1}
+                      </option>
+                    ))}
+                  </select>
                   <p>
-                    {products[validPending]
-                      ? `Minimum ${products[validPending].minimumOrderQuantity} ${products[validPending].sellingUom}`
-                      : "Product details unavailable."}
+                    <Link to="/company/addresses">
+                      Manage delivery addresses
+                    </Link>
                   </p>
-                  <Field
-                    label="Quantity to add"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    inputMode="decimal"
-                    aria-invalid={!!formError}
-                    hint={formError || "Enter a positive decimal quantity."}
-                  />
+                  <Button variant="secondary" onClick={() => setStep(1)}>
+                    Back to products
+                  </Button>
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  <h3>Items</h3>
+                  {basket.items.length === 0 ? (
+                    <p>Your draft has no items yet.</p>
+                  ) : (
+                    <ul className="draft-lines">
+                      {basket.items.map((item) => (
+                        <Line
+                          key={`${item.id}:${item.quantity}`}
+                          item={item}
+                          product={products[item.productId] ?? null}
+                          busy={busy || loading || reloadRequired}
+                          save={(v) => change((b) => client.update(b, item, v))}
+                          remove={() => change((b) => client.remove(b, item))}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                  {validPending && (
+                    <form onSubmit={add} noValidate>
+                      <h3>Add {products[validPending]?.name ?? "product"}</h3>
+                      <p>
+                        {products[validPending]
+                          ? `Minimum ${products[validPending].minimumOrderQuantity} ${products[validPending].sellingUom}`
+                          : "Product details unavailable."}
+                      </p>
+                      <Field
+                        label="Quantity to add"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        inputMode="decimal"
+                        aria-invalid={!!formError}
+                        hint={formError || "Enter a positive decimal quantity."}
+                      />
+                      <Button
+                        type="submit"
+                        unavailable={
+                          busy ||
+                          loading ||
+                          reloadRequired ||
+                          !products[validPending]
+                        }
+                      >
+                        Add to draft
+                      </Button>
+                    </form>
+                  )}
+                  <p>
+                    <Link to="/catalog">Browse products</Link>
+                  </p>
                   <Button
-                    type="submit"
+                    variant="danger"
                     unavailable={
                       busy ||
                       loading ||
                       reloadRequired ||
-                      !products[validPending]
+                      basket.items.length > 0
+                    }
+                    onClick={() =>
+                      void action(async () => {
+                        await client.delete(basket);
+                        clearCart(user!, basket.draft.id);
+                        choose(null, null);
+                        setMessage("Draft deleted.");
+                      })
                     }
                   >
-                    Add to draft
+                    Delete empty draft
                   </Button>
-                </form>
+                  {basket.items.length > 0 && (
+                    <p>Remove all items before deleting this draft.</p>
+                  )}
+                  <Button
+                    unavailable={
+                      busy || loading || reloadRequired || !basket.items.length
+                    }
+                    onClick={() => setStep(2)}
+                  >
+                    Continue to delivery
+                  </Button>
+                </>
               )}
-              <p>
-                <Link to="/catalog">Browse products</Link>
-              </p>
-              <Button
-                variant="danger"
-                unavailable={
-                  busy || loading || reloadRequired || basket.items.length > 0
-                }
-                onClick={() =>
-                  void action(async () => {
-                    await client.delete(basket);
-                    choose(null, null);
-                    setMessage("Draft deleted.");
-                  })
-                }
-              >
-                Delete empty draft
-              </Button>
-              {basket.items.length > 0 && (
-                <p>Remove all items before deleting this draft.</p>
-              )}
-              {!busy && !loading && !reloadRequired && (
+              {step === 2 && !busy && !loading && !reloadRequired && (
                 <>
                   <DraftCheck
                     key={basket.draft.id + ":" + basket.draft.version}

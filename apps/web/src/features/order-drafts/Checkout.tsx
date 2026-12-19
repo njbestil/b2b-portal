@@ -37,6 +37,7 @@ export function checkoutReview(
   return { ...quote, priceChanged: data.priceChanged };
 }
 export function Checkout({
+  onSent,
   client,
   basket,
   onBack,
@@ -44,6 +45,7 @@ export function Checkout({
 }: {
   client: Pick<DraftClient, "review" | "place">;
   basket: Basket;
+  onSent?: () => void;
   onBack: () => void;
   adminCompany?: string;
 }) {
@@ -71,6 +73,7 @@ export function Checkout({
           return;
         await client.place(basket, quote.token);
         setSent(true);
+        onSent?.();
       } else {
         setQuote(null);
         setQuote(checkoutReview(await client.review(basket), basket));

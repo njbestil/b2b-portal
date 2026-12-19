@@ -1,3 +1,4 @@
+import { CartLink } from "./features/order-drafts/Builder";
 import { AdminOrdersEntry } from "./features/admin-orders/AdminOrdersPage";
 import { ProfileEntry } from "./features/profile/ProfilePage";
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
@@ -191,6 +192,11 @@ function AppRoutes({
               dark={dark}
               setDark={setDark}
               identity={user ?? undefined}
+              cart={
+                user && !user.mustChangePassword ? (
+                  <CartLink key={user.id} user={user} client={client} />
+                ) : undefined
+              }
               accountAction={user ? <LogoutButton /> : undefined}
             />
           )
