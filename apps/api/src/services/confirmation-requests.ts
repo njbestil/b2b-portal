@@ -9,13 +9,19 @@ import type { AuditInput } from "../repositories/audit.js";
 import { requirePermission, type AuthorizedActor } from "./authorization.js";
 import { draftId, DraftError } from "./order-drafts.js";
 function who(actor: AuthorizedActor, company: unknown): ConfirmationActor {
-  requirePermission(actor, "sales-drafts.manage");
-  if (actor.role !== "SALES_STAFF") throw new DraftError("forbidden");
+  requirePermission(
+    actor,
+    actor.role === "INTERNAL_ADMIN"
+      ? "admin-drafts.manage"
+      : "sales-drafts.manage",
+  );
+  if (actor.role !== "SALES_STAFF" && actor.role !== "INTERNAL_ADMIN")
+    throw new DraftError("forbidden");
   return {
     userId: actor.userId,
     sessionId: actor.sessionId,
     accessExpiresAt: actor.accessExpiresAt,
-    role: "SALES_STAFF",
+    role: actor.role,
     companyId: draftId(company),
   };
 }

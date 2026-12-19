@@ -8,7 +8,7 @@ export interface OrderSnapshotInput {
     readonly id: string;
     readonly companyId: string;
     readonly displayName: string;
-    readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER";
+    readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER" | "INTERNAL_ADMIN";
   };
   readonly delivery: {
     readonly id: string;
@@ -38,7 +38,7 @@ export interface OrderSnapshot {
   readonly submittedBy: {
     readonly id: string;
     readonly displayName: string;
-    readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER";
+    readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER" | "INTERNAL_ADMIN";
   };
   readonly delivery: {
     readonly id: string;

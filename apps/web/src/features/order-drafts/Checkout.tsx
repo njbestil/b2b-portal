@@ -40,10 +40,12 @@ export function Checkout({
   client,
   basket,
   onBack,
+  adminCompany,
 }: {
   client: Pick<DraftClient, "review" | "place">;
   basket: Basket;
   onBack: () => void;
+  adminCompany?: string;
 }) {
   const [quote, setQuote] = useState<Review | null>(null),
     [busy, setBusy] = useState(false),
@@ -59,6 +61,14 @@ export function Checkout({
     setError("");
     try {
       if (submit && quote) {
+        if (
+          adminCompany &&
+          !uncertain &&
+          !window.confirm(
+            "Submit this order directly on behalf of the company at the reviewed ERP prices?",
+          )
+        )
+          return;
         await client.place(basket, quote.token);
         setSent(true);
       } else {
@@ -105,7 +115,11 @@ export function Checkout({
             </p>
             <Link
               className="button button-primary"
-              to={"/orders/history/" + id}
+              to={
+                adminCompany
+                  ? "/orders?companyId=" + adminCompany + "&orderId=" + id
+                  : "/orders/history/" + id
+              }
             >
               Track order
             </Link>
@@ -143,7 +157,15 @@ export function Checkout({
           </>
         )}
         <p>
-          <Link to="/orders/history">View company orders</Link>
+          <Link
+            to={
+              adminCompany
+                ? "/orders?companyId=" + adminCompany
+                : "/orders/history"
+            }
+          >
+            View company orders
+          </Link>
         </p>
       </section>
     </Page>

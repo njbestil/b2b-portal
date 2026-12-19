@@ -48,15 +48,16 @@ export function createJsonConfirmationRequests(
           draftActor(a, account, session, now());
           if (
             companies.find((c) => c.id === a.companyId)?.status !== "ACTIVE" ||
-            !assignments.some(
-              (r) =>
-                r.companyId === a.companyId &&
-                r.salesStaffUserId === a.userId &&
-                r.active &&
-                r.isPrimary &&
-                r.endedAt === null &&
-                Date.parse(r.createdAt) <= now(),
-            )
+            (a.role === "SALES_STAFF" &&
+              !assignments.some(
+                (r) =>
+                  r.companyId === a.companyId &&
+                  r.salesStaffUserId === a.userId &&
+                  r.active &&
+                  r.isPrimary &&
+                  r.endedAt === null &&
+                  Date.parse(r.createdAt) <= now(),
+              ))
           )
             throw new DraftError("forbidden");
         };

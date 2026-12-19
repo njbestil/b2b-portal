@@ -86,15 +86,27 @@ export function createPostgresOrderSubmission(
     key: unknown,
     input: unknown,
     preview = false,
+    adminCompany?: unknown,
   ) {
-    requirePermission(actor, "order-drafts.manage");
-    if (actor.role !== "CUSTOMER_ADMIN" && actor.role !== "CUSTOMER_USER")
+    const admin = adminCompany !== undefined;
+    requirePermission(
+      actor,
+      admin ? "admin-drafts.manage" : "order-drafts.manage",
+    );
+    if (
+      admin
+        ? actor.role !== "INTERNAL_ADMIN"
+        : actor.role !== "CUSTOMER_ADMIN" && actor.role !== "CUSTOMER_USER"
+    )
       throw new DraftError("forbidden");
-    const who: DraftActor & { role: "CUSTOMER_ADMIN" | "CUSTOMER_USER" } = {
+    if (actor.role === "SALES_STAFF") throw new DraftError("forbidden");
+    const who: DraftActor & {
+      role: "INTERNAL_ADMIN" | "CUSTOMER_ADMIN" | "CUSTOMER_USER";
+    } = {
       userId: actor.userId,
       sessionId: actor.sessionId,
       role: actor.role,
-      companyId: draftId(actor.companyId),
+      companyId: draftId(admin ? adminCompany : actor.companyId),
       accessExpiresAt: actor.accessExpiresAt,
     };
     const id = draftId(rawId);
@@ -107,6 +119,7 @@ export function createPostgresOrderSubmission(
     };
     const assisted = Object.hasOwn(body, "confirmationId");
     const directQuote = !assisted && Object.hasOwn(body, "quoteToken");
+    if (admin && !directQuote) throw new DraftError("invalid_input");
     const confirmationId = assisted ? draftId(body.confirmationId) : undefined;
     if (
       typeof key !== "string" ||
@@ -155,6 +168,14 @@ export function createPostgresOrderSubmission(
           [who.userId],
         )
       ).rows[0];
+      if (admin) {
+        if (company?.status !== "ACTIVE") throw new DraftError("forbidden");
+        const owned = await client.query(
+          "SELECT id FROM orders WHERE id=$1 AND company_id=$2 AND created_by_user_id=$3 AND creation_origin->>'actorRole'='INTERNAL_ADMIN' AND creation_origin->>'source' IN ('PHONE','WHATSAPP','EMAIL','WALK_IN','PURCHASE_ORDER','INTERNAL','OTHER') FOR UPDATE",
+          [id, who.companyId, who.userId],
+        );
+        if (!owned.rowCount) throw new DraftError("not_found");
+      }
       const session = await lockedSession(client, who.sessionId);
       draftActor(
         who,
@@ -210,12 +231,14 @@ export function createPostgresOrderSubmission(
         ).rows;
         if (
           !creator ||
-          creator.role !== "SALES_STAFF" ||
+          (creator.role !== "INTERNAL_ADMIN" &&
+            creator.role !== "SALES_STAFF") ||
           creator.status !== "ACTIVE" ||
           creator.company_id !== null ||
-          assignments.length !== 1 ||
-          assignments[0].staff !== order.creator ||
-          assignments[0].created.getTime() > Date.now()
+          (creator.role === "SALES_STAFF" &&
+            (assignments.length !== 1 ||
+              assignments[0].staff !== order.creator ||
+              assignments[0].created.getTime() > Date.now()))
         )
           throw new DraftError("forbidden");
       }
@@ -504,6 +527,12 @@ export function createPostgresOrderSubmission(
               audit.createdAt,
             ],
           );
+          if (admin)
+            await client.query(
+              `INSERT INTO notifications(id,user_id,type,title,message,target_type,target_id,created_at)
+ SELECT gen_random_uuid(),id,'order.submitted','Order submitted','An administrator submitted an order for your company. Open Orders to review its status.','order',$1,$2 FROM users WHERE company_id=$3 AND status='ACTIVE' AND role='CUSTOMER_ADMIN'`,
+              [id, submittedAt, who.companyId],
+            );
           await client.query(
             "UPDATE orders SET order_status='SUBMITTED',integration_status='PENDING',submitted_at=$1,updated_at=$1 WHERE id=$2 AND company_id=$3",
             [submittedAt, id, who.companyId],
@@ -526,7 +555,31 @@ export function createPostgresOrderSubmission(
     (actor: AuthorizedActor, id: unknown, key: unknown, input: unknown) =>
       execute(actor, id, key, input),
     {
-      async directQuote(actor: AuthorizedActor, id: unknown, version: unknown) {
+      async adminSubmit(
+        actor: AuthorizedActor,
+        company: unknown,
+        id: unknown,
+        key: unknown,
+        body: unknown,
+      ) {
+        if (
+          !body ||
+          typeof body !== "object" ||
+          !("confirmed" in body) ||
+          body.confirmed !== true
+        )
+          throw new DraftError("invalid_input");
+        const request = Object.fromEntries(
+          Object.entries(body).filter(([name]) => name !== "confirmed"),
+        );
+        return execute(actor, id, key, request, false, draftId(company));
+      },
+      async directQuote(
+        actor: AuthorizedActor,
+        id: unknown,
+        version: unknown,
+        adminCompany?: unknown,
+      ) {
         try {
           await execute(
             actor,
@@ -534,6 +587,7 @@ export function createPostgresOrderSubmission(
             randomUUID(),
             { version, quoteToken: "preview" },
             true,
+            adminCompany,
           );
         } catch (error) {
           if (error instanceof DirectPreview) return error.quote;

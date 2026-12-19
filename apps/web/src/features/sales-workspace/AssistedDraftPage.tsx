@@ -1,3 +1,4 @@
+import { Checkout } from "../order-drafts/Checkout";
 import { useCallback, useState, useRef, type FormEvent } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router";
 import { Page } from "../../shell/pages";
@@ -140,6 +141,7 @@ export function AssistedDraftPage({
   const [params, setParams] = useSearchParams(),
     draftId = params.get("draft"),
     navigate = useNavigate(),
+    [review, setReview] = useState(false),
     [address, setAddress] = useState(""),
     [source, setSource] = useState(""),
     [poReference, setPO] = useState(""),
@@ -165,6 +167,15 @@ export function AssistedDraftPage({
     state.data?.basket?.draft.deliveryAddressId ||
     state.data?.addresses[0]?.id ||
     "";
+  if (review && client.adminDraft && state.data?.basket)
+    return (
+      <Checkout
+        client={client.checkout(companyId)}
+        basket={state.data.basket}
+        adminCompany={companyId}
+        onBack={() => setReview(false)}
+      />
+    );
   return (
     <Page
       title={client.adminDraft ? "Create order" : "Assisted customer order"}
@@ -412,8 +423,8 @@ export function AssistedDraftPage({
                   />
                 )}
               />
-              {client.adminDraft ? (
-                !state.data.basket.items.length && (
+              {client.adminDraft &&
+                (!state.data.basket.items.length ? (
                   <Button
                     variant="danger"
                     unavailable={busy}
@@ -428,65 +439,79 @@ export function AssistedDraftPage({
                   >
                     Delete empty draft
                   </Button>
-                )
-              ) : (
-                <>
-                  <SalesContacts
-                    client={client}
-                    companyId={companyId}
-                    select={setContact}
-                    busy={busy}
-                  />
-                  <SalesPanel title="Request customer confirmation">
-                    <p>
-                      {contact
-                        ? `Selected contact: ${contact.displayName}`
-                        : "Choose an active customer contact above."}
-                    </p>
-                    <p>
-                      This freezes the saved items and delivery location. The
-                      designated contact or a company Customer Admin can confirm
-                      or reject. Confirmation alone does not submit to ERP.
-                    </p>
-                    <Button
-                      unavailable={
-                        busy ||
-                        !contact ||
-                        !state.data.basket.items.length ||
-                        !state.data.basket.draft.deliveryAddressId
-                      }
-                      onClick={async () => {
-                        const b = state.data?.basket;
-                        if (!b || !contact) return;
-                        const ok = await model.write(async (d, s) => {
-                          await client.requestConfirmation(
-                            companyId,
-                            b.draft,
-                            contact.id,
-                            s,
-                            `sales-confirmation:${b.draft.id}`,
-                          );
-                          return d;
-                        });
-                        if (ok)
-                          navigate(
-                            `/customers/${companyId}/orders/${b.draft.id}`,
-                            {
-                              replace: true,
-                            },
-                          );
-                      }}
-                    >
-                      Request customer confirmation
-                    </Button>
-                  </SalesPanel>
+                ) : (
+                  <Button
+                    unavailable={
+                      busy || !state.data.basket.draft.deliveryAddressId
+                    }
+                    onClick={() => setReview(true)}
+                  >
+                    Review for direct submission
+                  </Button>
+                ))}
+              <>
+                <SalesContacts
+                  client={client}
+                  companyId={companyId}
+                  select={setContact}
+                  busy={busy}
+                />
+                <SalesPanel title="Request customer confirmation">
+                  <p>
+                    {contact
+                      ? `Selected contact: ${contact.displayName}`
+                      : "Choose an active customer contact above."}
+                  </p>
+                  <p>
+                    This freezes the saved items and delivery location. The
+                    designated contact or a company Customer Admin can confirm
+                    or reject. Confirmation alone does not submit to ERP.
+                  </p>
+                  <Button
+                    unavailable={
+                      busy ||
+                      !contact ||
+                      !state.data.basket.items.length ||
+                      !state.data.basket.draft.deliveryAddressId
+                    }
+                    onClick={async () => {
+                      const b = state.data?.basket;
+                      if (!b || !contact) return;
+                      const ok = await model.write(async (d, s) => {
+                        await client.requestConfirmation(
+                          companyId,
+                          b.draft,
+                          contact.id,
+                          s,
+                          `sales-confirmation:${b.draft.id}`,
+                        );
+                        return d;
+                      });
+                      if (ok)
+                        navigate(
+                          client.adminDraft
+                            ? "/orders?companyId=" +
+                                companyId +
+                                "&orderId=" +
+                                b.draft.id
+                            : `/customers/${companyId}/orders/${b.draft.id}`,
+                          {
+                            replace: true,
+                          },
+                        );
+                    }}
+                  >
+                    Request customer confirmation
+                  </Button>
+                </SalesPanel>
+                {!client.adminDraft && (
                   <PrivateOrderNotes
                     client={client}
                     companyId={companyId}
                     orderId={state.data.basket.draft.id}
                   />
-                </>
-              )}
+                )}
+              </>
             </>
           )}
         </>

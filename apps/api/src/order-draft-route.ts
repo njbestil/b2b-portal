@@ -222,6 +222,51 @@ export function createOrderDraftRouter(
       }
     },
   );
+  for (const step of ["checkout", "submit"] as const) {
+    router.post(
+      "/api/v1/admin/companies/:companyId/order-drafts/:id/" + step,
+      authorize("admin-drafts.manage", sessions),
+      guard,
+      json({ limit: "2kb", inflate: false }),
+      async (req, res, next) => {
+        try {
+          if (!submit) throw new DraftError("unavailable");
+          if (Object.keys(req.query).length || !req.body)
+            throw new DraftError("invalid_input");
+          const actor = actorFor(req),
+            { companyId, id } = req.params;
+          if (step === "checkout") {
+            if (Object.keys(req.body).join(",") !== "version")
+              throw new DraftError("invalid_input");
+            sendSuccess(
+              res,
+              await submit.directQuote(actor, id, req.body.version, companyId),
+            );
+          } else {
+            if (
+              req.rawHeaders.filter(
+                (h, i) => i % 2 === 0 && h.toLowerCase() === "idempotency-key",
+              ).length !== 1
+            )
+              throw new DraftError("invalid_input");
+            sendSuccess(
+              res,
+              await submit.adminSubmit(
+                actor,
+                companyId,
+                id,
+                req.get("Idempotency-Key"),
+                req.body,
+              ),
+              202,
+            );
+          }
+        } catch (e) {
+          next(error(e));
+        }
+      },
+    );
+  }
   for (const action of ["terms", "terms/acknowledge"] as const) {
     router.post(
       `/api/v1/order-drafts/:id/${action}`,
