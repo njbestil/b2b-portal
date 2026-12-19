@@ -18,7 +18,7 @@ export function createMockCatalogSource(config: ErpEnvironment): CatalogSource {
   if (!validated) throw new CatalogSyncError();
   const url = new URL("master-data", validated.baseUrl);
   return {
-    async readSnapshot(signal) {
+    async readSnapshot(signal, includeCredit = false) {
       const controller = new AbortController(),
         abort = () => controller.abort();
       signal.addEventListener("abort", abort, { once: true });
@@ -57,7 +57,7 @@ export function createMockCatalogSource(config: ErpEnvironment): CatalogSource {
         if (!payload || typeof payload !== "object" || Array.isArray(payload))
           throw new CatalogSyncError();
         const data = payload as Record<string, unknown>;
-        return checkedCatalog({
+        const snapshot = checkedCatalog({
           customers: rows(data.customers).map((r) => ({
             reference: r.customerId,
             active: r.active,
@@ -86,6 +86,9 @@ export function createMockCatalogSource(config: ErpEnvironment): CatalogSource {
             eligible: r.eligible,
           })),
         });
+        return includeCredit
+          ? { ...snapshot, credit: rows(data.credit) }
+          : snapshot;
       } catch {
         throw new CatalogSyncError();
       } finally {

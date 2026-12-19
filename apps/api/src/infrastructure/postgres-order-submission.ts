@@ -1,3 +1,8 @@
+import {
+  addDecimals,
+  compareDecimals,
+  submissionDecimal,
+} from "../services/submission-decimal.js";
 import { createHash, randomUUID } from "node:crypto";
 import { checkedConfirmation } from "../services/confirmation-record.js";
 import { sqlConfirmation } from "./postgres-customer-confirmations.js";
@@ -151,7 +156,10 @@ export function createPostgresOrderSubmission(
         [keyHash, who.companyId, who.userId, id],
       );
       if (preview || !prior.rowCount)
-        catalog = await source.readSnapshot(new AbortController().signal);
+        catalog = await source.readSnapshot(
+          new AbortController().signal,
+          admin,
+        );
     } catch {
       throw new DraftError("unavailable");
     }
@@ -443,6 +451,25 @@ export function createPostgresOrderSubmission(
               currency: price!.currency,
             })),
           });
+          if (admin) {
+            const matches = catalog.credit?.filter(
+              (row) => row.customerId === company.reference,
+            );
+            if (matches?.length !== 1) throw new DraftError("unavailable");
+            const credit = matches[0]!;
+            if (
+              credit.status !== "clear" ||
+              credit.currency !== snapshot.currency ||
+              compareDecimals(
+                addDecimals(
+                  submissionDecimal(credit.outstandingBalance),
+                  submissionDecimal(snapshot.total),
+                ),
+                submissionDecimal(credit.creditLimit),
+              ) > 0
+            )
+              throw new DraftError("conflict");
+          }
           if (directQuote) {
             const token =
               "direct-" +

@@ -103,8 +103,13 @@ async function fixture(
   const config = { baseUrl: f.mockOrigin + "/mock-erp/v1/", timeoutMs: 4000 },
     catalogSource = createMockCustomerCatalogSource(config),
     source = {
-      async readSnapshot(signal) {
-        const data = await catalogSource.readSnapshot(signal);
+      async readSnapshot(signal, includeCredit) {
+        const data = await catalogSource.readSnapshot(signal, includeCredit);
+        if (f.credit)
+          return {
+            ...data,
+            credit: data.credit.map((r) => ({ ...r, ...f.credit })),
+          };
         if (!f.price) return data;
         return {
           ...data,
@@ -499,6 +504,15 @@ test(
     const { data } = await response.json(),
       body = { version, quoteToken: data.token };
     assert.equal((await post("submit", body)).status, 400);
+    for (const credit of [{ status: "hold" }, { creditLimit: "1250.01" }]) {
+      f.credit = credit;
+      assert.equal(
+        (await post("submit", { ...body, confirmed: true })).status,
+        409,
+      );
+      assert.equal(f.sent.length, 0);
+    }
+    f.credit = null;
     for (let i = 0; i < 2; i++)
       assert.equal(
         (await post("submit", { ...body, confirmed: true })).status,
