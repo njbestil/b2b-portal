@@ -1,3 +1,4 @@
+import { reorderNotices } from "./reorder-notices";
 import {
   AuthError,
   type SessionClient,
@@ -273,7 +274,11 @@ export class HistoryClient {
       order: { ...order, snapshot: historySnapshot(data.order.snapshot) },
     };
   }
-  async reorder(id: string, signal: AbortSignal) {
+  async reorder(
+    id: string,
+    signal: AbortSignal,
+    onNotices?: (messages: string[]) => void,
+  ) {
     if (!entityId(id)) throw new RemoteError("invalid");
     const data = await this.read(
       "/api/v1/orders/" + id + "/reorder",
@@ -290,6 +295,7 @@ export class HistoryClient {
       data.draft.integrationStatus !== "NOT_SENT"
     )
       throw new RemoteError("unavailable");
+    onNotices?.(reorderNotices(data));
     return data.draft.id;
   }
 }

@@ -1,5 +1,4 @@
 import { creationOrigin } from "./creation-origin.js";
-import { parseOrderOrigin } from "../services/order-origin.js";
 import { confirmedOrderApproverSql } from "./confirmed-order-owner.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -172,7 +171,7 @@ export function createPostgresOrderDrafts(
     );
   }
   return {
-    reorder: (actor, id, catalog) =>
+    reorder: (actor, id, catalog, origin) =>
       run(actor, async (client) => {
         const source = (
           await client.query(
@@ -180,7 +179,16 @@ export function createPostgresOrderDrafts(
             [id, actor.companyId],
           )
         ).rows[0];
-        if (!source || source.status === "DRAFT")
+        if (
+          !source ||
+          ![
+            "SUBMITTED",
+            "CONFIRMED",
+            "FULFILLING",
+            "DELIVERED",
+            "CANCELLED",
+          ].includes(source.status)
+        )
           throw new DraftError("not_found");
         if (!source.snapshot) throw new DraftError("conflict");
         const customer = (
@@ -240,23 +248,25 @@ export function createPostgresOrderDrafts(
           ),
           newId,
         );
+        let delivery: string | null = source.snapshot.delivery.id;
+        try {
+          await address(client, actor, delivery);
+        } catch (e) {
+          if (!(e instanceof DraftError) || e.code !== "not_found") throw e;
+          delivery = null;
+        }
         const time = new Date(now()).toISOString();
         const createdId = newId();
         const row = (
           await client.query<Row>(
-            `INSERT INTO orders(id,company_id,created_by_user_id,delivery_address_id,order_status,integration_status,created_at,updated_at,creation_origin) VALUES($1,$2,$3,NULL,'DRAFT','NOT_SENT',$4,$4,$5::jsonb) RETURNING ${projection}`,
+            `INSERT INTO orders(id,company_id,created_by_user_id,delivery_address_id,order_status,integration_status,created_at,updated_at,creation_origin) VALUES($1,$2,$3,$6,'DRAFT','NOT_SENT',$4,$4,$5::jsonb) RETURNING ${projection}`,
             [
               createdId,
               actor.companyId,
               actor.userId,
               time,
-              creationOrigin(
-                actor,
-                createdId,
-                time,
-                null,
-                parseOrderOrigin(actor.role, {}),
-              ),
+              creationOrigin(actor, createdId, time, delivery, origin),
+              delivery,
             ],
           )
         ).rows[0];

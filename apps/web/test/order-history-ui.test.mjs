@@ -280,3 +280,79 @@ test("confirmation PDF uses a fresh scoped read and rejects foreign, legacy and 
   ])
     await assert.rejects(confirmationPdf(client, id, signal));
 });
+
+test("reorders identify changed terms, unavailable lines and missing addresses safely", async () => {
+  const { canReorder, reorderNotices } = await vite.ssrLoadModule(
+    "/src/features/order-history/reorder-notices.ts",
+  );
+  assert.equal(canReorder("DELIVERED"), true);
+  for (const state of ["DRAFT", "REJECTED", "PENDING_CUSTOMER_CONFIRMATION"])
+    assert.equal(canReorder(state), false);
+  const messages = reorderNotices({
+    items: [{ id }],
+    issues: [
+      { itemId: id, code: "PRODUCT_UNAVAILABLE" },
+      { code: "PRIVATE_SENTINEL" },
+    ],
+    draft: { deliveryAddressId: null },
+    prices: [{ changed: true }],
+  }).join(" ");
+  assert.match(messages, /Line 1: Remove this unavailable product/);
+  assert.match(messages, /Prices have changed/);
+  assert.match(messages, /active delivery address/);
+  assert.doesNotMatch(messages, /PRIVATE_SENTINEL/);
+});
+
+test("staff reorder uses the current scope and rejects a foreign draft", async () => {
+  const { SalesClient } = await vite.ssrLoadModule(
+    "/src/features/sales-workspace/api.ts",
+  );
+  for (const admin of [true, false]) {
+    const draft = {
+      id: product,
+      companyId: company,
+      createdByUserId: id,
+      status: "DRAFT",
+      integrationStatus: "NOT_SENT",
+      version: "draft-" + "a".repeat(64),
+      createdAt: row.createdAt,
+      updatedAt: row.createdAt,
+      deliveryAddressId: null,
+    };
+    const session = {
+      request: async (path, init) => {
+        assert.equal(
+          path,
+          "/api/v1/" +
+            (admin ? "admin" : "sales") +
+            "/companies/" +
+            company +
+            "/order-drafts/" +
+            id +
+            "/reorder",
+        );
+        assert.equal(init.method, "POST");
+        assert.deepEqual(JSON.parse(init.body), { source: "PHONE" });
+        return Response.json({
+          success: true,
+          requestId: id,
+          data: { draft, items: [] },
+        });
+      },
+    };
+    const client = new SalesClient(
+      session,
+      {
+        ...user,
+        companyId: null,
+        role: admin ? "INTERNAL_ADMIN" : "SALES_STAFF",
+      },
+      admin,
+    );
+    const run = () =>
+      client.reorder(company, id, "PHONE", new AbortController().signal);
+    assert.equal((await run()).id, product);
+    draft.createdByUserId = company;
+    await assert.rejects(run);
+  }
+});

@@ -1,3 +1,4 @@
+import { canReorder } from "./reorder-notices";
 import { RecordSummary } from "../../shared/ui";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
@@ -246,6 +247,7 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
       model.snapshot,
       model.snapshot,
     ),
+    [notices, setNotices] = useState<string[]>([]),
     [reordered, setReordered] = useState(""),
     [uncertain, setUncertain] = useState(false);
   useEffect(() => {
@@ -256,7 +258,7 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
     if (
       await model.write(async (data, signal) => ({
         ...data,
-        draftId: await client.reorder(id, signal),
+        draftId: await client.reorder(id, signal, setNotices),
       }))
     ) {
       setReordered(model.snapshot().data!.draftId!);
@@ -288,13 +290,24 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
           </Link>
         )}
         {reordered ? (
-          <Link to={"/orders?draft=" + reordered}>Open new draft</Link>
+          <div role="status">
+            {notices.map((n) => (
+              <p key={n}>{n}</p>
+            ))}
+            <Link
+              className="button button-primary"
+              to={"/orders?draft=" + reordered}
+            >
+              Open new draft
+            </Link>
+          </div>
         ) : uncertain ? (
           <Link className="button button-secondary" to="/orders">
             Check your drafts before another reorder
           </Link>
         ) : (
-          state.data && (
+          state.data?.order.snapshot &&
+          canReorder(state.data.order.status) && (
             <Button
               variant="secondary"
               unavailable={state.busy || state.needsReload}
@@ -306,10 +319,12 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
         )}
       </div>
       {state.data && <OrderHistoryDetails order={state.data.order} />}
-      <p className="history-reorder-note">
-        Reorders create a new draft. Review current prices, availability, MOQ
-        and account eligibility before submission.
-      </p>
+      {state.data?.order.snapshot && canReorder(state.data.order.status) && (
+        <p className="history-reorder-note">
+          Reorders create a new draft. Review current prices, availability, MOQ
+          and account eligibility before submission.
+        </p>
+      )}
     </article>
   );
 }

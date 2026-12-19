@@ -142,6 +142,13 @@ try {
   const erpHealth = erpConfig
     ? createErpHealthProbe(new MockErpAdapter(erpConfig))
     : undefined;
+  const orderValidation =
+    config.nodeEnv !== "production" && erpConfig && submissionMinimum
+      ? {
+          minimum: submissionMinimum,
+          source: createMockCustomerCatalogSource(erpConfig),
+        }
+      : undefined;
   const app = createApp({
     browserSession: { allowInsecureLoopback: config.nodeEnv !== "production" },
     selfProfile: createSelfProfile(
@@ -226,15 +233,18 @@ try {
     orderDrafts: createOrderDrafts(
       selectedStorage.orderDrafts,
       record,
-      config.nodeEnv !== "production" && erpConfig && submissionMinimum
-        ? {
-            minimum: submissionMinimum,
-            source: createMockCustomerCatalogSource(erpConfig),
-          }
-        : undefined,
+      orderValidation,
     ),
-    adminDrafts: createAdminDrafts(selectedStorage.orderDrafts, record),
-    salesDrafts: createSalesDrafts(selectedStorage.orderDrafts, record),
+    adminDrafts: createAdminDrafts(
+      selectedStorage.orderDrafts,
+      record,
+      orderValidation,
+    ),
+    salesDrafts: createSalesDrafts(
+      selectedStorage.orderDrafts,
+      record,
+      orderValidation,
+    ),
     confirmationRequests: createConfirmationRequests(
       selectedStorage.confirmationRequests,
       record,

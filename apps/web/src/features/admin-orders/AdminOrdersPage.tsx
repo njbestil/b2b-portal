@@ -1,3 +1,4 @@
+import { StaffReorder } from "../order-history/StaffReorder";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
@@ -182,6 +183,14 @@ function Detail({
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
+      {state.data?.snapshot && (
+        <StaffReorder
+          key={id}
+          companyId={company}
+          id={id}
+          status={state.data.status}
+        />
+      )}
       {state.data?.snapshot && (
         <ConfirmationDownload
           id={id}

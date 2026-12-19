@@ -82,7 +82,7 @@ function parseBasket(value: unknown, user: SessionUser): Basket {
     throw new RemoteError("unavailable");
   return { draft, items };
 }
-const findings = {
+export const findings = {
   ACCOUNT_INELIGIBLE:
     "Contact support to check your company’s ordering access.",
   ADDRESS_UNAVAILABLE: "Select an active delivery address.",

@@ -63,6 +63,9 @@ export interface OrderDraftRepository {
     actor: DraftActor,
     id: string,
     catalog: import("./catalog-sync.js").CatalogSnapshot,
+    origin: ReturnType<
+      typeof import("../services/order-origin.js").parseOrderOrigin
+    >,
   ): Promise<
     DraftItems & {
       issues: readonly { readonly code: string; readonly itemId?: string }[];

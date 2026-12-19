@@ -44,12 +44,12 @@ export function evaluateReorder(
     (p.validTo === null || now < Date.parse(p.validTo));
   const lines = order.items.map((item) => {
     const ref = references.find((r) => r.id === item.productId);
-    if (!ref) throw new TypeError("Missing product reference.");
+
     const product = catalog.products.find(
-      (p) => p.reference === ref.reference && p.active,
+      (p) => p.reference === ref?.reference && p.active,
     );
     const allowed =
-      ref.eligible &&
+      ref?.eligible &&
       catalog.access.some(
         (a) =>
           a.customerReference === customerReference &&
@@ -57,7 +57,7 @@ export function evaluateReorder(
           a.eligible,
       );
     const candidates = catalog.prices.filter(
-      (p) => p.productReference === ref.reference && valid(p.price),
+      (p) => p.productReference === ref?.reference && valid(p.price),
     );
     const price =
       candidates.find((p) => p.customerReference === customerReference)
