@@ -219,7 +219,10 @@ export function createJsonCancellation(
         (o) => o.companyId === who.companyId && o.id === orderId,
       );
       if (!row) throw new CancellationError("not_found");
-      if (row.status === "DRAFT" && row.createdByUserId !== who.userId)
+      if (
+        row.status === "DRAFT" &&
+        (row.ownership?.at(-1)?.owner ?? row.createdByUserId) !== who.userId
+      )
         throw new CancellationError("not_found");
       if (
         ["DELIVERED", "CANCELLED", "REJECTED"].includes(row.status) ||

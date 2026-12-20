@@ -137,6 +137,52 @@ test("Admin detail renders real draft evidence, contained native tables and esca
   assert.match(legacy, /unavailable for this legacy record/);
   assert.doesNotMatch(legacy, /Current unsubmitted data/);
 });
+test("takeover is admin-only and posts the reviewed version to the scoped endpoint", async () => {
+  const { SalesClient } = await vite.ssrLoadModule(
+    "/src/features/sales-workspace/api.ts",
+  );
+  const admin = {
+      id,
+      role: "INTERNAL_ADMIN",
+      companyId: null,
+      mustChangePassword: false,
+    },
+    signal = new AbortController().signal,
+    version = "draft-" + "a".repeat(64),
+    body = { reason: "Requested help", version, confirmed: true };
+  let calls = 0;
+  const session = {
+    request: async (path, init) => {
+      calls++;
+      assert.equal(
+        path,
+        "/api/v1/admin/companies/" +
+          other +
+          "/order-drafts/" +
+          id +
+          "/takeover",
+      );
+      if (init.method === "POST") assert.deepEqual(JSON.parse(init.body), body);
+      return Response.json({
+        success: true,
+        requestId: id,
+        data: { version, owner: init.method === "POST" ? id : other },
+      });
+    },
+  };
+  const client = new SalesClient(session, admin, true);
+  assert.equal((await client.transfer(other, id, signal)).owner, other);
+  assert.equal((await client.transfer(other, id, signal, body)).owner, id);
+  await assert.rejects(
+    new SalesClient(session, { ...admin, role: "SALES_STAFF" }).transfer(
+      other,
+      id,
+      signal,
+      body,
+    ),
+  );
+  assert.equal(calls, 2);
+});
 test("connected Orders workspace renders company and filter controls without void-element children", () => {
   const html = renderToStaticMarkup(
     createElement(

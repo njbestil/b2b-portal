@@ -201,7 +201,7 @@ export function createPostgresCancellation(
       }
       const order = (
         await client.query(
-          'SELECT order_status AS status,integration_status AS integration,erp_order_reference AS "erpOrderId",created_by_user_id AS "createdByUserId",submitted_at AS "submittedAt",order_snapshot AS snapshot,idempotency_key AS "submissionKey" FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE',
+          'SELECT order_status AS status,integration_status AS integration,erp_order_reference AS "erpOrderId",coalesce(draft_owner_id,created_by_user_id) AS "createdByUserId",submitted_at AS "submittedAt",order_snapshot AS snapshot,idempotency_key AS "submissionKey" FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE',
           [orderId, who.companyId],
         )
       ).rows[0];

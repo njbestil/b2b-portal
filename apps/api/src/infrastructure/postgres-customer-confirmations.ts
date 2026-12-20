@@ -87,7 +87,7 @@ export function createPostgresCustomerConfirmations(
       }
       const order = (
         await c.query(
-          "SELECT id,order_status AS status,integration_status AS integration,created_by_user_id AS creator,delivery_address_id AS address,updated_at AS updated,(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE",
+          "SELECT id,order_status AS status,integration_status AS integration,coalesce(draft_owner_id,created_by_user_id) AS creator,delivery_address_id AS address,updated_at AS updated,(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE",
           [id, a.companyId],
         )
       ).rows[0];

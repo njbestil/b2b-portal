@@ -105,6 +105,7 @@ async function fixture(t, provider) {
   f.prepare = async () => {
     const path = `/api/v1/sales/companies/${f.company}/order-drafts`;
     let r = await f.http(1, "POST", path, {
+      source: "PHONE",
       deliveryAddressId: f.draft.deliveryAddressId,
     });
     assert.equal(r.status, 201);

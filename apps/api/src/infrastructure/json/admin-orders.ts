@@ -187,7 +187,7 @@ export function createJsonAdminOrders(
         return {
           ...r,
           snapshot: r.submittedSnapshot ?? null,
-          confirmedByUserId: approver,
+          confirmedByUserId: approver ?? r.ownership?.at(-1)?.owner ?? null,
           creator: u
             ? { id: u.id, displayName: u.displayName, role: u.role }
             : null,

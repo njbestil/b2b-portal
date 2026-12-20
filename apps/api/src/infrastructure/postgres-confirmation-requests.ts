@@ -24,7 +24,7 @@ import {
   pendingReplay,
 } from "./confirmation-request-state.js";
 const projection =
-  'id,company_id AS "companyId",created_by_user_id AS "createdByUserId",order_number AS "orderNumber",created_at AS "createdAt",updated_at AS "updatedAt",order_status AS status,integration_status AS "integrationStatus",delivery_address_id AS "deliveryAddressId",(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected';
+  'id,company_id AS "companyId",coalesce(draft_owner_id,created_by_user_id) AS "createdByUserId",order_number AS "orderNumber",created_at AS "createdAt",updated_at AS "updatedAt",order_status AS status,integration_status AS "integrationStatus",delivery_address_id AS "deliveryAddressId",(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected';
 type Row = Omit<OrderSummary, "createdAt"> & {
   createdAt: Date;
   updatedAt: Date;
@@ -90,7 +90,7 @@ export function createPostgresConfirmationRequests(
       check();
       const row = (
         await c.query(
-          `SELECT ${projection} FROM orders WHERE id=$1 AND company_id=$2 AND created_by_user_id=$3 FOR UPDATE`,
+          `SELECT ${projection} FROM orders WHERE id=$1 AND company_id=$2 AND coalesce(draft_owner_id,created_by_user_id)=$3 FOR UPDATE`,
           [id, actor.companyId, actor.userId],
         )
       ).rows[0];

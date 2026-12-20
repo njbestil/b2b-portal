@@ -71,6 +71,8 @@ export function createSalesDraftRouter(
     method: "get" | "post" | "patch" | "delete",
     suffix: string,
     operation:
+      | "preview"
+      | "takeover"
       | "reorder"
       | "create"
       | "find"
@@ -98,6 +100,17 @@ export function createSalesDraftRouter(
             actor = actorFor(req),
             id = req.params.id as string,
             requestId = requestIdFor(res);
+          if (operation === "preview" || operation === "takeover") {
+            if (!("takeover" in s)) throw new DraftError("forbidden");
+            const admin = s as ReturnType<AdminDraftService>;
+            sendSuccess(
+              res,
+              operation === "preview"
+                ? await admin.preview(actor, id)
+                : await admin.takeover(actor, id, req.body, requestId),
+            );
+            return;
+          }
           if (operation === "reorder") {
             sendSuccess(
               res,
@@ -175,6 +188,10 @@ export function createSalesDraftRouter(
         }
       },
     );
+  }
+  if (scope === "admin") {
+    route("get", "/:id/takeover", "preview");
+    route("post", "/:id/takeover", "takeover");
   }
   route("post", "", "create");
   route("post", "/:id/reorder", "reorder");

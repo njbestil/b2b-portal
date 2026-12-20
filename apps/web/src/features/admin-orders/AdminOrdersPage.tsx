@@ -164,6 +164,111 @@ export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
     </article>
   );
 }
+function Takeover({
+  company,
+  id,
+  client,
+  actor,
+}: {
+  company: string;
+  id: string;
+  client: SalesClient;
+  actor: string;
+}) {
+  const read = useCallback(
+    (s: AbortSignal) => client.transfer(company, id, s),
+    [client, company, id],
+  );
+  const { state, reload } = useRemote(read);
+  const [reason, setReason] = useState(""),
+    [confirmed, setConfirmed] = useState(false),
+    [busy, setBusy] = useState(false),
+    [failed, setFailed] = useState(false);
+  const navigate = useNavigate(),
+    edit = "/orders?compose=" + company + "&draft=" + id;
+  if (state.error) return <RemoteFailure error={state.error} reload={reload} />;
+  if (!state.data || state.busy)
+    return <p role="status">Checking draft ownership...</p>;
+  if (state.data.owner === actor)
+    return (
+      <Link className="button button-primary" to={edit}>
+        Edit draft
+      </Link>
+    );
+  if (failed)
+    return (
+      <div role="alert">
+        Ownership could not be verified. Refresh before trying again.{" "}
+        <Button
+          onClick={() => {
+            setReason("");
+            setConfirmed(false);
+            setFailed(false);
+            reload();
+          }}
+        >
+          Refresh ownership
+        </Button>
+      </div>
+    );
+  const version = state.data.version;
+  return (
+    <form
+      className="history-notice"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy || !confirmed || !reason.trim()) return;
+        setBusy(true);
+        try {
+          await client.transfer(company, id, new AbortController().signal, {
+            version,
+            reason: reason.trim(),
+            confirmed: true,
+          });
+          navigate(edit);
+        } catch {
+          setFailed(true);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h3>Take over draft</h3>
+      <p>
+        The current owner will be notified and will lose editing access. The
+        creator and ownership history are retained.
+      </p>
+      <label className="field">
+        Reason for takeover
+        <textarea
+          required
+          maxLength={500}
+          value={reason}
+          disabled={busy}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          required
+          checked={confirmed}
+          disabled={busy}
+          onChange={(e) => setConfirmed(e.target.checked)}
+        />{" "}
+        I confirm the transfer of editing access to my account.
+      </label>
+      <div>
+        <Button
+          type="submit"
+          unavailable={busy || !confirmed || !reason.trim()}
+        >
+          {busy ? "Transferring..." : "Take over and edit"}
+        </Button>
+      </div>
+    </form>
+  );
+}
 function Detail({
   client,
   company,
@@ -189,6 +294,19 @@ function Detail({
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
+      {state.data?.status === "DRAFT" &&
+        followup &&
+        user &&
+        !state.busy &&
+        !state.error && (
+          <Takeover
+            key={id}
+            id={id}
+            company={company}
+            actor={user.id}
+            client={followup}
+          />
+        )}
       {state.data?.snapshot && (
         <StaffReorder
           key={id}

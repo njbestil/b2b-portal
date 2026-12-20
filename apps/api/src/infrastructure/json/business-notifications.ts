@@ -88,7 +88,7 @@ export function createJsonBusinessNotifications(
                   throw Error();
                 return notificationConfirmation(
                   o.confirmation!,
-                  o.createdByUserId,
+                  o.ownership?.at(-1)?.owner ?? o.createdByUserId,
                 );
               });
           else if (cursor.kind === 3)

@@ -137,6 +137,7 @@ export function createJsonOrderDrafts(
                     "items",
                     "commercialBaseline",
                     "creationOrigin",
+                    "ownership",
                     "confirmation",
                     "erpOrderReference",
                     "submittedSnapshot",
@@ -157,6 +158,7 @@ export function createJsonOrderDrafts(
   const view = (row: JsonOrder) =>
     canonicalDraft({
       ...row,
+      createdByUserId: row.ownership?.at(-1)?.owner ?? row.createdByUserId,
       deliveryAddressId: row.deliveryAddressId ?? null,
       updatedAt: row.updatedAt ?? row.createdAt,
     });
@@ -165,7 +167,7 @@ export function createJsonOrderDrafts(
       (r) =>
         r.id === id &&
         r.companyId === actor.companyId &&
-        r.createdByUserId === actor.userId,
+        (r.ownership?.at(-1)?.owner ?? r.createdByUserId) === actor.userId,
     ) ?? null;
   const editable = (row: JsonOrder) =>
     row.status === "DRAFT" &&
@@ -204,6 +206,39 @@ export function createJsonOrderDrafts(
       throw new DraftError("not_found");
   }
   return {
+    takeover: (actor, id, change) =>
+      run(actor, async (rows, check) => {
+        if (actor.role !== "INTERNAL_ADMIN") throw new DraftError("forbidden");
+        const row = rows.find(
+          (r) => r.id === id && r.companyId === actor.companyId,
+        );
+        if (!row) throw new DraftError("not_found");
+        if (!editable(row) || row.submittedSnapshot || row.confirmation)
+          throw new DraftError("conflict");
+        const draft = view(row),
+          owner = draft.createdByUserId;
+        if (!change) return { owner, version: draft.version };
+        if (owner === actor.userId || draft.version !== change.version)
+          throw new DraftError("conflict");
+        const at = nextDraftTime(draft.updatedAt, now()),
+          updated = {
+            ...row,
+            updatedAt: at,
+            ownership: [
+              ...(row.ownership ?? []),
+              { previous: owner, owner: actor.userId, at, ...change },
+            ],
+          };
+        await publish(
+          rows.map((r) => (r === row ? updated : r)),
+          check,
+        );
+        return {
+          owner: actor.userId,
+          previous: owner,
+          version: view(updated).version,
+        };
+      }),
     reorder: (actor, id, catalog, origin) =>
       run(actor, async (rows, check) => {
         const source = rows.find(
@@ -245,7 +280,7 @@ export function createJsonOrderDrafts(
             source.submittedSnapshot,
             actor.companyId,
             id,
-            source.createdByUserId,
+            source.ownership?.at(-1)?.owner ?? source.createdByUserId,
             reference,
             refs,
             catalog,
@@ -492,6 +527,7 @@ export function createJsonOrderDrafts(
       run(actor, async (rows, check) => {
         const row = owned(rows, actor, id);
         if (!row) throw new DraftError("not_found");
+        if (row.ownership) throw new DraftError("conflict");
         if (!editable(row) || view(row).version !== version)
           throw new DraftError("conflict");
         if (row.items?.length) throw new DraftError("conflict");

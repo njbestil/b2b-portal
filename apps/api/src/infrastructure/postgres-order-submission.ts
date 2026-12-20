@@ -179,7 +179,7 @@ export function createPostgresOrderSubmission(
       if (admin) {
         if (company?.status !== "ACTIVE") throw new DraftError("forbidden");
         const owned = await client.query(
-          "SELECT id FROM orders WHERE id=$1 AND company_id=$2 AND created_by_user_id=$3 AND creation_origin->>'actorRole'='INTERNAL_ADMIN' AND creation_origin->>'source' IN ('PHONE','WHATSAPP','EMAIL','WALK_IN','PURCHASE_ORDER','INTERNAL','OTHER') FOR UPDATE",
+          "SELECT id FROM orders WHERE id=$1 AND company_id=$2 AND coalesce(draft_owner_id,created_by_user_id)=$3 AND (draft_owner_id=$3 OR (creation_origin->>'actorRole'='INTERNAL_ADMIN' AND creation_origin->>'source' IN ('PHONE','WHATSAPP','EMAIL','WALK_IN','PURCHASE_ORDER','INTERNAL','OTHER'))) FOR UPDATE",
           [id, who.companyId, who.userId],
         );
         if (!owned.rowCount) throw new DraftError("not_found");
@@ -202,7 +202,7 @@ export function createPostgresOrderSubmission(
       if (assisted) {
         const order = (
           await client.query(
-            "SELECT created_by_user_id AS creator,order_status AS status FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE",
+            "SELECT coalesce(draft_owner_id,created_by_user_id) AS creator,order_status AS status FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE",
             [id, who.companyId],
           )
         ).rows[0];
@@ -275,7 +275,7 @@ export function createPostgresOrderSubmission(
           if (!catalog) throw new DraftError("unavailable");
           const row = (
             await client.query(
-              `SELECT id,company_id AS "companyId",created_by_user_id AS "createdByUserId",order_number AS "orderNumber",created_at AS "createdAt",updated_at AS "updatedAt",order_status AS status,integration_status AS "integrationStatus",delivery_address_id AS "deliveryAddressId",draft_commercial_baseline AS baseline,order_snapshot,submitted_at,erp_order_reference,idempotency_key FROM orders WHERE id=$1 AND company_id=$2 AND ($3::uuid IS NULL OR created_by_user_id=$3) FOR UPDATE`,
+              `SELECT id,company_id AS "companyId",coalesce(draft_owner_id,created_by_user_id) AS "createdByUserId",order_number AS "orderNumber",created_at AS "createdAt",updated_at AS "updatedAt",order_status AS status,integration_status AS "integrationStatus",delivery_address_id AS "deliveryAddressId",draft_commercial_baseline AS baseline,order_snapshot,submitted_at,erp_order_reference,idempotency_key FROM orders WHERE id=$1 AND company_id=$2 AND ($3::uuid IS NULL OR coalesce(draft_owner_id,created_by_user_id)=$3) FOR UPDATE`,
               [id, who.companyId, assisted ? null : who.userId],
             )
           ).rows[0];

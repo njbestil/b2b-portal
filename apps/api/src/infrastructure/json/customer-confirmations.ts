@@ -103,7 +103,7 @@ export function createJsonCustomerConfirmations(
         let record = checkedConfirmation(row.confirmation);
         customerDecisionAllowed(a, record);
         const maker = (await security.store.read("users")).find(
-          (u) => u.id === row.createdByUserId,
+          (u) => u.id === (row.ownership?.at(-1)?.owner ?? row.createdByUserId),
         );
         if (
           !maker ||

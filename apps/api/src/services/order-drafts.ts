@@ -490,6 +490,7 @@ export function createAdminDrafts(
   repository: OrderDraftRepository,
   audit: (input: AuditInput) => Promise<unknown>,
   validation?: Parameters<typeof createOrderDrafts>[2],
+  notify?: (userId: string, id: string, version: string) => Promise<unknown>,
 ) {
   return (companyId: string) => {
     const { create, find, update, items, changeItem, reorder, remove } =
@@ -500,7 +501,73 @@ export function createAdminDrafts(
         draftId(companyId),
         "INTERNAL_ADMIN",
       );
-    return { create, find, update, items, changeItem, reorder, remove };
+    return {
+      create,
+      find,
+      update,
+      items,
+      changeItem,
+      reorder,
+      remove,
+      async preview(actor: AuthorizedActor, key: unknown) {
+        const who = draftIdentity(
+          actor,
+          false,
+          draftId(companyId),
+          "INTERNAL_ADMIN",
+        );
+        return repository.takeover(who, draftId(key));
+      },
+      async takeover(
+        actor: AuthorizedActor,
+        key: unknown,
+        input: unknown,
+        requestId: string,
+      ) {
+        const who = draftIdentity(
+            actor,
+            false,
+            draftId(companyId),
+            "INTERNAL_ADMIN",
+          ),
+          id = draftId(key),
+          body = object(input);
+        if (
+          Object.keys(body).sort().join(",") !== "confirmed,reason,version" ||
+          body.confirmed !== true ||
+          typeof body.reason !== "string" ||
+          !body.reason.trim() ||
+          body.reason.length > 500 ||
+          Array.from(body.reason).some(
+            (c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127,
+          )
+        )
+          throw new DraftError("invalid_input");
+        if (!notify) throw new DraftError("unavailable");
+        const result = await repository.takeover(who, id, {
+          version: version(body.version),
+          reason: body.reason.trim(),
+        });
+        if (!result.previous) throw new DraftError("unavailable");
+        try {
+          await Promise.all([
+            audit({
+              companyId: who.companyId,
+              actorUserId: who.userId,
+              actorRole: who.role,
+              action: "order.draft_taken_over",
+              targetType: "order",
+              targetId: id,
+              metadata: { requestId, orderId: id, outcome: "success" },
+            }),
+            notify(result.previous, id, result.version),
+          ]);
+        } catch {
+          throw new DraftError("unavailable");
+        }
+        return { owner: result.owner, version: result.version };
+      },
+    };
   };
 }
 export type AdminDraftService = ReturnType<typeof createAdminDrafts>;

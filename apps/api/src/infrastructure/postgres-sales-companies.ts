@@ -54,7 +54,7 @@ type ListingActor =
 type Input = import("../repositories/common.js").PageRequest;
 const ordersSql = `${scopeSql}, scoped AS (
  SELECT o.id,o.company_id AS "companyId",m."legalName" AS "companyName",o.order_number AS "orderNumber",o.created_at AS "createdAt",o.order_status AS status,o.integration_status AS "integrationStatus"
- FROM orders o JOIN matching m ON m.id=o.company_id WHERE o.order_status<>'DRAFT' OR o.created_by_user_id=$1
+ FROM orders o JOIN matching m ON m.id=o.company_id WHERE o.order_status<>'DRAFT' OR coalesce(o.draft_owner_id,o.created_by_user_id)=$1
 )
 SELECT authority.*,integrity.invalid AS "__invalid",tot.total AS "__total",p.*
 FROM (SELECT count(*)::text AS total FROM scoped) tot CROSS JOIN integrity
