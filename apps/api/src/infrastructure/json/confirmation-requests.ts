@@ -82,7 +82,7 @@ export function createJsonConfirmationRequests(
           (r) =>
             r.id === id &&
             r.companyId === a.companyId &&
-            r.createdByUserId === a.userId,
+            (r.ownership?.at(-1)?.owner ?? r.createdByUserId) === a.userId,
         );
         if (!row) throw new DraftError("not_found");
         const result = await work(rows, row, check);
@@ -185,6 +185,7 @@ export function createJsonConfirmationRequests(
           throw new DraftError("conflict");
         const draft = canonicalDraft({
           ...row,
+          createdByUserId: row.ownership?.at(-1)?.owner ?? row.createdByUserId,
           deliveryAddressId: row.deliveryAddressId ?? null,
           updatedAt: row.updatedAt ?? row.createdAt,
         });

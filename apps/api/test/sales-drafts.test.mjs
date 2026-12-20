@@ -140,6 +140,119 @@ for (const provider of ["json", "postgresql"]) {
   }
   test(
     provider +
+      ": admin takeover preserves creator, requires confirmation, fences stale owners and serializes races",
+    opts,
+    async (t) => {
+      const f = await setup(t),
+        admin = await f.actor(0),
+        customer = await f.actor(2),
+        notified = [],
+        events = [];
+      const original = createOrderDrafts(f.repo, f.record);
+      const svc = createAdminDrafts(
+        f.repo,
+        async (e) => {
+          events.push(e);
+          return f.record(e);
+        },
+        undefined,
+        async (uid) => notified.push(uid),
+      )(f.company);
+      const { draft } = await original.create(customer, {}, randomUUID());
+      const proof = await svc.preview(admin, draft.id);
+      assert.equal(proof.owner, customer.userId);
+      const claim = (patch = {}, actor = admin) =>
+        svc.takeover(
+          actor,
+          draft.id,
+          {
+            version: proof.version,
+            reason: "Customer requested assistance",
+            confirmed: true,
+            ...patch,
+          },
+          randomUUID(),
+        );
+      await assert.rejects(claim({}, customer));
+      await assert.rejects(claim({ confirmed: false }));
+      await assert.rejects(claim({ reason: "  " }));
+      await assert.rejects(claim({ version: "draft-" + "a".repeat(64) }));
+      const results = await Promise.allSettled([claim(), claim()]);
+      assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+      assert.deepEqual(notified, [customer.userId]);
+      assert.equal(events[0].action, "order.draft_taken_over");
+      await assert.rejects(original.find(customer, draft.id));
+      await assert.rejects(
+        original.update(
+          customer,
+          draft.id,
+          { deliveryAddressId: f.address, version: draft.version },
+          randomUUID(),
+        ),
+      );
+      const edited = await svc.find(admin, draft.id);
+      assert.notEqual(edited.draft.version, draft.version);
+      const row =
+        provider === "json"
+          ? (await f.security.store.read("orders")).find(
+              (r) => r.id === draft.id,
+            )
+          : (
+              await f.pool.query(
+                'SELECT created_by_user_id AS "createdByUserId",draft_ownership AS ownership FROM orders WHERE id=$1',
+                [draft.id],
+              )
+            ).rows[0];
+      assert.equal(row.createdByUserId, customer.userId);
+      assert.equal(row.ownership[0].previous, customer.userId);
+      assert.equal(row.ownership[0].owner, admin.userId);
+      assert.equal(row.ownership[0].reason, "Customer requested assistance");
+      const racing = (await original.create(customer, {}, randomUUID())).draft;
+      const outcomes = await Promise.allSettled([
+        svc.takeover(
+          admin,
+          racing.id,
+          {
+            version: racing.version,
+            confirmed: true,
+            reason: "Requested help",
+          },
+          randomUUID(),
+        ),
+        original.update(
+          customer,
+          racing.id,
+          { deliveryAddressId: f.address, version: racing.version },
+          randomUUID(),
+        ),
+      ]);
+      assert.equal(outcomes.filter((o) => o.status === "fulfilled").length, 1);
+      const current = await svc.preview(admin, racing.id);
+      assert.equal(
+        current.owner,
+        outcomes[0].status === "fulfilled" ? admin.userId : customer.userId,
+      );
+      assert.notEqual(current.version, racing.version);
+      await svc.update(
+        admin,
+        draft.id,
+        { version: edited.draft.version, deliveryAddressId: f.address },
+        randomUUID(),
+      );
+      const other = await original.create(customer, {}, randomUUID());
+      await f.state(other.draft.id, "SUBMITTED");
+      await assert.rejects(
+        svc.takeover(
+          admin,
+          other.draft.id,
+          { version: other.draft.version, reason: "test", confirmed: true },
+          randomUUID(),
+        ),
+      );
+    },
+  );
+  test(
+    provider +
       ": admin drafts require active company, ownership and normal staff authority",
     opts,
     async (t) => {
@@ -465,7 +578,12 @@ for (const provider of ["json", "postgresql"]) {
         server = createApp({
           sessions: f.auth,
           salesDrafts: f.factory,
-          adminDrafts: createAdminDrafts(f.repo, f.record),
+          adminDrafts: createAdminDrafts(
+            f.repo,
+            f.record,
+            undefined,
+            async () => {},
+          ),
           orderDrafts: createOrderDrafts(f.repo, f.record),
           logger() {},
         }).listen(0, "127.0.0.1");
@@ -505,6 +623,37 @@ for (const provider of ["json", "postgresql"]) {
           )
         ).status,
         201,
+      );
+      const salesDraft = (
+        await (await call(path, "POST", { source: "PHONE" })).json()
+      ).data.draft;
+      const endpoint = adminPath + "/" + salesDraft.id + "/takeover",
+        token = (await f.login(0)).accessToken;
+      assert.equal((await call(endpoint, "GET")).status, 403);
+      const proofData = (
+        await (await call(endpoint, "GET", undefined, token)).json()
+      ).data;
+      assert.equal(proofData.version, salesDraft.version);
+      assert.equal(
+        (
+          await call(
+            endpoint,
+            "POST",
+            {
+              confirmed: true,
+              version: salesDraft.version,
+              reason: "Customer called",
+            },
+            token,
+          )
+        ).status,
+        200,
+      );
+      assert.equal((await call(path + "/" + salesDraft.id, "GET")).status, 404);
+      assert.equal(
+        (await call(adminPath + "/" + salesDraft.id, "GET", undefined, token))
+          .status,
+        200,
       );
       const created = await call(path, "POST", {
         source: "PHONE",

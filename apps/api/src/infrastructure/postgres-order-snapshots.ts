@@ -27,7 +27,7 @@ export async function withPostgresOrderSnapshot(
     const snapshot = checkedOrderSnapshot(await transition(client));
     const order = (
       await client.query(
-        `SELECT company_id AS "companyId",created_by_user_id AS "userId",delivery_address_id AS "addressId",order_status AS status,submitted_at AS "submittedAt",order_snapshot AS snapshot,currency,total_amount AS total FROM orders WHERE id=$1 FOR UPDATE`,
+        `SELECT company_id AS "companyId",coalesce(draft_owner_id,created_by_user_id) AS "userId",delivery_address_id AS "addressId",order_status AS status,submitted_at AS "submittedAt",order_snapshot AS snapshot,currency,total_amount AS total FROM orders WHERE id=$1 FOR UPDATE`,
         [snapshot.orderId],
       )
     ).rows[0];

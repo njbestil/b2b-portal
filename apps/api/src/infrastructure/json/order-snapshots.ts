@@ -57,6 +57,7 @@ export async function commitJsonOrderSnapshot(
       "items",
       "commercialBaseline",
       "creationOrigin",
+      "ownership",
       "confirmation",
       "submittedSnapshot",
       "erpOrderReference",
@@ -84,6 +85,7 @@ export async function commitJsonOrderSnapshot(
       throw new Error("Snapshot order state conflict.");
     const draft = canonicalDraft({
       ...row,
+      createdByUserId: row.ownership?.at(-1)?.owner ?? row.createdByUserId,
       deliveryAddressId: row.deliveryAddressId ?? null,
       updatedAt: row.updatedAt ?? row.createdAt,
     });
@@ -97,6 +99,8 @@ export async function commitJsonOrderSnapshot(
       typeof transitioned !== "object" ||
       Object.keys(transitioned).some((k) => !allowed.includes(k)) ||
       transitioned.id !== row.id ||
+      JSON.stringify(transitioned.ownership) !==
+        JSON.stringify(row.ownership) ||
       JSON.stringify(transitioned.creationOrigin) !==
         JSON.stringify(row.creationOrigin) ||
       transitioned.companyId !== row.companyId ||
@@ -114,7 +118,7 @@ export async function commitJsonOrderSnapshot(
     if (
       snapshot.orderId !== row.id ||
       snapshot.companyId !== row.companyId ||
-      snapshot.submittedBy.id !== row.createdByUserId ||
+      snapshot.submittedBy.id !== draft.createdByUserId ||
       snapshot.delivery.id !== draft.deliveryAddressId ||
       snapshot.items.length !== (row.items?.length ?? 0)
     )

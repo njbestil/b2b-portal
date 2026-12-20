@@ -262,7 +262,11 @@ const parsers: {
         submittedSnapshot &&
         (submittedSnapshot.orderId !== id(row.id) ||
           submittedSnapshot.companyId !== id(row.companyId) ||
-          submittedSnapshot.submittedBy.id !== id(row.createdByUserId) ||
+          submittedSnapshot.submittedBy.id !==
+            (row.ownership === undefined
+              ? id(row.createdByUserId)
+              : ownership(row.ownership, id(row.createdByUserId)).at(-1)!
+                  .owner) ||
           submittedSnapshot.delivery.id !== id(row.deliveryAddressId) ||
           row.status === "DRAFT" ||
           !items ||
@@ -309,6 +313,9 @@ const parsers: {
       companyId: id(row.companyId),
       orderNumber: row.orderNumber === null ? null : text(row.orderNumber),
       createdByUserId: id(row.createdByUserId),
+      ...(row.ownership === undefined
+        ? {}
+        : { ownership: ownership(row.ownership, id(row.createdByUserId)) }),
       createdAt: timestamp(row.createdAt),
       status: choice(row.status, [
         "DRAFT",
@@ -356,5 +363,29 @@ export function parseCollection<K extends JsonCollection>(
     if (seen.has(key)) return invalid();
     seen.add(key);
     return row;
+  });
+}
+
+function ownership(raw: unknown, creator: string) {
+  if (!Array.isArray(raw) || !raw.length) throw Error("Invalid ownership");
+  let previous = creator;
+  return raw.map((event) => {
+    if (
+      event.previous !== previous ||
+      id(event.owner) === previous ||
+      !/^draft-[a-f0-9]{64}$/.test(event.version) ||
+      !text(event.reason).trim() ||
+      event.reason.length > 500 ||
+      !Number.isFinite(Date.parse(event.at))
+    )
+      throw Error("Invalid ownership");
+    previous = event.owner;
+    return {
+      previous: id(event.previous),
+      owner: id(event.owner),
+      reason: text(event.reason),
+      at: String(event.at),
+      version: String(event.version),
+    };
   });
 }

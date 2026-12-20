@@ -26,7 +26,7 @@ const userSql = `SELECT id, company_id AS "companyId", display_name AS "displayN
   FROM users WHERE company_id=$1 AND role IN ('CUSTOMER_ADMIN','CUSTOMER_USER')`;
 const orderSql = `SELECT id, company_id AS "companyId", order_number AS "orderNumber",
   created_by_user_id AS "createdByUserId", created_at AS "createdAt",
-  order_status AS status, integration_status AS "integrationStatus" FROM orders WHERE company_id=$1`;
+  order_status AS status, integration_status AS "integrationStatus" FROM orders WHERE company_id=$1 AND (order_status<>'DRAFT' OR draft_owner_id IS NULL)`;
 const catalogSql = `SELECT p.id, p.sku, p.name, p.selling_uom AS "sellingUom",
   p.category,p.brand,p.available_quantity::text AS "availableQuantity",
   p.minimum_order_quantity::text AS "minimumOrderQuantity",

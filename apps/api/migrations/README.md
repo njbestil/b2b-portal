@@ -27,3 +27,17 @@ new migration instead. Deployments must retain the full migration history.
 
 See [the migration runbook](../../../docs/migrations.md) for the explicit command,
 transaction, concurrency and testing behavior. Nothing runs during API startup.
+
+## Draft ownership (0013)
+
+Back up the database and apply the migration before starting the updated API.
+Existing orders keep their creator. A null draft owner means that the creator
+still owns editing. Each transfer appends the reason, prior editor, new editor,
+time and prior version under the same lock as the ownership change. JSON stores
+the events in the order's ownership array. Treat the reasons as private.
+
+Do not run older writers against transferred drafts. They do not check the
+new editor. For rollback, stop writes, retain the history and reconcile any
+transfers before restoring a compatible build. If the API cannot confirm an
+audit or inbox write after a transfer, verify current ownership, the transfer
+history, audit and former owner's inbox before attempting a repair.

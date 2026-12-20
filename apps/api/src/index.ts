@@ -239,6 +239,18 @@ try {
       selectedStorage.orderDrafts,
       record,
       orderValidation,
+      async (userId, id, version) =>
+        createNotifications(selectedStorage.notifications, () =>
+          notificationEventId("draft-takeover:" + id + ":" + version),
+        ).create({
+          userId,
+          type: "order.draft_taken_over",
+          title: "Draft ownership changed",
+          message:
+            "An internal administrator took over draft " +
+            id +
+            ". You can no longer edit it.",
+        }),
     ),
     salesDrafts: createSalesDrafts(
       selectedStorage.orderDrafts,

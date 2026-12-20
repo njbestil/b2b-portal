@@ -279,7 +279,11 @@ for (const stage of [
       assert.equal((await f.audits(entries[0].id)).length, 2);
       assert.equal(f.calls, 0);
       const drafts = createJsonOrderDrafts(reopened, f.now);
-      await drafts.create({ ...f.customer, companyId: f.company }, null);
+      await drafts.create({ ...f.customer, companyId: f.company }, null, {
+        source: "PORTAL",
+        poReference: null,
+        internalRemarks: null,
+      });
       assert.equal((await f.raw(o.id)).status, "CANCELLED");
       assert.deepEqual(
         (
@@ -402,7 +406,11 @@ test("JSON pending journal rejects offline drift and blocks existing order/audit
   const bytes = JSON.stringify(raw);
   await writeFile(path, bytes);
   await assert.rejects(
-    f.drafts.create({ ...f.customer, companyId: f.company }, null),
+    f.drafts.create({ ...f.customer, companyId: f.company }, null, {
+      source: "PORTAL",
+      poReference: null,
+      internalRemarks: null,
+    }),
   );
   await assert.rejects(
     f.record({
@@ -794,7 +802,11 @@ test("JSON cancellation retains immutable financial snapshot, confirmed decision
     ),
   );
   await f.cancel(f.sales, f.company, assisted.id, "confirmed-private", reason);
-  await f.drafts.create({ ...f.customer, companyId: f.company }, null);
+  await f.drafts.create({ ...f.customer, companyId: f.company }, null, {
+    source: "PORTAL",
+    poReference: null,
+    internalRemarks: null,
+  });
   assert.deepEqual((await f.raw(assisted.id)).confirmation, confirmation);
   assert.deepEqual((await f.raw(o.id)).submittedSnapshot, snapshot);
   assert.equal(await readFile(noteFile, "utf8"), noteBytes);

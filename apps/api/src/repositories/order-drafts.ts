@@ -58,7 +58,20 @@ export type DraftItemChange =
   | { readonly kind: "remove"; readonly itemId: string };
 /** Creator-owned draft port for customers and currently assigned Sales.
  * No confirmation, submission or ERP mutation capability. */
+export type Transfer = {
+  previous: string;
+  owner: string;
+  reason: string;
+  at: string;
+  version: string;
+};
 export interface OrderDraftRepository {
+  takeover(
+    actor: DraftActor,
+    id: string,
+    change?: { version: string; reason: string },
+  ): Promise<{ owner: string; version: string; previous?: string }>;
+
   reorder(
     actor: DraftActor,
     id: string,

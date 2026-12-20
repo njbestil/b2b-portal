@@ -30,10 +30,11 @@ type Row = Omit<OrderSummary, "createdAt"> & {
   createdAt: Date;
   updatedAt: Date;
   deliveryAddressId: string | null;
+  transferred: boolean;
   protected: boolean;
   commercialBaseline: unknown;
 };
-const projection = `id,company_id AS "companyId",order_number AS "orderNumber",created_by_user_id AS "createdByUserId",created_at AS "createdAt",updated_at AS "updatedAt",order_status AS status,integration_status AS "integrationStatus",delivery_address_id AS "deliveryAddressId",draft_commercial_baseline AS "commercialBaseline",(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected`;
+const projection = `id,company_id AS "companyId",order_number AS "orderNumber",draft_owner_id IS NOT NULL AS transferred,coalesce(draft_owner_id,created_by_user_id) AS "createdByUserId",created_at AS "createdAt",updated_at AS "updatedAt",order_status AS status,integration_status AS "integrationStatus",delivery_address_id AS "deliveryAddressId",draft_commercial_baseline AS "commercialBaseline",(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected`;
 const view = (row: Row) =>
   canonicalDraft({
     ...row,
@@ -138,7 +139,7 @@ export function createPostgresOrderDrafts(
     return (
       (
         await client.query<Row>(
-          `SELECT ${projection} FROM orders WHERE id=$1 AND company_id=$2 AND created_by_user_id=$3 FOR UPDATE`,
+          `SELECT ${projection} FROM orders WHERE id=$1 AND company_id=$2 AND coalesce(draft_owner_id,created_by_user_id)=$3 FOR UPDATE`,
           [id, actor.companyId, actor.userId],
         )
       ).rows[0] ?? null
@@ -171,6 +172,42 @@ export function createPostgresOrderDrafts(
     );
   }
   return {
+    takeover: (actor, id, change) =>
+      run(actor, async (client) => {
+        if (actor.role !== "INTERNAL_ADMIN") throw new DraftError("forbidden");
+        const row = (
+          await client.query<Row>(
+            `SELECT ${projection} FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE`,
+            [id, actor.companyId],
+          )
+        ).rows[0];
+        if (!row) throw new DraftError("not_found");
+        if (!editable(row)) throw new DraftError("conflict");
+        const draft = view(row),
+          owner = draft.createdByUserId;
+        if (!change) return { owner, version: draft.version };
+        if (owner === actor.userId || draft.version !== change.version)
+          throw new DraftError("conflict");
+        const at = nextDraftTime(draft.updatedAt, now());
+        const updated = (
+          await client.query<Row>(
+            `UPDATE orders SET draft_owner_id=$2, draft_ownership=draft_ownership||$3::jsonb,updated_at=$4 WHERE id=$1 RETURNING ${projection}`,
+            [
+              id,
+              actor.userId,
+              JSON.stringify([
+                { previous: owner, owner: actor.userId, at, ...change },
+              ]),
+              at,
+            ],
+          )
+        ).rows[0]!;
+        return {
+          owner: actor.userId,
+          previous: owner,
+          version: view(updated).version,
+        };
+      }),
     reorder: (actor, id, catalog, origin) =>
       run(actor, async (client) => {
         const source = (
@@ -469,6 +506,7 @@ export function createPostgresOrderDrafts(
       run(actor, async (client) => {
         const row = await owned(client, actor, id);
         if (!row) throw new DraftError("not_found");
+        if (row.transferred) throw new DraftError("conflict");
         if (!editable(row) || view(row).version !== version)
           throw new DraftError("conflict");
         await client.query("DELETE FROM orders WHERE id=$1", [id]);

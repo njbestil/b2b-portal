@@ -70,7 +70,9 @@ export function createJsonSalesAssignments(
           .filter(
             (o) =>
               companies.has(o.companyId) &&
-              (o.status !== "DRAFT" || o.createdByUserId === actor.userId),
+              (o.status !== "DRAFT" ||
+                (o.ownership?.at(-1)?.owner ?? o.createdByUserId) ===
+                  actor.userId),
           )
           .sort(
             (a, b) =>

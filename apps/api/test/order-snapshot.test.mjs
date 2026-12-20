@@ -75,11 +75,17 @@ test("snapshot refuses cross-tenant data, invalid quantity, currencies and dupli
     (d) => (d.items[1].itemId = d.items[0].itemId),
     (d) => (d.items = []),
     (d) => (d.submittedAt = "2026-01-01"),
-    (d) => (d.submittedBy.role = "INTERNAL_ADMIN"),
+    (d) => (d.submittedBy.role = "SALES_STAFF"),
     (d) => (d.delivery.line1 = "\ninvalid"),
   ]) {
     const data = input();
     mutate(data);
     assert.throws(() => createOrderSnapshot(data));
   }
+});
+
+test("an Internal Admin may submit an owned draft while the original creator stays separate", () => {
+  const data = input();
+  data.submittedBy.role = "INTERNAL_ADMIN";
+  assert.equal(createOrderSnapshot(data).submittedBy.role, "INTERNAL_ADMIN");
 });

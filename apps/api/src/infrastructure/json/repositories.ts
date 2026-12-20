@@ -71,7 +71,11 @@ export function createJsonRepositories(
         status,
       }));
   const companyOrders = async (companyId: string) =>
-    (await store.read("orders")).filter((row) => row.companyId === companyId);
+    (await store.read("orders")).filter(
+      (row) =>
+        row.companyId === companyId &&
+        !(row.status === "DRAFT" && row.ownership),
+    );
   const catalog = async (companyId: string): Promise<CatalogProduct[]> => {
     const at = now().getTime();
     if (!Number.isFinite(at))
@@ -170,6 +174,14 @@ export function createJsonRepositories(
         const row = (await companyOrders(companyScope(scope))).find(
           (r) => r.id === orderId.toLowerCase() && r.status !== "DRAFT",
         );
+        // A direct Admin submission after takeover has a different submitter and creator.
+        if (row?.ownership?.length)
+          return {
+            ...orderSummary(row),
+            confirmedByUserId: row.ownership.at(-1)!.owner,
+            source: row.creationOrigin?.source ?? null,
+            snapshot: row.submittedSnapshot ?? null,
+          };
         return row
           ? { ...orderSummary(row), snapshot: row.submittedSnapshot ?? null }
           : null;

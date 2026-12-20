@@ -53,6 +53,7 @@ test(
       { ...f.cu, companyId: f.company },
       f.id,
       await f.source.readSnapshot(new AbortController().signal),
+      { source: "PORTAL", poReference: null, internalRemarks: null },
     );
     assert.equal(reordered.draft.createdByUserId, f.cu.userId);
     await f.pool.query(

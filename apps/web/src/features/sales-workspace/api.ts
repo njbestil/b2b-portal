@@ -339,6 +339,28 @@ export class SalesClient {
   get cartOwner() {
     return this.user;
   }
+  async transfer(
+    cid: string,
+    id: string,
+    signal: AbortSignal,
+    confirmation?: { version: string; reason: string; confirmed: true },
+  ) {
+    if (!this.adminDraft) throw new RemoteError("forbidden");
+    const result = await this.call(
+      this.draftBase(cid) + "/order-drafts/" + salesId(id) + "/takeover",
+      signal,
+      confirmation ? "POST" : "GET",
+      confirmation,
+    );
+    if (
+      !entityId(result.owner) ||
+      typeof result.version !== "string" ||
+      !/^draft-[a-f0-9]{64}$/.test(result.version) ||
+      (confirmation && result.owner !== this.user.id)
+    )
+      return bad();
+    return { owner: result.owner, version: result.version };
+  }
   private draftBase(cid: string) {
     return this.adminDraft
       ? "/api/v1/admin/companies/" + salesId(cid)
