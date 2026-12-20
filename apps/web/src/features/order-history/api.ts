@@ -1,3 +1,7 @@
+import {
+  readRequest,
+  type RequestChoice,
+} from "../order-drafts/DeliveryRequest";
 import { reorderNotices } from "./reorder-notices";
 import {
   AuthError,
@@ -90,6 +94,7 @@ export type HistorySnapshot = {
   submittedAt: string;
   submittedBy: string;
   delivery: {
+    request?: RequestChoice | undefined;
     label: string;
     line1: string;
     contactName: string | null;
@@ -210,6 +215,9 @@ export function historySnapshot(v: unknown): HistorySnapshot | null {
     submittedAt: v.submittedAt,
     submittedBy: v.submittedBy.displayName,
     delivery: {
+      ...(v.delivery.request !== undefined
+        ? { request: readRequest(v.delivery.request) }
+        : {}),
       label: v.delivery.label,
       line1: v.delivery.line1,
       contactName: v.delivery.contactName,

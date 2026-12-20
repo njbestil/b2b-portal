@@ -1,3 +1,4 @@
+import type { RequestChoice } from "../order-drafts/DeliveryRequest";
 import {
   AuthError,
   type SessionClient,
@@ -194,18 +195,29 @@ export class DraftClient {
       basket,
     );
   }
-  review({ draft }: Basket) {
+  review({ draft }: Basket, deliveryRequest?: RequestChoice) {
     return this.request(
       "/api/v1/order-drafts/" + draft.id + "/checkout",
       "POST",
-      { version: draft.version },
+      {
+        version: draft.version,
+        ...(deliveryRequest ? { deliveryRequest } : {}),
+      },
     );
   }
-  async place({ draft }: Basket, quoteToken: string) {
+  async place(
+    { draft }: Basket,
+    quoteToken: string,
+    deliveryRequest?: RequestChoice,
+  ) {
     const receipt = await this.request(
       "/api/v1/order-drafts/" + draft.id + "/submit",
       "POST",
-      { version: draft.version, quoteToken },
+      {
+        version: draft.version,
+        quoteToken,
+        ...(deliveryRequest ? { deliveryRequest } : {}),
+      },
       "checkout:" + quoteToken,
     );
     if (receipt.orderId !== draft.id) throw new RemoteError("unavailable");

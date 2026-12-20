@@ -181,6 +181,7 @@ async function fixture(
         source,
         { amount: "27.5", currency: "AED" },
         gateway,
+        oneAttempt.supportsDelivery,
       ),
       manualRetry: createPostgresManualRetry(f.pool, oneAttempt),
       logger() {},
@@ -388,6 +389,10 @@ for (const customerIndex of [2, 3])
     async (t) => {
       const f = await fixture(t, { customerIndex, fresh: true }),
         version = f.draft.version;
+      const deliveryRequest =
+        customerIndex === 2
+          ? { instructions: "Receive at side door" }
+          : undefined;
       const review = async (token = f.token) =>
         fetch(f.origin + "/api/v1/order-drafts/" + f.draft.id + "/checkout", {
           method: "POST",
@@ -395,7 +400,7 @@ for (const customerIndex of [2, 3])
             authorization: "Bearer " + token,
             "content-type": "application/json",
           },
-          body: JSON.stringify({ version }),
+          body: JSON.stringify({ version, deliveryRequest }),
         });
       assert.notEqual(
         (await review((await f.login(customerIndex === 2 ? 3 : 2)).accessToken))
@@ -410,7 +415,8 @@ for (const customerIndex of [2, 3])
       assert.ok(data.delivery.line1);
       assert.equal(data.total, data.items[0].lineTotal);
       assert.equal(f.sent.length, 0);
-      const body = { version, quoteToken: data.token };
+      const body = { version, quoteToken: data.token, deliveryRequest };
+      assert.deepEqual(data.delivery.request, deliveryRequest);
       assert.equal(
         (
           await f.request(randomUUID(), {
@@ -499,10 +505,20 @@ test(
         .status,
       403,
     );
-    const response = await post("checkout", { version });
+    const capability = await fetch(
+      f.origin + "/api/v1/orders/delivery-capabilities",
+      { headers: { authorization: "Bearer " + f.token } },
+    );
+    assert.equal((await capability.json()).data.supported, true);
+    const deliveryRequest = {
+      date: "2099-05-19",
+      instructions: "Call reception",
+    };
+    const response = await post("checkout", { version, deliveryRequest });
     assert.equal(response.status, 200);
     const { data } = await response.json(),
-      body = { version, quoteToken: data.token };
+      body = { version, quoteToken: data.token, deliveryRequest };
+    assert.deepEqual(data.delivery.request, deliveryRequest);
     assert.equal((await post("submit", body)).status, 400);
     for (const credit of [{ status: "hold" }, { creditLimit: "1250.01" }]) {
       f.credit = credit;
@@ -519,6 +535,10 @@ test(
         202,
       );
     assert.equal(f.sent.length, 1);
+    assert.deepEqual(
+      (await f.rows()).order_snapshot.delivery.request,
+      deliveryRequest,
+    );
     assert.equal(
       (await f.rows()).order_snapshot.submittedBy.role,
       "INTERNAL_ADMIN",

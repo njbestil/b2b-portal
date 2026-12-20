@@ -93,6 +93,9 @@ export function historyView(row: OrderHistoryRecord) {
           role: value.submittedBy.role,
         },
         delivery: {
+          ...(value.delivery.request
+            ? { request: value.delivery.request }
+            : {}),
           label: value.delivery.label,
           line1: value.delivery.line1,
           contactName: value.delivery.contactName,

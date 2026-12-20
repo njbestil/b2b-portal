@@ -294,6 +294,7 @@ export async function selectStorage(
           source: import("../repositories/catalog-sync.js").CatalogSource,
           minimum: { amount: string; currency: string },
           gateway: {
+            supportsDelivery?: () => Promise<boolean>;
             send(
               request: import("./mock-submission-adapter.js").MockSubmissionRequest,
             ): Promise<
@@ -313,6 +314,7 @@ export async function selectStorage(
                   retryPolicy,
                 )
               : gateway,
+            gateway.supportsDelivery,
           ),
         companyProfiles: createPostgresCompanyProfiles(postgres.pool),
         deliveryAddresses: createPostgresDeliveryAddresses(postgres.pool),

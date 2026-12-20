@@ -5,6 +5,7 @@ import { createOrderService, OrderError } from "./orders.js";
 type OrderService = ReturnType<typeof createOrderService>;
 type Snapshot = { sku: string; name: string };
 interface Submission {
+  deliveryRequest?: { date?: string; instructions?: string };
   externalRequestReference: string;
   portalOrderId: string;
   customerId: string;
@@ -68,12 +69,44 @@ function text(value: unknown, max = 128): value is string {
   );
 }
 function parse(input: unknown): Submission {
+  const hasDelivery =
+    !!input &&
+    typeof input === "object" &&
+    Object.hasOwn(input, "deliveryRequest");
   const body = fields(input, [
+    ...(hasDelivery ? ["deliveryRequest"] : []),
     "externalRequestReference",
     "portalOrderId",
     "customerId",
     "items",
   ]);
+  let request: Submission["deliveryRequest"];
+  if (hasDelivery) {
+    const raw = body.deliveryRequest as Record<string, unknown>;
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      Array.isArray(raw) ||
+      Object.keys(raw).some((k) => k !== "date" && k !== "instructions")
+    )
+      return invalid();
+    const { date, instructions } = raw;
+    if (
+      date !== undefined &&
+      (typeof date !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) ||
+        new Date(date).toISOString().slice(0, 10) !== date)
+    )
+      return invalid();
+    if (instructions !== undefined && !text(instructions, 500))
+      return invalid();
+    if (!date && !instructions) return invalid();
+    request = {
+      ...(date ? { date } : {}),
+      ...(instructions ? { instructions } : {}),
+    };
+  }
   const seed = createMasterData();
   if (
     typeof body.externalRequestReference !== "string" ||
@@ -134,6 +167,7 @@ function parse(input: unknown): Submission {
     };
   });
   return {
+    ...(request ? { deliveryRequest: request } : {}),
     externalRequestReference: body.externalRequestReference,
     portalOrderId: body.portalOrderId.toLowerCase(),
     customerId: body.customerId,
@@ -229,7 +263,14 @@ export function createSubmissionService(orders: OrderService) {
         customerId,
       };
       const orderFingerprint = createHash("sha256")
-        .update(JSON.stringify({ portalOrderId, customerId, items }))
+        .update(
+          JSON.stringify({
+            portalOrderId,
+            customerId,
+            items,
+            deliveryRequest: parsed.deliveryRequest,
+          }),
+        )
         .digest("hex");
       const prior = accepted.get(portalOrderId);
       let receipt: Receipt;
@@ -280,7 +321,13 @@ export function createSubmissionService(orders: OrderService) {
         receipt = {
           ...correlation,
           outcome: "accepted",
-          order: { ...result.order, items },
+          order: {
+            ...result.order,
+            items,
+            ...(parsed.deliveryRequest
+              ? { deliveryRequest: parsed.deliveryRequest }
+              : {}),
+          },
         };
         accepted.set(portalOrderId, { orderFingerprint, receipt });
       }

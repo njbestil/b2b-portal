@@ -1,3 +1,4 @@
+import { deliveryRequest } from "./delivery-request.js";
 import type {
   OrderSnapshot,
   OrderSnapshotInput,
@@ -113,6 +114,9 @@ export function createOrderSnapshot(input: OrderSnapshotInput): OrderSnapshot {
       role: input.submittedBy.role,
     }),
     delivery: Object.freeze({
+      ...(input.delivery.request !== undefined
+        ? { request: Object.freeze(deliveryRequest(input.delivery.request)) }
+        : {}),
       id: draftId(input.delivery.id),
       label: text(input.delivery.label, 160),
       line1: text(input.delivery.line1, 500),

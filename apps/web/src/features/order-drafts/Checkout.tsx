@@ -1,3 +1,8 @@
+import {
+  DeliveryFields,
+  RequestSummary,
+  type RequestChoice,
+} from "./DeliveryRequest";
 import { useState, useRef } from "react";
 import { Link } from "react-router";
 import { Button } from "../../shared/ui";
@@ -49,7 +54,8 @@ export function Checkout({
   onBack: () => void;
   adminCompany?: string;
 }) {
-  const [quote, setQuote] = useState<Review | null>(null),
+  const [choice, setChoice] = useState<RequestChoice>(),
+    [quote, setQuote] = useState<Review | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [sent, setSent] = useState(false),
@@ -71,12 +77,12 @@ export function Checkout({
           )
         )
           return;
-        await client.place(basket, quote.token);
+        await client.place(basket, quote.token, quote.delivery.request);
         setSent(true);
         onSent?.();
       } else {
         setQuote(null);
-        setQuote(checkoutReview(await client.review(basket), basket));
+        setQuote(checkoutReview(await client.review(basket, choice), basket));
       }
     } catch (e) {
       const err = e instanceof RemoteError ? e : new RemoteError("unavailable");
@@ -134,6 +140,14 @@ export function Checkout({
             </Button>
             <p role="status">{busy ? "Checking order…" : ""}</p>
             <div role="alert">{error}</div>
+            <DeliveryFields
+              disabled={busy || uncertain}
+              value={choice}
+              change={(v) => {
+                setChoice(v);
+                setQuote(null);
+              }}
+            />
             {!quote && (
               <Button unavailable={busy} onClick={() => void run(false)}>
                 Get current prices and delivery
@@ -232,6 +246,7 @@ export function ReviewDetails({ quote }: { quote: Review }) {
       <section className="checkout-delivery">
         <h2>Deliver to {quote.delivery.label}</h2>
         <p>{quote.delivery.line1}</p>
+        <RequestSummary request={quote.delivery.request} />
         {quote.delivery.contactName && <p>{quote.delivery.contactName}</p>}
         {quote.delivery.contactPhone && <p>{quote.delivery.contactPhone}</p>}
       </section>

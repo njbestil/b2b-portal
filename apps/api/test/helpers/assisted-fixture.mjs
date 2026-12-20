@@ -90,6 +90,7 @@ export async function assistedFixture(t, decision = "CONFIRMED", approver = 3) {
       source,
       { amount: "27.5", currency: "AED" },
       gateway,
+      mock.supportsDelivery,
     );
   f.submit = f.make();
   f.quote = () => f.submit.quote(f.approver, f.id, f.confirmationId);

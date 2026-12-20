@@ -4,6 +4,7 @@ import {
 } from "@b2b-portal/config/server";
 
 export interface MockSubmissionRequest {
+  deliveryRequest?: import("../services/delivery-request.js").DeliveryRequest;
   externalRequestReference: string;
   portalOrderId: string;
   customerId: string;
@@ -30,6 +31,21 @@ export function createMockSubmissionAdapter(config: ErpEnvironment) {
   });
   if (!parsed) throw new Error("Submission adapter unavailable.");
   return {
+    async supportsDelivery() {
+      try {
+        const response = await fetch(new URL("capabilities", parsed.baseUrl), {
+          redirect: "error",
+          signal: AbortSignal.timeout(parsed.timeoutMs),
+        });
+        return (
+          response.ok &&
+          ((await response.json()) as { deliveryRequests?: unknown })
+            .deliveryRequests === true
+        );
+      } catch {
+        return false;
+      }
+    },
     async send(request: MockSubmissionRequest): Promise<MockSubmissionResult> {
       const payload = JSON.stringify(request);
       if (Buffer.byteLength(payload) > 32768) return { outcome: "uncertain" };
@@ -114,6 +130,11 @@ export function createMockSubmissionAdapter(config: ErpEnvironment) {
           order.portalOrderId !== request.portalOrderId ||
           order.customerId !== request.customerId ||
           order.status !== "created" ||
+          (request.deliveryRequest !== undefined &&
+            (!order.deliveryRequest ||
+              order.deliveryRequest.date !== request.deliveryRequest.date ||
+              order.deliveryRequest.instructions !==
+                request.deliveryRequest.instructions)) ||
           typeof order.erpOrderId !== "string" ||
           !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(
             order.erpOrderId,
