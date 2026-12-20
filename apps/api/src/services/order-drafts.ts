@@ -252,7 +252,14 @@ export function createOrderDrafts(
       const who = identity(actor),
         id = draftId(key),
         body = object(input);
-      if (Object.keys(body).length) throw new DraftError("invalid_input");
+      if (!staffCompany && Object.keys(body).length)
+        throw new DraftError("invalid_input");
+      let origin;
+      try {
+        origin = parseOrderOrigin(who.role, body);
+      } catch {
+        throw new DraftError("invalid_input");
+      }
       if (!validation) throw new DraftError("unavailable");
       let snapshot;
       try {
@@ -262,7 +269,7 @@ export function createOrderDrafts(
       } catch {
         throw new DraftError("unavailable");
       }
-      const result = await repository.reorder(who, id, snapshot);
+      const result = await repository.reorder(who, id, snapshot, origin);
       const draft = view(result.draft, who);
       const items = checkedDraftItems(result.items);
       await record(who, draft.id, "order.created", requestId);
@@ -466,36 +473,34 @@ export function createOrderDrafts(
 }
 export type OrderDraftService = ReturnType<typeof createOrderDrafts>;
 
-/** Sales workflow deliberately exposes no validation, acknowledgement, reorder,
+/** Sales workflow deliberately exposes no validation, acknowledgement,
  * delete, confirmation or submission capability. The provider checks assignment. */
 export function createSalesDrafts(
   repository: OrderDraftRepository,
   audit: (input: AuditInput) => Promise<unknown>,
+  validation?: Parameters<typeof createOrderDrafts>[2],
 ) {
   return (companyId: string) => {
-    const { create, find, update, items, changeItem } = createOrderDrafts(
-      repository,
-      audit,
-      undefined,
-      draftId(companyId),
-    );
-    return { create, find, update, items, changeItem };
+    const { create, find, update, items, changeItem, reorder } =
+      createOrderDrafts(repository, audit, validation, draftId(companyId));
+    return { create, find, update, items, changeItem, reorder };
   };
 }
 export function createAdminDrafts(
   repository: OrderDraftRepository,
   audit: (input: AuditInput) => Promise<unknown>,
+  validation?: Parameters<typeof createOrderDrafts>[2],
 ) {
   return (companyId: string) => {
-    const { create, find, update, items, changeItem, remove } =
+    const { create, find, update, items, changeItem, reorder, remove } =
       createOrderDrafts(
         repository,
         audit,
-        undefined,
+        validation,
         draftId(companyId),
         "INTERNAL_ADMIN",
       );
-    return { create, find, update, items, changeItem, remove };
+    return { create, find, update, items, changeItem, reorder, remove };
   };
 }
 export type AdminDraftService = ReturnType<typeof createAdminDrafts>;

@@ -1,3 +1,4 @@
+import { StaffReorder } from "../order-history/StaffReorder";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { useCallback, useState, useId } from "react";
 import { Link, useNavigate } from "react-router";
@@ -175,6 +176,12 @@ export function SalesOrderPage({
                 {state.data.integrationStatus.replaceAll("_", " ")}
               </Badge>
             </p>
+            <StaffReorder
+              key={orderId}
+              companyId={companyId}
+              id={orderId}
+              status={state.data.status}
+            />
             {state.data.status !== "PENDING_CUSTOMER_CONFIRMATION" && (
               <ConfirmationDownload
                 id={orderId}

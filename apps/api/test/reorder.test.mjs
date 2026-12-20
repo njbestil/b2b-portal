@@ -5,7 +5,13 @@ import test from "node:test";
 import { authFixture } from "./helpers/auth-fixture.mjs";
 import { createJsonOrderDrafts } from "../dist/infrastructure/json/order-drafts.js";
 import { createPostgresOrderDrafts } from "../dist/infrastructure/postgres-order-drafts.js";
-import { createOrderDrafts } from "../dist/services/order-drafts.js";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  createOrderDrafts,
+  createAdminDrafts,
+  createSalesDrafts,
+} from "../dist/services/order-drafts.js";
 import { createOrderSnapshot } from "../dist/services/order-snapshot.js";
 import { createApp } from "../dist/app.js";
 import { createAuthorization } from "../dist/services/authorization.js";
@@ -159,6 +165,14 @@ for (const provider of ["json", "postgresql"]) {
       const server = createApp({
         sessions: f.auth,
         orderDrafts: service,
+        adminDrafts: createAdminDrafts(repo, f.record, {
+          minimum: { amount: "0", currency: "AED" },
+          source: { readSnapshot: async () => catalog },
+        }),
+        salesDrafts: createSalesDrafts(repo, f.record, {
+          minimum: { amount: "0", currency: "AED" },
+          source: { readSnapshot: async () => catalog },
+        }),
         logger: () => {},
       }).listen(0, "127.0.0.1");
       await once(server, "listening");
@@ -248,6 +262,100 @@ for (const provider of ["json", "postgresql"]) {
           : Number(
               (await f.pool.query("SELECT count(*) FROM orders")).rows[0].count,
             );
+      const staff = async (scope, token, body = { source: "PHONE" }) =>
+        fetch(
+          new URL(
+            "/api/v1/" +
+              scope +
+              "/companies/" +
+              company.id +
+              "/order-drafts/" +
+              sourceId +
+              "/reorder",
+            base,
+          ),
+          {
+            method: "POST",
+            headers: {
+              authorization: "Bearer " + token,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify(body),
+          },
+        );
+      const sales = (await f.login(1)).accessToken;
+      assert.equal((await staff("admin", sales)).status, 403);
+      assert.equal((await staff("sales", sales)).status, 403);
+      assert.equal((await staff("admin", internal, {})).status, 400);
+      const assignment = {
+        id: randomUUID(),
+        companyId: company.id,
+        salesStaffUserId: f.data.users[1].id,
+        assignedByUserId: f.data.users[0].id,
+        isPrimary: true,
+        active: true,
+        createdAt: new Date(f.now() - 1000).toISOString(),
+        endedAt: null,
+      };
+      const address = {
+        id: addressId,
+        companyId: company.id,
+        label: "New",
+        address: { line1: "Current street" },
+        active: true,
+        isDefault: false,
+      };
+      if (provider === "json") {
+        await writeFile(
+          join(f.directory, "customer_sales_assignments.json"),
+          JSON.stringify([assignment]),
+        );
+        await writeFile(
+          join(f.directory, "delivery_addresses.json"),
+          JSON.stringify([address]),
+        );
+      } else {
+        await f.pool.query(
+          "INSERT INTO customer_sales_assignments(id,company_id,sales_staff_user_id,assigned_by_user_id,is_primary,active,created_at) VALUES($1,$2,$3,$4,true,true,$5)",
+          [
+            assignment.id,
+            company.id,
+            assignment.salesStaffUserId,
+            assignment.assignedByUserId,
+            assignment.createdAt,
+          ],
+        );
+        await f.pool.query(
+          "INSERT INTO delivery_addresses(id,company_id,label,address,active,is_default) VALUES($1,$2,$3,$4,true,false)",
+          [addressId, company.id, address.label, address.address],
+        );
+      }
+      for (const [scope, token, index] of [
+        ["admin", internal, 0],
+        ["sales", sales, 1],
+      ]) {
+        const res = await staff(scope, token);
+        assert.equal(res.status, 201);
+        const { data } = await res.json();
+        assert.equal(data.draft.createdByUserId, f.data.users[index].id);
+        assert.equal(data.draft.status, "DRAFT");
+        assert.equal(data.draft.integrationStatus, "NOT_SENT");
+        assert.equal(data.draft.deliveryAddressId, addressId);
+        assert.notEqual(data.draft.id, sourceId);
+        assert.equal(data.prices[0].changed, true);
+        assert.ok(data.issues.some((i) => i.code === "STOCK_UNKNOWN"));
+      }
+      if (provider === "json")
+        await writeFile(
+          join(f.directory, "customer_sales_assignments.json"),
+          "[]",
+        );
+      else
+        await f.pool.query(
+          "DELETE FROM customer_sales_assignments WHERE id=$1",
+          [assignment.id],
+        );
+      assert.equal((await staff("sales", sales)).status, 403);
       const before = await count();
       if (provider === "json") {
         const failing = createJsonOrderDrafts(f.security, f.now, {

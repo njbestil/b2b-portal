@@ -1,3 +1,4 @@
+import { reorderNotices } from "../order-history/reorder-notices";
 import { historyOrder, historySnapshot } from "../order-history/api";
 import {
   AuthError,
@@ -482,6 +483,16 @@ export class SalesClient {
       this.user.id,
       id,
     );
+  }
+  async reorder(cid: string, id: string, source: string, s: AbortSignal) {
+    const data = await this.call(
+      this.draftBase(cid) + "/order-drafts/" + salesId(id) + "/reorder",
+      s,
+      "POST",
+      { source },
+    );
+    const { draft } = salesBasket(data, cid, this.user.id);
+    return { id: draft.id, notices: reorderNotices(data) };
   }
   async deleteEmpty(cid: string, draft: Draft, s: AbortSignal) {
     if (!this.adminDraft) throw new RemoteError("forbidden");

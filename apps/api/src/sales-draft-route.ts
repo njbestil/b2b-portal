@@ -71,6 +71,7 @@ export function createSalesDraftRouter(
     method: "get" | "post" | "patch" | "delete",
     suffix: string,
     operation:
+      | "reorder"
       | "create"
       | "find"
       | "update"
@@ -97,6 +98,14 @@ export function createSalesDraftRouter(
             actor = actorFor(req),
             id = req.params.id as string,
             requestId = requestIdFor(res);
+          if (operation === "reorder") {
+            sendSuccess(
+              res,
+              await s.reorder(actor, id, req.body, requestId),
+              201,
+            );
+            return;
+          }
           if (operation === "removeDraft") {
             if (!("remove" in s)) throw new DraftError("forbidden");
             sendSuccess(
@@ -168,6 +177,7 @@ export function createSalesDraftRouter(
     );
   }
   route("post", "", "create");
+  route("post", "/:id/reorder", "reorder");
   if (scope === "admin") route("delete", "/:id", "removeDraft");
   route("get", "/:id", "find");
   route("patch", "/:id", "update");
