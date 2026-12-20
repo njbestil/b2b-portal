@@ -1,3 +1,7 @@
+import { PDFDocument } from "pdf-lib";
+import { createAttachments } from "../dist/po-attachments.js";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -138,6 +142,84 @@ for (const provider of ["json", "postgresql"]) {
     };
     return f;
   }
+  test(
+    provider +
+      ": purchase order files require ownership, clean scans, current scope and immutable history",
+    opts,
+    async (t) => {
+      const f = await setup(t),
+        admin = await f.actor(0),
+        buyer = await f.actor(2),
+        other = await f.actor(3);
+      const draft = (
+        await createOrderDrafts(f.repo, f.record).create(
+          buyer,
+          {},
+          randomUUID(),
+        )
+      ).draft;
+      const folder = await mkdtemp(tmpdir() + "/po-test-"),
+        events = [];
+      t.after(() => rm(folder, { recursive: true, force: true }));
+      const doc = await PDFDocument.create();
+      doc.addPage();
+      const pdf = Buffer.from(await doc.save());
+      let scans = 0,
+        clean = false;
+      const service = createAttachments(
+        f.repo,
+        async (e) => {
+          events.push(e);
+          await f.record(e);
+        },
+        folder,
+        async () => {
+          scans++;
+          if (!clean) throw Error("scanner unavailable");
+        },
+      );
+      const call = (a, op, data, company = f.company) =>
+        service(a, company, draft.id, op, randomUUID(), data);
+      await assert.rejects(call(other, "upload", pdf));
+      await assert.rejects(call(buyer, "upload", Buffer.from("not a PDF")));
+      await assert.rejects(
+        call(buyer, "upload", Buffer.alloc(5 * 1024 * 1024 + 1)),
+      );
+      assert.equal(scans, 0);
+      await assert.rejects(call(buyer, "upload", pdf));
+      assert.deepEqual(await call(buyer, "status"), { present: false });
+      clean = true;
+      await assert.rejects(
+        call(buyer, "upload", Buffer.from("%PDF-1.7\ninvalid\n%%EOF")),
+      );
+      await call(buyer, "upload", pdf);
+      await assert.rejects(call(buyer, "upload", pdf));
+      assert.deepEqual(await call(buyer, "read"), pdf);
+      await assert.rejects(call(other, "read"));
+      await call(buyer, "remove");
+      await call(buyer, "upload", pdf);
+      await f.state(draft.id, "SUBMITTED");
+      await assert.rejects(call(buyer, "remove"));
+      await assert.rejects(call(buyer, "upload", pdf));
+      assert.deepEqual(await call(other, "read"), pdf);
+      assert.deepEqual(await call(admin, "read"), pdf);
+      assert.deepEqual(await call(f.sales, "read"), pdf);
+      await f.assign(false);
+      await assert.rejects(call(f.sales, "read"));
+      await assert.rejects(
+        call(buyer, "read", undefined, f.data.companies[1].id),
+      );
+      assert.equal(
+        events.filter((e) => e.action === "order.attachment_read").length,
+        4,
+      );
+      assert.ok(
+        events.every(
+          (e) => e.targetId === draft.id && !JSON.stringify(e).includes(folder),
+        ),
+      );
+    },
+  );
   test(
     provider +
       ": admin takeover preserves creator, requires confirmation, fences stale owners and serializes races",

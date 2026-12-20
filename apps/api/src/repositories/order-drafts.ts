@@ -66,6 +66,12 @@ export type Transfer = {
   version: string;
 };
 export interface OrderDraftRepository {
+  withAttachment<T>(
+    actor: DraftActor,
+    id: string,
+    write: boolean,
+    work: () => Promise<T>,
+  ): Promise<T>;
   takeover(
     actor: DraftActor,
     id: string,

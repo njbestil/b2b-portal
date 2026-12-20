@@ -1,5 +1,6 @@
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
+import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
@@ -318,6 +319,9 @@ function Detail({
             client={followup}
           />
         )}
+      {state.data && state.data.status !== "DRAFT" && (
+        <PurchaseOrder key={id} company={company} id={id} />
+      )}
       {state.data?.snapshot && (
         <StaffReorder
           key={id}

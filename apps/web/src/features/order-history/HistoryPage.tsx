@@ -1,4 +1,5 @@
 import { canReorder } from "./reorder-notices";
+import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { RecordSummary } from "../../shared/ui";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
@@ -323,6 +324,7 @@ function Detail({ client, id }: { client: HistoryClient; id: string }) {
           )
         )}
       </div>
+      {state.data && <PurchaseOrder key={id} id={id} />}
       {state.data && <OrderHistoryDetails order={state.data.order} />}
       {state.data?.order.snapshot && canReorder(state.data.order.status) && (
         <p className="history-reorder-note">

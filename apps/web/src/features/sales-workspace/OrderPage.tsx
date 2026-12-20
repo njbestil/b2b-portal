@@ -1,5 +1,6 @@
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { StaffReorder } from "../order-history/StaffReorder";
+import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { useCallback, useState, useId } from "react";
 import { Link, useNavigate } from "react-router";
@@ -157,6 +158,9 @@ export function SalesOrderPage({
 
       {state.data && (
         <>
+          {state.data.status !== "DRAFT" && (
+            <PurchaseOrder key={orderId} company={companyId} id={orderId} />
+          )}
           <SalesPanel title="Order overview">
             <RecordSummary
               icon="box"

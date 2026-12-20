@@ -172,6 +172,23 @@ export function createPostgresOrderDrafts(
     );
   }
   return {
+    withAttachment: (actor, id, write, work) =>
+      run(actor, async (c) => {
+        const row = (
+          await c.query<Row>(
+            `SELECT ${projection} FROM orders WHERE company_id=$1 AND id=$2 FOR UPDATE`,
+            [actor.companyId, id],
+          )
+        ).rows[0];
+        if (
+          !row ||
+          ((write || row.status === "DRAFT") &&
+            row.createdByUserId !== actor.userId)
+        )
+          throw new DraftError("not_found");
+        if (write && !editable(row)) throw new DraftError("conflict");
+        return work();
+      }),
     takeover: (actor, id, change) =>
       run(actor, async (client) => {
         if (actor.role !== "INTERNAL_ADMIN") throw new DraftError("forbidden");

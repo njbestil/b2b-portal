@@ -1,3 +1,4 @@
+import { createAttachments } from "./po-attachments.js";
 import { createAdminOrders } from "./services/admin-orders.js";
 import { createSelfProfile } from "./services/self-profile.js";
 import { createDashboard } from "./services/dashboard.js";
@@ -150,6 +151,15 @@ try {
         }
       : undefined;
   const app = createApp({
+    ...(process.env.PO_ATTACHMENT_DIR && config.nodeEnv !== "production"
+      ? {
+          attachments: createAttachments(
+            selectedStorage.orderDrafts,
+            record,
+            process.env.PO_ATTACHMENT_DIR,
+          ),
+        }
+      : {}),
     browserSession: { allowInsecureLoopback: config.nodeEnv !== "production" },
     selfProfile: createSelfProfile(
       selectedStorage.selfProfile,
