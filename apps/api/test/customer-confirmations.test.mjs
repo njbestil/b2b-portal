@@ -207,6 +207,50 @@ for (const provider of ["json", "postgresql"]) {
     return f;
   }
   test(
+    provider +
+      ": inbox follows the deciding customer and rejected lines copy without changing history",
+    opts,
+    async (t) => {
+      const f = await setup(t);
+      for (const who of [f.contact, f.admin])
+        assert.equal(
+          (await f.decide.inbox(who, "0")).items[0].action,
+          "decide",
+        );
+      const revise = () =>
+        f.confirm.revise(
+          f.sales,
+          f.company,
+          f.draft.id,
+          { confirmationId: f.requested.confirmation.id },
+          randomUUID(),
+        );
+      await assert.rejects(revise(), { code: "conflict" });
+      await f.command(f.admin, "REJECTED", "Adjust quantity");
+      assert.equal((await f.decide.inbox(f.contact, "0")).items.length, 0);
+      const before = await f.raw(),
+        { draftId } = await revise();
+      assert.notEqual(draftId, f.draft.id);
+      assert.equal((await f.service.items(f.sales, draftId)).items.length, 1);
+      assert.deepEqual(await f.raw(), before);
+      await f.assign(false);
+      await assert.rejects(revise(), { code: "forbidden" });
+    },
+  );
+  test(
+    provider + ": confirmed request stays only in confirming customer inbox",
+    opts,
+    async (t) => {
+      const f = await setup(t);
+      await f.command(f.admin);
+      assert.equal((await f.decide.inbox(f.contact, "0")).items.length, 0);
+      assert.equal(
+        (await f.decide.inbox(f.admin, "0")).items[0].action,
+        "submit",
+      );
+    },
+  );
+  test(
     `${provider}: designated customer confirms exactly once, keeps ERP unsent and replay survives reopen`,
     opts,
     async (t) => {
@@ -381,6 +425,15 @@ for (const provider of ["json", "postgresql"]) {
       );
       const path = `http://127.0.0.1:${server.address().port}/api/v1/orders/${f.draft.id}/confirmation`,
         token = (await f.login(3)).accessToken;
+      const inbox = await fetch(
+        new URL("/api/v1/orders/confirmations?offset=0", path),
+        { headers: { Authorization: "Bearer " + token } },
+      );
+      assert.equal(inbox.status, 200);
+      const listed = (await inbox.json()).data;
+      assert.equal(listed.items[0].orderId, f.draft.id);
+      assert.equal(listed.items[0].action, "decide");
+      assert.equal(listed.more, false);
       assert.equal((await fetch(path)).status, 401);
       for (const i of [0, 1])
         assert.equal(

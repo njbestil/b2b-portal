@@ -1,6 +1,6 @@
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { useCallback, useState, useId } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Page } from "../../shell/pages";
 import { RecordSummary, Button, Badge } from "../../shared/ui";
 import { useRemote } from "../../shared/remote-ui";
@@ -197,7 +197,7 @@ export function SalesOrderPage({
     </Page>
   );
 }
-function DecisionPanel({
+export function DecisionPanel({
   client,
   companyId,
   orderId,
@@ -212,17 +212,47 @@ function DecisionPanel({
       }),
       [client, companyId, orderId],
     ),
-    { state, reload } = useRemote(read);
+    { state, model, reload } = useRemote(read);
+  const navigate = useNavigate();
   return (
     <SalesPanel title="Assisted-order decision">
-      <p>
-        Confirmation details are available for orders you created while assigned
-        to this customer.
-      </p>
+      <p>Follow up on confirmation requests you sent for this customer.</p>
       <SalesStatus state={state} reload={reload} />
 
       {state.data && (
-        <ConfirmationStatus confirmation={state.data.confirmation} />
+        <>
+          <ConfirmationStatus confirmation={state.data.confirmation} />
+          {state.data.confirmation?.status === "REJECTED" && (
+            <Button
+              unavailable={state.busy || state.needsReload}
+              onClick={async () => {
+                const confirmation = state.data?.confirmation;
+                if (!confirmation) return;
+                let draft = "";
+                const ok = await model.write(async (data, s) => {
+                  draft = await client.revise(
+                    companyId,
+                    orderId,
+                    confirmation.id,
+                    s,
+                  );
+                  return data;
+                });
+                if (ok)
+                  navigate(
+                    client.adminDraft
+                      ? "/orders?compose=" + companyId + "&draft=" + draft
+                      : "/customers/" +
+                          companyId +
+                          "/assisted-order?draft=" +
+                          draft,
+                  );
+              }}
+            >
+              Revise in a new draft
+            </Button>
+          )}
+        </>
       )}
     </SalesPanel>
   );

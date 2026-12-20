@@ -1,3 +1,5 @@
+import { creationOrigin } from "./creation-origin.js";
+import { parseOrderOrigin } from "../services/order-origin.js";
 import { sqlConfirmation } from "./postgres-customer-confirmations.js";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
@@ -123,6 +125,37 @@ export function createPostgresConfirmationRequests(
     return r ? sqlConfirmation(r) : null;
   }
   return {
+    revise: (a, id, confirmationId) =>
+      run(a, id, async (c, row) => {
+        const prior = await existing(c, a, id);
+        if (
+          row.status !== "REJECTED" ||
+          prior?.status !== "REJECTED" ||
+          prior.id !== confirmationId ||
+          row.integrationStatus !== "NOT_SENT" ||
+          row.protected
+        )
+          throw new DraftError("conflict");
+        const created = newId(),
+          time = new Date(now()).toISOString();
+        const origin = creationOrigin(
+          a,
+          created,
+          time,
+          null,
+          parseOrderOrigin(a.role, { source: "INTERNAL" }),
+        );
+        await c.query(
+          "INSERT INTO orders(id,company_id,created_by_user_id,order_status,integration_status,created_at,updated_at,creation_origin) VALUES($1,$2,$3,'DRAFT','NOT_SENT',$4,$4,$5::jsonb)",
+          [created, a.companyId, a.userId, time, origin],
+        );
+        const copy = await c.query(
+          "INSERT INTO order_items(id,company_id,order_id,product_id,quantity) SELECT gen_random_uuid(),company_id,$1,product_id,quantity FROM order_items WHERE order_id=$2 AND company_id=$3",
+          [created, id, a.companyId],
+        );
+        if (!copy.rowCount) throw new DraftError("conflict");
+        return created;
+      }),
     find: (a, id) => run(a, id, (c) => existing(c, a, id)),
     request: (a, id, version, contact, key) =>
       run(a, id, async (c, row) => {

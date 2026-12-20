@@ -3,6 +3,7 @@ import { AdminOrdersEntry } from "./features/admin-orders/AdminOrdersPage";
 import { ProfileEntry } from "./features/profile/ProfilePage";
 import { AuditEntryPage } from "./features/audit-viewer/AuditPage";
 import { NotificationsEntry } from "./features/notifications/NotificationsPage";
+import { Inbox } from "./features/customer-confirmations/Inbox";
 import { ConfirmationEntry } from "./features/customer-confirmations/ConfirmationPage";
 import { ConfigurationEntry } from "./features/portal-configuration/ConfigurationPage";
 import { InvoiceEntry } from "./features/invoices/InvoicePage";
@@ -204,6 +205,7 @@ function AppRoutes({
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="orders/processing" element={<ProcessingEntry />} />
+        <Route path="orders/confirmations" element={<Inbox />} />
         <Route path="orders/history" element={<HistoryEntry />} />
         <Route
           path="orders/history/:notificationOrderId"

@@ -79,8 +79,15 @@ export function createConfirmationRequestRouter(
       )
         throw new DraftError("invalid_input");
       const actor = actorFor(req),
-        value =
-          req.method === "GET"
+        value = req.path.endsWith("/revise")
+          ? await service.revise(
+              actor,
+              req.params.companyId,
+              req.params.orderId,
+              req.body,
+              requestIdFor(res),
+            )
+          : req.method === "GET"
             ? await service.find(
                 actor,
                 req.params.companyId,
@@ -134,7 +141,7 @@ export function createConfirmationRequestRouter(
       scope === "sales" ? "sales-drafts.manage" : "admin-drafts.manage";
     router.get(endpoint, authorize(permission, sessions), guard, handle);
     router.post(
-      endpoint,
+      [endpoint, endpoint + "/revise"],
       authorize(permission, sessions),
       guard,
       json({ limit: "2kb", inflate: false }),

@@ -20,6 +20,11 @@ export type StoredConfirmation =
       readonly reason: string | null;
     });
 export interface ConfirmationRequests {
+  revise(
+    actor: ConfirmationActor,
+    id: string,
+    confirmationId: string,
+  ): Promise<string>;
   request(
     actor: ConfirmationActor,
     orderId: string,

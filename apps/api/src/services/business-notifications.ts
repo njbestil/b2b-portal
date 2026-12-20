@@ -224,7 +224,18 @@ export function businessNotificationRecords(
         r.orderId,
         "order",
       );
-    if (r.status !== "PENDING" && r.decidedAt && sales(r.creatorId))
+    if (
+      r.status !== "PENDING" &&
+      r.decidedAt &&
+      (sales(r.creatorId) ||
+        users.some(
+          (u) =>
+            u.id === r.creatorId &&
+            u.companyId === null &&
+            u.role === "INTERNAL_ADMIN" &&
+            u.status === "ACTIVE",
+        ))
+    )
       add(
         r.status === "CONFIRMED"
           ? "order.customer_confirmed"

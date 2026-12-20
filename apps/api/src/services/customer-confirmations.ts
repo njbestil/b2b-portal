@@ -135,6 +135,12 @@ export function createCustomerConfirmations(
     };
   };
   return {
+    async inbox(a: AuthorizedActor, offset: string) {
+      if (!/^(0|[1-9]\d{0,5})$/.test(offset))
+        throw new DraftError("invalid_input");
+      const rows = await repository.inbox(who(a), Number(offset));
+      return { items: rows.slice(0, 20), more: rows.length > 20 };
+    },
     async find(a: AuthorizedActor, input: unknown) {
       const actor = who(a),
         id = draftId(input);

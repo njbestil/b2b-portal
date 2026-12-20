@@ -177,6 +177,35 @@ export class ConfirmationClient {
       }
     });
   }
+  async inbox(offset: number, signal: AbortSignal) {
+    const data = await this.send(
+      { path: "/api/v1/orders/confirmations?offset=" + offset, method: "GET" },
+      signal,
+    );
+    if (
+      !object(data) ||
+      !Array.isArray(data.items) ||
+      typeof data.more !== "boolean" ||
+      data.items.length > 20
+    )
+      throw new RemoteError("unavailable");
+    const items = data.items.map((r: unknown) => {
+      if (
+        !object(r) ||
+        !entityId(r.orderId) ||
+        typeof r.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(r.createdAt)) ||
+        (r.action !== "submit" && r.action !== "decide")
+      )
+        throw new RemoteError("unavailable");
+      return {
+        id: r.orderId,
+        date: r.createdAt,
+        submit: r.action === "submit",
+      };
+    });
+    return { items, more: data.more };
+  }
   async find(id: string, signal: AbortSignal) {
     if (!entityId(id)) throw new RemoteError("invalid");
     return reviewView(

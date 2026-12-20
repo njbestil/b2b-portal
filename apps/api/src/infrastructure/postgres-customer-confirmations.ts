@@ -20,11 +20,18 @@ export function createPostgresCustomerConfirmations(
   pool: Pool,
   now = Date.now,
 ): CustomerConfirmations {
-  async function run(
+  type Inbox = Awaited<ReturnType<CustomerConfirmations["inbox"]>>;
+  function run(a: CustomerConfirmationActor, id: number): Promise<Inbox>;
+  function run(
     a: CustomerConfirmationActor,
     id: string,
     decision?: { id: string; value: ConfirmationDecision },
-  ): Promise<ConfirmationReview> {
+  ): Promise<ConfirmationReview>;
+  async function run(
+    a: CustomerConfirmationActor,
+    id: string | number,
+    decision?: { id: string; value: ConfirmationDecision },
+  ): Promise<ConfirmationReview | Inbox> {
     const c = await pool.connect().catch(() => {
       throw new DraftError("unavailable");
     });
@@ -58,6 +65,21 @@ export function createPostgresCustomerConfirmations(
         if (company?.status !== "ACTIVE") throw new DraftError("forbidden");
       };
       check();
+      if (typeof id === "number") {
+        const result = await c.query(
+          `SELECT o.id AS "orderId",r.created_at AS "createdAt",CASE WHEN r.status='PENDING' THEN 'decide' ELSE 'submit' END AS action FROM orders o JOIN order_confirmations r ON r.order_id=o.id AND r.company_id=o.company_id
+ WHERE o.company_id=$1 AND o.order_status='PENDING_CUSTOMER_CONFIRMATION' AND ((r.status='PENDING' AND (r.customer_user_id=$2 OR $3)) OR (r.status='CONFIRMED' AND r.decided_by_user_id=$2))
+ ORDER BY r.created_at DESC,o.id LIMIT 21 OFFSET $4`,
+          [a.companyId, a.userId, a.role === "CUSTOMER_ADMIN", id],
+        );
+        check();
+        await c.query("COMMIT");
+        return result.rows.map((r) => ({
+          orderId: r.orderId,
+          createdAt: r.createdAt.toISOString(),
+          action: r.action,
+        }));
+      }
       const order = (
         await c.query(
           "SELECT id,order_status AS status,integration_status AS integration,created_by_user_id AS creator,delivery_address_id AS address,updated_at AS updated,(submitted_at IS NOT NULL OR order_snapshot IS NOT NULL OR erp_order_reference IS NOT NULL OR idempotency_key IS NOT NULL) AS protected FROM orders WHERE id=$1 AND company_id=$2 FOR UPDATE",
@@ -187,6 +209,7 @@ export function createPostgresCustomerConfirmations(
     }
   }
   return {
+    inbox: (a, offset) => run(a, offset),
     find: (a, id) => run(a, id),
     decide: (a, id, key, value) => run(a, id, { id: key, value }),
   };
