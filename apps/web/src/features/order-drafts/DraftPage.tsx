@@ -1,4 +1,5 @@
 import { BuilderSteps, activeCart, saveCart, clearCart } from "./Builder";
+import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { Pagination } from "../../shared/Pagination";
 import { Checkout } from "./Checkout";
 import { DraftCheck } from "./DraftCheck";
@@ -411,6 +412,11 @@ function Connected() {
                 Draft · {basket.draft.id.slice(0, 8)} · Saved{" "}
                 {new Date(basket.draft.updatedAt).toLocaleString()}
               </p>
+              <PurchaseOrder
+                key={basket.draft.id}
+                id={basket.draft.id}
+                editable
+              />
               <Link className="button button-secondary" to="/orders">
                 Save and close
               </Link>

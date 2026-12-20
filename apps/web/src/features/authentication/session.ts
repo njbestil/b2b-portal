@@ -535,7 +535,7 @@ export class SessionClient {
     path: string,
     init: {
       method: "GET" | "POST" | "PATCH" | "DELETE" | "PUT";
-      body?: string;
+      body?: string | File;
       signal?: AbortSignal;
       idempotencyKey?: string;
     },
@@ -572,7 +572,12 @@ export class SessionClient {
             : {}),
           ...(init.body === undefined
             ? {}
-            : { "Content-Type": "application/json" }),
+            : {
+                "Content-Type":
+                  typeof init.body === "string"
+                    ? "application/json"
+                    : "application/pdf",
+              }),
         },
         credentials: "omit",
         cache: "no-store",

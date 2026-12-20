@@ -1,4 +1,5 @@
 import { BuilderSteps, saveCart, clearCart } from "../order-drafts/Builder";
+import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { useEffect } from "react";
 import { Checkout } from "../order-drafts/Checkout";
 import { useCallback, useState, useRef, type FormEvent } from "react";
@@ -384,6 +385,12 @@ export function AssistedDraftPage({
           </SalesPanel>
           {state.data.basket && (
             <>
+              <PurchaseOrder
+                key={state.data.basket.draft.id}
+                company={companyId}
+                id={state.data.basket.draft.id}
+                editable
+              />
               {step === 2 && (
                 <>
                   <Button variant="secondary" onClick={() => setStep(1)}>

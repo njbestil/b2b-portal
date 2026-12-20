@@ -206,6 +206,24 @@ export function createJsonOrderDrafts(
       throw new DraftError("not_found");
   }
   return {
+    withAttachment: (actor, id, write, work) =>
+      run(actor, async (rows, check) => {
+        const row = rows.find(
+          (r) => r.id === id && r.companyId === actor.companyId,
+        );
+        if (
+          !row ||
+          ((write || row.status === "DRAFT") && owned(rows, actor, id) !== row)
+        )
+          throw new DraftError("not_found");
+        if (
+          write &&
+          (!editable(row) || row.submittedSnapshot || row.confirmation)
+        )
+          throw new DraftError("conflict");
+        check();
+        return work();
+      }),
     takeover: (actor, id, change) =>
       run(actor, async (rows, check) => {
         if (actor.role !== "INTERNAL_ADMIN") throw new DraftError("forbidden");

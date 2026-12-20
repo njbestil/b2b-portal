@@ -1,3 +1,4 @@
+import { attachmentRouter, type createAttachments } from "./po-attachments.js";
 import { createAdminOrdersRouter } from "./admin-orders-route.js";
 import type { AdminOrders } from "./services/admin-orders.js";
 import { createSelfProfileRouter } from "./self-profile-route.js";
@@ -101,6 +102,7 @@ interface AppOptions {
   invoices?: InvoiceQueries;
   invoiceDocuments?: InvoiceDocuments;
   orderNotes?: OrderNotesService;
+  attachments?: ReturnType<typeof createAttachments>;
   orderDrafts?: OrderDraftService;
   salesDrafts?: SalesDraftService;
   adminDrafts?: AdminDraftService;
@@ -203,6 +205,7 @@ export function createApp(options: AppOptions = {}) {
     ),
   );
   app.use(createSalesStaffRouter(options.sessions, options.salesStaff));
+  app.use(attachmentRouter(options.sessions, options.attachments));
   app.use(createSalesDraftRouter(options.sessions, options.salesDrafts));
   app.use(
     createSalesDraftRouter(options.sessions, options.adminDrafts, "admin"),
