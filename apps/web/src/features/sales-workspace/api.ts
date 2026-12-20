@@ -335,6 +335,9 @@ export class SalesClient {
       throw new RemoteError("unavailable");
     }
   }
+  get cartOwner() {
+    return this.user;
+  }
   private draftBase(cid: string) {
     return this.adminDraft
       ? "/api/v1/admin/companies/" + salesId(cid)

@@ -86,6 +86,7 @@ export function WorkspaceLayout({
   dark,
   setDark,
   identity,
+  cart,
   accountAction,
 }: {
   role: Role;
@@ -93,6 +94,7 @@ export function WorkspaceLayout({
   dark: boolean;
   setDark: (dark: boolean) => void;
   identity?: { displayName: string };
+  cart?: ReactNode;
   accountAction?: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -182,15 +184,16 @@ export function WorkspaceLayout({
             >
               <Icon name="bell" />
             </Link>
-            {role.startsWith("Customer") && (
-              <Link
-                className="button button-secondary order-link"
-                to="/catalog"
-              >
-                <Icon name="cart" />
-                Order
-              </Link>
-            )}
+            {cart ??
+              (role.startsWith("Customer") && (
+                <Link
+                  className="button button-secondary order-link"
+                  to="/catalog"
+                >
+                  <Icon name="cart" />
+                  Order
+                </Link>
+              ))}
             <div className="profile">
               <span className="avatar" aria-hidden="true">
                 {identity ? initials : profile.initials}

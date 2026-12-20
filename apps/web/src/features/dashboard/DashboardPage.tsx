@@ -131,6 +131,14 @@ export function DashboardSummary({
   const attentionCount = attention.length + (admin ? pending : 0);
   return (
     <>
+      {!sales && (
+        <Link
+          className="button button-primary"
+          to={admin ? "/orders?create=1" : "/orders"}
+        >
+          Create order
+        </Link>
+      )}
       {sales && (
         <Link className="button button-primary" to="/orders?create=1">
           Create order

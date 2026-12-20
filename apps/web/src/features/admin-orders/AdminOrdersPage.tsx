@@ -362,8 +362,8 @@ export function AdminOrdersWorkspace({
   admin: AdminClient;
   actorId?: string;
 }) {
-  const [creating, setCreating] = useState(false),
-    [q, setQ] = useSearchParams(),
+  const [q, setQ] = useSearchParams(),
+    [creating, setCreating] = useState(q.get("create") === "1"),
     [offset, setOffset] = useState(0),
     read = useCallback(
       (s: AbortSignal) => admin.companies(offset, s),
@@ -372,7 +372,9 @@ export function AdminOrdersWorkspace({
     { state, reload } = useRemote(read);
   let selection;
   try {
-    selection = adminOrderSelection(q);
+    const filters = new URLSearchParams(q);
+    filters.delete("create");
+    selection = adminOrderSelection(filters);
   } catch {
     return (
       <Page title="Orders" description="The company or order link is invalid.">

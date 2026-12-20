@@ -1,3 +1,5 @@
+import { BuilderSteps, saveCart, clearCart } from "../order-drafts/Builder";
+import { useEffect } from "react";
 import { Checkout } from "../order-drafts/Checkout";
 import { useCallback, useState, useRef, type FormEvent } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router";
@@ -142,6 +144,7 @@ export function AssistedDraftPage({
     draftId = params.get("draft"),
     navigate = useNavigate(),
     [review, setReview] = useState(false),
+    [step, setStep] = useState(1),
     [address, setAddress] = useState(""),
     [source, setSource] = useState(""),
     [poReference, setPO] = useState(""),
@@ -162,6 +165,10 @@ export function AssistedDraftPage({
     busy = state.busy || state.needsReload;
   const change = (work: (basket: Basket, s: AbortSignal) => Promise<Basket>) =>
     model.write(async (d, s) => ({ ...d, basket: await work(d.basket!, s) }));
+  const saved = state.data?.basket;
+  useEffect(() => {
+    if (saved) saveCart(client.cartOwner, saved);
+  }, [client, saved]);
   const selectedAddress =
     address ||
     state.data?.basket?.draft.deliveryAddressId ||
@@ -173,6 +180,7 @@ export function AssistedDraftPage({
         client={client.checkout(companyId)}
         basket={state.data.basket}
         adminCompany={companyId}
+        onSent={() => clearCart(client.cartOwner, draftId!)}
         onBack={() => setReview(false)}
       />
     );
@@ -204,6 +212,26 @@ export function AssistedDraftPage({
         </Link>
       )}
       <SalesStatus state={state} reload={reload} />
+      {state.data && !state.data.closed && (
+        <BuilderSteps
+          step={saved ? step : 0}
+          basket={
+            saved && selectedAddress !== saved.draft.deliveryAddressId
+              ? { ...saved, draft: { ...saved.draft, deliveryAddressId: null } }
+              : saved
+          }
+          busy={busy}
+          go={(n) => {
+            if (!n) navigate("/orders?create=1");
+            else setStep(n);
+          }}
+        />
+      )}
+      {saved && (
+        <Link className="button button-secondary" to="/orders">
+          Save and close
+        </Link>
+      )}
       {state.data && (
         <>
           <SalesPanel
@@ -227,6 +255,8 @@ export function AssistedDraftPage({
                   View recorded order and customer decision
                 </Link>
               </>
+            ) : saved && step !== 2 ? (
+              <p>Draft saved · {saved.items.length} items</p>
             ) : (
               <form
                 className="sales-form"
@@ -354,76 +384,112 @@ export function AssistedDraftPage({
           </SalesPanel>
           {state.data.basket && (
             <>
-              <SalesPanel title="Draft order items">
-                <p>Draft ID: {state.data.basket.draft.id}</p>
-                <p>
-                  Saved delivery location:{" "}
-                  {state.data.addresses.find(
-                    (a) => a.id === state.data?.basket?.draft.deliveryAddressId,
-                  )?.label ?? "Unavailable — select an active location"}
-                </p>
-                <ul className="sales-record-list">
-                  {state.data.basket.items.map((i) => (
-                    <DraftLine
-                      client={client}
-                      companyId={companyId}
-                      key={`${i.id}:${i.quantity}`}
-                      item={i}
-                      busy={busy}
-                      update={(q) =>
-                        void change((b, s) =>
-                          client.item(
-                            companyId,
-                            b.draft,
-                            { kind: "update", id: i.id, quantity: q },
-                            s,
-                          ),
-                        )
-                      }
-                      remove={() =>
-                        void change((b, s) =>
-                          client.item(
-                            companyId,
-                            b.draft,
-                            { kind: "remove", id: i.id },
-                            s,
-                          ),
-                        )
-                      }
-                    />
-                  ))}
-                </ul>
-                {!state.data.basket.items.length && (
-                  <p>Add customer catalogue products to this draft.</p>
-                )}
-              </SalesPanel>
-              <SalesCatalog
-                client={client}
-                companyId={companyId}
-                render={(p) => (
-                  <ProductQuantity
-                    key={p.id}
-                    product={p}
-                    busy={
+              {step === 2 && (
+                <>
+                  <Button variant="secondary" onClick={() => setStep(1)}>
+                    Back to products
+                  </Button>
+                  <Button
+                    unavailable={
                       busy ||
-                      state.data!.basket!.items.some(
-                        (i) => i.productId === p.id,
-                      )
+                      !saved?.draft.deliveryAddressId ||
+                      selectedAddress !== saved.draft.deliveryAddressId
                     }
-                    save={(q) =>
-                      change((b, s) =>
-                        client.item(
-                          companyId,
-                          b.draft,
-                          { kind: "add", productId: p.id, quantity: q },
-                          s,
-                        ),
-                      )
-                    }
+                    onClick={() => setStep(3)}
+                  >
+                    Continue to review
+                  </Button>
+                </>
+              )}
+              {step !== 2 && (
+                <SalesPanel title="Draft order items">
+                  <p>Draft ID: {state.data.basket.draft.id}</p>
+                  <p>
+                    Saved delivery location:{" "}
+                    {state.data.addresses.find(
+                      (a) =>
+                        a.id === state.data?.basket?.draft.deliveryAddressId,
+                    )?.label ?? "Unavailable — select an active location"}
+                  </p>
+                  <ul className="sales-record-list">
+                    {state.data.basket.items.map((i) => (
+                      <DraftLine
+                        client={client}
+                        companyId={companyId}
+                        key={`${i.id}:${i.quantity}`}
+                        item={i}
+                        busy={busy}
+                        update={(q) =>
+                          void change((b, s) =>
+                            client.item(
+                              companyId,
+                              b.draft,
+                              { kind: "update", id: i.id, quantity: q },
+                              s,
+                            ),
+                          )
+                        }
+                        remove={() =>
+                          void change((b, s) =>
+                            client.item(
+                              companyId,
+                              b.draft,
+                              { kind: "remove", id: i.id },
+                              s,
+                            ),
+                          )
+                        }
+                      />
+                    ))}
+                  </ul>
+                  {!state.data.basket.items.length && (
+                    <p>Add customer catalogue products to this draft.</p>
+                  )}
+                </SalesPanel>
+              )}
+              {step === 1 && (
+                <>
+                  <Button
+                    unavailable={busy || !saved?.items.length}
+                    onClick={() => setStep(2)}
+                  >
+                    Continue to delivery
+                  </Button>
+                  <SalesCatalog
+                    client={client}
+                    companyId={companyId}
+                    render={(p) => (
+                      <ProductQuantity
+                        key={p.id}
+                        product={p}
+                        busy={
+                          busy ||
+                          state.data!.basket!.items.some(
+                            (i) => i.productId === p.id,
+                          )
+                        }
+                        save={(q) =>
+                          change((b, s) =>
+                            client.item(
+                              companyId,
+                              b.draft,
+                              { kind: "add", productId: p.id, quantity: q },
+                              s,
+                            ),
+                          )
+                        }
+                      />
+                    )}
                   />
-                )}
-              />
+                </>
+              )}
+              {step === 3 && (
+                <Button variant="secondary" onClick={() => setStep(2)}>
+                  Back to delivery
+                </Button>
+              )}
               {client.adminDraft &&
+                (!state.data.basket.items.length || step === 3) &&
                 (!state.data.basket.items.length ? (
                   <Button
                     variant="danger"
@@ -434,7 +500,10 @@ export function AssistedDraftPage({
                         await client.deleteEmpty(companyId, d.basket!.draft, s);
                         return { ...d, basket: null };
                       });
-                      if (ok) navigate("/orders?companyId=" + companyId);
+                      if (ok) {
+                        clearCart(client.cartOwner, draftId!);
+                        navigate("/orders?companyId=" + companyId);
+                      }
                     }}
                   >
                     Delete empty draft
@@ -450,60 +519,66 @@ export function AssistedDraftPage({
                   </Button>
                 ))}
               <>
-                <SalesContacts
-                  client={client}
-                  companyId={companyId}
-                  select={setContact}
-                  busy={busy}
-                />
-                <SalesPanel title="Request customer confirmation">
-                  <p>
-                    {contact
-                      ? `Selected contact: ${contact.displayName}`
-                      : "Choose an active customer contact above."}
-                  </p>
-                  <p>
-                    This freezes the saved items and delivery location. The
-                    designated contact or a company Customer Admin can confirm
-                    or reject. Confirmation alone does not submit to ERP.
-                  </p>
-                  <Button
-                    unavailable={
-                      busy ||
-                      !contact ||
-                      !state.data.basket.items.length ||
-                      !state.data.basket.draft.deliveryAddressId
-                    }
-                    onClick={async () => {
-                      const b = state.data?.basket;
-                      if (!b || !contact) return;
-                      const ok = await model.write(async (d, s) => {
-                        await client.requestConfirmation(
-                          companyId,
-                          b.draft,
-                          contact.id,
-                          s,
-                          `sales-confirmation:${b.draft.id}`,
-                        );
-                        return d;
-                      });
-                      if (ok)
-                        navigate(
-                          client.adminDraft
-                            ? "/orders?companyId=" +
-                                companyId +
-                                "&orderId=" +
-                                b.draft.id
-                            : `/customers/${companyId}/orders/${b.draft.id}`,
-                          {
-                            replace: true,
-                          },
-                        );
-                    }}
-                  >
-                    Request customer confirmation
-                  </Button>
-                </SalesPanel>
+                {step === 3 && (
+                  <>
+                    <SalesContacts
+                      client={client}
+                      companyId={companyId}
+                      select={setContact}
+                      busy={busy}
+                    />
+                    <SalesPanel title="Request customer confirmation">
+                      <p>
+                        {contact
+                          ? `Selected contact: ${contact.displayName}`
+                          : "Choose an active customer contact above."}
+                      </p>
+                      <p>
+                        This freezes the saved items and delivery location. The
+                        designated contact or a company Customer Admin can
+                        confirm or reject. Confirmation alone does not submit to
+                        ERP.
+                      </p>
+                      <Button
+                        unavailable={
+                          busy ||
+                          !contact ||
+                          !state.data.basket.items.length ||
+                          !state.data.basket.draft.deliveryAddressId
+                        }
+                        onClick={async () => {
+                          const b = state.data?.basket;
+                          if (!b || !contact) return;
+                          const ok = await model.write(async (d, s) => {
+                            await client.requestConfirmation(
+                              companyId,
+                              b.draft,
+                              contact.id,
+                              s,
+                              `sales-confirmation:${b.draft.id}`,
+                            );
+                            return d;
+                          });
+                          if (ok) clearCart(client.cartOwner, b.draft.id);
+                          if (ok)
+                            navigate(
+                              client.adminDraft
+                                ? "/orders?companyId=" +
+                                    companyId +
+                                    "&orderId=" +
+                                    b.draft.id
+                                : `/customers/${companyId}/orders/${b.draft.id}`,
+                              {
+                                replace: true,
+                              },
+                            );
+                        }}
+                      >
+                        Request customer confirmation
+                      </Button>
+                    </SalesPanel>
+                  </>
+                )}
                 {!client.adminDraft && (
                   <PrivateOrderNotes
                     client={client}
