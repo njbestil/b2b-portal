@@ -289,3 +289,51 @@ test(
     assert.equal(f.calls.length, 1);
   },
 );
+
+test(
+  "requested delivery is bound to the approved quote, retained and dispatched",
+  opts,
+  async (t) => {
+    const f = await setup(t),
+      request = { date: "2099-06-17", instructions: "Use receiving dock" };
+    assert.equal(await f.submit.supportsDelivery(), true);
+    const quote = await f.submit.quote(
+      f.approver,
+      f.id,
+      f.confirmationId,
+      request,
+    );
+    assert.deepEqual(quote.delivery.request, request);
+    const send = (deliveryRequest) =>
+      f.submit(f.approver, f.id, "delivery-quote", {
+        confirmationId: f.confirmationId,
+        quoteToken: quote.token,
+        deliveryRequest,
+      });
+    await assert.rejects(send({ ...request, date: "2099-06-18" }));
+    assert.equal(f.calls.length, 0);
+    await send(request);
+    const row = await f.state();
+    assert.deepEqual(row.order_snapshot.delivery.request, request);
+    assert.deepEqual(f.calls[0].deliveryRequest, request);
+    assert.equal(row.integration_status, "SUCCESS");
+  },
+);
+test("Dubai date rollover, calendar validation and bounded delivery instructions", async () => {
+  const { deliveryRequest } =
+    await import("../dist/services/delivery-request.js");
+  const now = new Date("2026-12-19T20:01:00Z");
+  assert.deepEqual(deliveryRequest({ date: "2026-12-20" }, now), {
+    date: "2026-12-20",
+  });
+  for (const input of [
+    { date: "2026-12-19" },
+    { date: "2027-02-29" },
+    { instructions: "x".repeat(501) },
+    { instructions: " " },
+    { instructions: "dock\n2" },
+    { promisedDate: "2099-01-01" },
+    {},
+  ])
+    assert.throws(() => deliveryRequest(input, now));
+});

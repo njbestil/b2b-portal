@@ -1,5 +1,6 @@
 import { canReorder } from "./reorder-notices";
 import { RecordSummary } from "../../shared/ui";
+import { RequestSummary } from "../order-drafts/DeliveryRequest";
 import { Pagination } from "../../shared/Pagination";
 import { Drawer } from "../../shared/Drawer";
 import {
@@ -101,6 +102,7 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
                 {s.delivery.label}
                 <br />
                 {s.delivery.line1}
+                <RequestSummary request={s.delivery.request} />
                 {s.delivery.contactName && (
                   <>
                     <br />

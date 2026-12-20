@@ -386,3 +386,21 @@ test("customer orders keep builder links, safe channels and accessible navigatio
   assert.equal(api.publicSource("internalRemarks"), undefined);
   assert.equal(api.publicSource(null), undefined);
 });
+
+test("delivery requests remain distinct from promised dates and private fields are excluded", async () => {
+  const { readRequest, RequestSummary } = await vite.ssrLoadModule(
+    "/src/features/order-drafts/DeliveryRequest.tsx",
+  );
+  assert.equal(renderToStaticMarkup(createElement(RequestSummary, {})), "");
+  assert.throws(() => readRequest({ date: "2099-02-30" }));
+  const request = readRequest({
+    date: "2099-01-05",
+    instructions: "<receiving>",
+    remarks: "PRIVATE_SENTINEL",
+  });
+  const html = renderToStaticMarkup(createElement(RequestSummary, { request }));
+  assert.match(html, /Requested delivery/);
+  assert.match(html, /not promised/);
+  assert.match(html, /&lt;receiving&gt;/);
+  assert.doesNotMatch(html, /PRIVATE_SENTINEL/);
+});

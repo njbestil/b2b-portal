@@ -27,6 +27,9 @@ export function createApp() {
   const submissions = createSubmissionService(orders);
   const cancellations = createCancellationService(orders.findById);
 
+  app.get("/mock-erp/v1/capabilities", (_req, res) => {
+    res.json({ deliveryRequests: true });
+  });
   app.get("/", (_request, response) => {
     response.json({ service: "b2b-portal-mock-erp" });
   });

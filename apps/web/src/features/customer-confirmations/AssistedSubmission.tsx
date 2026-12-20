@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import {
+  DeliveryFields,
+  RequestSummary,
+  type RequestChoice,
+} from "../order-drafts/DeliveryRequest";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import { Button, RefreshButton } from "../../shared/ui";
 import { RemoteModel, remoteMessage } from "../../shared/remote";
 import type { ConfirmationClient, SubmissionQuote } from "./api";
@@ -14,6 +19,8 @@ export function AssistedSubmission({
   client: Pick<ConfirmationClient, "quote" | "submit">;
   onSubmitted: () => void;
 }) {
+  const [choice, setChoice] = useState<RequestChoice>(),
+    [dirty, setDirty] = useState(false);
   const model = useMemo(() => new RemoteModel<SubmissionQuote>(), []);
   const state = useSyncExternalStore(
     model.subscribe,
@@ -37,35 +44,56 @@ export function AssistedSubmission({
       <div role="alert">
         {state.error ? remoteMessage(state.error, state.needsReload) : ""}
       </div>
+      {!state.saved && (
+        <DeliveryFields
+          value={choice}
+          disabled={state.busy || state.needsReload}
+          change={(v) => {
+            setChoice(v);
+            setDirty(true);
+          }}
+        />
+      )}
       <RefreshButton
         variant="secondary"
         unavailable={state.busy}
-        onClick={() =>
-          void model.load((s) => client.quote(id, confirmationId, s))
-        }
+        onClick={() => {
+          void model
+            .load((s) => client.quote(id, confirmationId, s, choice))
+            .then(() => {
+              if (model.snapshot().data) setDirty(false);
+            });
+        }}
         label="Refresh submission prices"
       />
-      {state.data && !state.busy && !state.needsReload && !state.saved && (
-        <>
-          <SubmissionQuoteDetails quote={state.data} />
-          <p>
-            Accept these prices and delivery details to submit this confirmed
-            order. Availability and eligibility are checked again. Submission
-            does not guarantee ERP acceptance.
-          </p>
-          <Button
-            onClick={() =>
-              void model.write(async (quote, s) => {
-                await client.submit(id, quote, s);
-                onSubmitted();
-                return quote;
-              })
-            }
-          >
-            Accept prices and submit order
-          </Button>
-        </>
+      {dirty && (
+        <p>Refresh submission prices to review your delivery changes.</p>
       )}
+      {!dirty &&
+        state.data &&
+        !state.busy &&
+        !state.needsReload &&
+        !state.saved && (
+          <>
+            <SubmissionQuoteDetails quote={state.data} />
+            <p>
+              Accept these prices and delivery details to submit this confirmed
+              order. Availability and eligibility are checked again. Submission
+              does not guarantee ERP acceptance.
+            </p>
+            <Button
+              onClick={() =>
+                void model.write(async (quote, s) => {
+                  await client.submit(id, quote, s);
+                  onSubmitted();
+                  return quote;
+                })
+              }
+            >
+              Accept prices and submit order
+            </Button>
+          </>
+        )}
     </section>
   );
 }
@@ -90,6 +118,7 @@ export function SubmissionQuoteDetails({
           {quote.delivery.label}
           <br />
           {quote.delivery.line1}
+          <RequestSummary request={quote.delivery.request} />
         </dd>
         {quote.delivery.contactName && (
           <>

@@ -11,6 +11,7 @@ export interface OrderSnapshotInput {
     readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER" | "INTERNAL_ADMIN";
   };
   readonly delivery: {
+    readonly request?: import("../services/delivery-request.js").DeliveryRequest;
     readonly id: string;
     readonly companyId: string;
     readonly label: string;
@@ -41,6 +42,7 @@ export interface OrderSnapshot {
     readonly role: "CUSTOMER_ADMIN" | "CUSTOMER_USER" | "INTERNAL_ADMIN";
   };
   readonly delivery: {
+    readonly request?: import("../services/delivery-request.js").DeliveryRequest;
     readonly id: string;
     readonly label: string;
     readonly line1: string;

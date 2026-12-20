@@ -1,3 +1,4 @@
+import { deliveryRequest } from "../services/delivery-request.js";
 import {
   addDecimals,
   compareDecimals,
@@ -83,6 +84,7 @@ export function createPostgresOrderSubmission(
   gateway: {
     send(request: MockSubmissionRequest): Promise<MockSubmissionResult>;
   },
+  supportsDelivery: () => Promise<boolean> = async () => false,
 ) {
   const dispatch = createPostgresSubmissionDispatch(pool, gateway);
   async function execute(
@@ -117,14 +119,21 @@ export function createPostgresOrderSubmission(
     const id = draftId(rawId);
     if (!input || typeof input !== "object" || Array.isArray(input))
       throw new DraftError("invalid_input");
-    const body = input as {
+    const { deliveryRequest: rawDelivery, ...rest } = input as Record<
+      string,
+      unknown
+    >;
+    const requested =
+      rawDelivery === undefined ? undefined : deliveryRequest(rawDelivery);
+    const body = rest as {
       version?: unknown;
       confirmationId?: unknown;
       quoteToken?: unknown;
     };
     const assisted = Object.hasOwn(body, "confirmationId");
     const directQuote = !assisted && Object.hasOwn(body, "quoteToken");
-    if (admin && !directQuote) throw new DraftError("invalid_input");
+    if ((admin || (requested && !assisted)) && !directQuote)
+      throw new DraftError("invalid_input");
     const confirmationId = assisted ? draftId(body.confirmationId) : undefined;
     if (
       typeof key !== "string" ||
@@ -155,6 +164,12 @@ export function createPostgresOrderSubmission(
         "SELECT 1 FROM submission_idempotency WHERE key_hash=$1 AND company_id=$2 AND user_id=$3 AND order_id=$4",
         [keyHash, who.companyId, who.userId, id],
       );
+      if (
+        requested &&
+        (preview || !prior.rowCount) &&
+        !(await supportsDelivery())
+      )
+        throw new DraftError("unavailable");
       if (preview || !prior.rowCount)
         catalog = await source.readSnapshot(
           new AbortController().signal,
@@ -262,6 +277,7 @@ export function createPostgresOrderSubmission(
           orderId: id,
           canonicalRequest: JSON.stringify({
             schemaVersion: 1,
+            ...(requested ? { deliveryRequest: requested } : {}),
             orderId: id,
             ...(assisted
               ? { confirmationId, quoteToken: body.quoteToken }
@@ -438,7 +454,12 @@ export function createPostgresOrderSubmission(
               displayName: user.displayName,
               role: who.role,
             },
-            delivery,
+            delivery: {
+              ...delivery,
+              ...(requested
+                ? { request: deliveryRequest(requested, new Date(submittedAt)) }
+                : {}),
+            },
             items: resolved.map(({ line, product, price }) => ({
               itemId: line.id,
               productId: line.productId,
@@ -506,6 +527,7 @@ export function createPostgresOrderSubmission(
           }
           const payload: MockSubmissionRequest = {
             externalRequestReference: outboundReference,
+            ...(requested ? { deliveryRequest: requested } : {}),
             portalOrderId: id,
             customerId: company.reference,
             items: resolved.map(({ line, reference, product, price }) => ({
@@ -582,6 +604,7 @@ export function createPostgresOrderSubmission(
     (actor: AuthorizedActor, id: unknown, key: unknown, input: unknown) =>
       execute(actor, id, key, input),
     {
+      supportsDelivery,
       async adminSubmit(
         actor: AuthorizedActor,
         company: unknown,
@@ -606,13 +629,14 @@ export function createPostgresOrderSubmission(
         id: unknown,
         version: unknown,
         adminCompany?: unknown,
+        request?: unknown,
       ) {
         try {
           await execute(
             actor,
             id,
             randomUUID(),
-            { version, quoteToken: "preview" },
+            { version, quoteToken: "preview", deliveryRequest: request },
             true,
             adminCompany,
           );
@@ -626,13 +650,14 @@ export function createPostgresOrderSubmission(
         actor: AuthorizedActor,
         id: unknown,
         confirmationId: unknown,
+        request?: unknown,
       ): Promise<Quote> {
         try {
           await execute(
             actor,
             id,
             "preview",
-            { confirmationId, quoteToken: "preview" },
+            { confirmationId, quoteToken: "preview", deliveryRequest: request },
             true,
           );
         } catch (error) {

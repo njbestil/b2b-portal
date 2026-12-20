@@ -135,6 +135,15 @@ export function createOrderDraftRouter(
       }
     },
   );
+  router.get(
+    "/api/v1/orders/delivery-capabilities",
+    authorize("orders.read", sessions),
+    async (_req, res) => {
+      sendSuccess(res, {
+        supported: (await submit?.supportsDelivery?.()) === true,
+      });
+    },
+  );
   router.post(
     "/api/v1/order-drafts/:id/checkout",
     authorize("order-drafts.manage", sessions),
@@ -145,7 +154,9 @@ export function createOrderDraftRouter(
         if (
           Object.keys(req.query).length ||
           !req.body ||
-          Object.keys(req.body).join(",") !== "version"
+          Object.keys(req.body)
+            .filter((k) => k !== "deliveryRequest")
+            .join(",") !== "version"
         )
           throw new DraftError("invalid_input");
         if (!submit) throw new DraftError("unavailable");
@@ -155,6 +166,8 @@ export function createOrderDraftRouter(
             actorFor(req),
             req.params.id,
             req.body.version,
+            undefined,
+            req.body.deliveryRequest,
           ),
         );
       } catch (e) {
@@ -174,7 +187,9 @@ export function createOrderDraftRouter(
           !request.body ||
           typeof request.body !== "object" ||
           Array.isArray(request.body) ||
-          Object.keys(request.body).join(",") !== "confirmationId"
+          Object.keys(request.body)
+            .filter((k) => k !== "deliveryRequest")
+            .join(",") !== "confirmationId"
         )
           throw new DraftError("invalid_input");
         if (!submit) throw new DraftError("unavailable");
@@ -184,6 +199,7 @@ export function createOrderDraftRouter(
             actorFor(request),
             request.params.id,
             request.body.confirmationId,
+            request.body.deliveryRequest,
           ),
         );
       } catch (e) {
@@ -236,11 +252,21 @@ export function createOrderDraftRouter(
           const actor = actorFor(req),
             { companyId, id } = req.params;
           if (step === "checkout") {
-            if (Object.keys(req.body).join(",") !== "version")
+            if (
+              Object.keys(req.body)
+                .filter((k) => k !== "deliveryRequest")
+                .join(",") !== "version"
+            )
               throw new DraftError("invalid_input");
             sendSuccess(
               res,
-              await submit.directQuote(actor, id, req.body.version, companyId),
+              await submit.directQuote(
+                actor,
+                id,
+                req.body.version,
+                companyId,
+                req.body.deliveryRequest,
+              ),
             );
           } else {
             if (

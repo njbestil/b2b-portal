@@ -1,3 +1,4 @@
+import type { RequestChoice } from "../order-drafts/DeliveryRequest";
 import { reorderNotices } from "../order-history/reorder-notices";
 import { historyOrder, historySnapshot } from "../order-history/api";
 import {
@@ -593,19 +594,31 @@ export class SalesClient {
     if (!this.adminDraft) throw new RemoteError("forbidden");
     const base = this.draftBase(cid) + "/order-drafts/";
     return {
-      review: ({ draft }: Basket) =>
+      review: ({ draft }: Basket, deliveryRequest?: RequestChoice) =>
         this.call(
           base + salesId(draft.id) + "/checkout",
           new AbortController().signal,
           "POST",
-          { version: draft.version },
+          {
+            version: draft.version,
+            ...(deliveryRequest ? { deliveryRequest } : {}),
+          },
         ),
-      place: async ({ draft }: Basket, quoteToken: string) => {
+      place: async (
+        { draft }: Basket,
+        quoteToken: string,
+        deliveryRequest?: RequestChoice,
+      ) => {
         const receipt = await this.call(
           base + salesId(draft.id) + "/submit",
           new AbortController().signal,
           "POST",
-          { version: draft.version, quoteToken, confirmed: true },
+          {
+            version: draft.version,
+            quoteToken,
+            confirmed: true,
+            ...(deliveryRequest ? { deliveryRequest } : {}),
+          },
           "checkout:" + quoteToken,
         );
         if (receipt.orderId !== draft.id) throw new RemoteError("unavailable");

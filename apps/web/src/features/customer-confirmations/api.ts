@@ -1,4 +1,8 @@
 import {
+  readRequest,
+  type RequestChoice,
+} from "../order-drafts/DeliveryRequest";
+import {
   AuthError,
   type SessionClient,
   type SessionUser,
@@ -225,6 +229,7 @@ export class ConfirmationClient {
     id: string,
     confirmationId: string,
     signal: AbortSignal,
+    deliveryRequest?: RequestChoice,
   ): Promise<SubmissionQuote> {
     if (!entityId(id) || !entityId(confirmationId))
       throw new RemoteError("invalid");
@@ -233,7 +238,10 @@ export class ConfirmationClient {
         {
           path: `/api/v1/orders/${id}/submission-quote`,
           method: "POST",
-          body: { confirmationId },
+          body: {
+            confirmationId,
+            ...(deliveryRequest ? { deliveryRequest } : {}),
+          },
         },
         signal,
       ),
@@ -247,7 +255,13 @@ export class ConfirmationClient {
       {
         path: `/api/v1/order-drafts/${id}/submit`,
         method: "POST",
-        body: { confirmationId: quote.confirmationId, quoteToken: quote.token },
+        body: {
+          confirmationId: quote.confirmationId,
+          quoteToken: quote.token,
+          ...(quote.delivery.request
+            ? { deliveryRequest: quote.delivery.request }
+            : {}),
+        },
       },
       signal,
     );
@@ -289,6 +303,7 @@ export class ConfirmationClient {
 }
 export type SubmissionQuote = {
   delivery: {
+    request?: RequestChoice | undefined;
     label: string;
     line1: string;
     contactName: string | null;
@@ -379,6 +394,9 @@ export function quoteDetails(
     currency: value.currency,
     total: value.total,
     delivery: {
+      ...(value.delivery.request !== undefined
+        ? { request: readRequest(value.delivery.request) }
+        : {}),
       label: value.delivery.label as string,
       line1: value.delivery.line1 as string,
       contactName: value.delivery.contactName as string | null,
