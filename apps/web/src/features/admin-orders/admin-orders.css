@@ -20,22 +20,29 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.admin-order-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.admin-order-list a {
-  display: grid;
+.order-views {
+  display: flex;
   gap: 0.5rem;
-  padding-block: 1rem;
-  border-block-end: 1px solid var(--border);
-  text-decoration: none;
+  overflow: auto;
+  padding: 0.5rem;
+  margin-block: 1rem;
 }
-.admin-order-list a[aria-current] {
-  border-inline-start: 3px solid var(--action);
-  padding-inline-start: 0.75rem;
-  background: var(--surface-accent);
+.order-views button {
+  white-space: nowrap;
+  padding: 0.65rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--surface-muted);
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+}
+.order-views button[aria-pressed="true"],
+.order-views button:hover {
+  background: var(--action);
+  color: white;
+}
+.admin-order-list table {
+  min-inline-size: 62rem;
 }
 .admin-order-detail small {
   display: block;

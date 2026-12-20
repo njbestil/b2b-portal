@@ -238,8 +238,12 @@ function Orders({
   actorId: string | undefined;
 }) {
   const [, setSelection] = useSearchParams();
-  const [filters, setFilters] = useState<HistoryFilters>(emptyFilters),
-    [applied, setApplied] = useState<HistoryFilters>(emptyFilters),
+  const [filters, setFilters] = useState<
+      HistoryFilters & { source?: string; creator?: string }
+    >(emptyFilters),
+    [applied, setApplied] = useState<
+      HistoryFilters & { source?: string; creator?: string }
+    >(emptyFilters),
     [offset, setOffset] = useState(0);
   const read = useCallback(
       (s: AbortSignal) => client.list(company, applied, offset, s),
@@ -248,6 +252,29 @@ function Orders({
     { state, reload } = useRemote(read);
   return (
     <>
+      <div className="order-views" role="group" aria-label="Order views">
+        {["all", ...adminOrderStatuses].map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={applied.status === status}
+            onClick={() => {
+              setOffset(0);
+              setFilters({ ...filters, status });
+              setApplied({ ...applied, status });
+            }}
+          >
+            {status === "all" ? "All" : name(status)}{" "}
+            <strong>
+              {state.data
+                ? status === "all"
+                  ? Object.values(state.data.counts).reduce((a, b) => a + b, 0)
+                  : state.data.counts[status]
+                : "…"}
+            </strong>
+          </button>
+        ))}
+      </div>
       <form
         className="admin-order-filters"
         onSubmit={(e) => {
@@ -272,6 +299,35 @@ function Orders({
             {adminOrderStatuses.map((s) => (
               <option key={s} value={s}>
                 {name(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Field
+          label="Creator name"
+          maxLength={160}
+          value={filters.creator ?? ""}
+          onChange={(e) => setFilters({ ...filters, creator: e.target.value })}
+        />
+        <label className="field">
+          <span>Source</span>
+          <select
+            value={filters.source ?? ""}
+            onChange={(e) => setFilters({ ...filters, source: e.target.value })}
+          >
+            <option value="">All sources</option>
+            {[
+              "PORTAL",
+              "PHONE",
+              "WHATSAPP",
+              "EMAIL",
+              "WALK_IN",
+              "PURCHASE_ORDER",
+              "INTERNAL",
+              "OTHER",
+            ].map((s) => (
+              <option key={s} value={s}>
+                {s.replaceAll("_", " ")}
               </option>
             ))}
           </select>
@@ -312,36 +368,81 @@ function Orders({
           className="panel admin-order-list"
           aria-label="Company order list"
         >
-          {state.data && !state.data.items.length && <p>No matching orders.</p>}
-          <ul>
-            {state.data?.items.map((o) => (
-              <li key={o.id}>
-                <Link
-                  to={adminOrdersLink(company, o.id)}
-                  aria-haspopup="dialog"
-                  aria-current={order === o.id ? "true" : undefined}
-                >
-                  <strong>{o.orderNumber ?? "Unnumbered order"}</strong>
-                  <small>{o.id}</small>
-                  <span>
-                    {name(o.status)} ·{" "}
-                    {o.integrationStatus.replaceAll("_", " ")}
-                  </span>
-                  <time dateTime={o.createdAt}>
-                    {date(o.createdAt)} (Dubai)
-                  </time>
-                </Link>
-                {o.status === "DRAFT" && o.createdByUserId === actorId && (
-                  <Link
-                    className="button button-secondary"
-                    to={"/orders?compose=" + company + "&draft=" + o.id}
-                  >
-                    Edit draft
-                  </Link>
+          <div
+            className="card-table"
+            role="region"
+            aria-label="Order results"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    "Order",
+                    "Customer",
+                    "Creator",
+                    "Source",
+                    "Created (Dubai)",
+                    "Total",
+                    "Status",
+                    "Action",
+                  ].map((h) => (
+                    <th key={h} scope="col">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {state.data && !state.data.items.length && (
+                  <TableEmptyRow columns={8}>No matching orders.</TableEmptyRow>
                 )}
-              </li>
-            ))}
-          </ul>
+                {state.data?.items.map((o) => (
+                  <tr key={o.id}>
+                    <th scope="row">
+                      {o.orderNumber ?? "Order " + o.id.slice(0, 8)}
+                    </th>
+                    <td>{o.customer ?? "—"}</td>
+                    <td>{o.creatorName ?? "—"}</td>
+                    <td>{o.source?.replaceAll("_", " ") ?? "—"}</td>
+                    <td>{date(o.createdAt)}</td>
+                    <td>
+                      {o.amount && o.currency
+                        ? o.currency + " " + o.amount
+                        : "—"}
+                    </td>
+                    <td>
+                      <Badge tone="neutral">{name(o.status)}</Badge>
+                    </td>
+                    <td>
+                      <Link
+                        className="button button-secondary"
+                        aria-haspopup="dialog"
+                        aria-label={"View " + (o.orderNumber ?? o.id)}
+                        to={adminOrdersLink(o.companyId, o.id)}
+                      >
+                        View
+                      </Link>
+                      {o.status === "DRAFT" &&
+                        o.createdByUserId === actorId && (
+                          <Link
+                            className="button button-secondary"
+                            to={
+                              "/orders?compose=" +
+                              o.companyId +
+                              "&draft=" +
+                              o.id
+                            }
+                          >
+                            Edit draft
+                          </Link>
+                        )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination
             label="Order pages"
             offset={offset}
@@ -410,7 +511,7 @@ export function AdminOrdersWorkspace({
     <Page
       title="Orders"
       eyebrow="Order management"
-      description="Select a company to review its orders or create a draft."
+      description="Review all companies or narrow the list. Create an order to submit directly or request customer confirmation."
     >
       <section className="panel company-picker">
         {creating ? (
@@ -452,7 +553,9 @@ export function AdminOrdersWorkspace({
               )
             }
           >
-            <option value="">Select a company</option>
+            <option value="">
+              {creating ? "Select a company" : "All companies"}
+            </option>
             {!creating &&
               company &&
               !state.data?.items.some((c) => c.id === company) && (
@@ -481,7 +584,7 @@ export function AdminOrdersWorkspace({
           />
         )}
       </section>
-      {creating ? null : company ? (
+      {!creating && (
         <Orders
           actorId={actorId}
           key={company}
@@ -489,8 +592,6 @@ export function AdminOrdersWorkspace({
           company={company}
           order={order}
         />
-      ) : (
-        <p>Select a company to load its orders.</p>
       )}
     </Page>
   );

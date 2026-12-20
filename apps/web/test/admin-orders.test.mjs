@@ -151,3 +151,24 @@ test("connected Orders workspace renders company and filter controls without voi
   assert.match(html, />Order status</);
   assert.match(html, /type="date"/);
 });
+
+test("default admin view shows cross-company controls and table headers before data arrives", () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(ui.AdminOrdersWorkspace, { client: {}, admin: {} }),
+    ),
+  );
+  for (const label of [
+    "All companies",
+    "Order views",
+    "Creator name",
+    "All sources",
+    "Customer",
+    "Total",
+    "Create order",
+  ])
+    assert.ok(html.includes(label), label);
+  assert.match(html, /<thead>/);
+});

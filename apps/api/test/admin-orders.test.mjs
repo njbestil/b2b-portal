@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { adminOrdersFixture } from "./helpers/admin-orders-fixture.mjs";
 import { barrier } from "./helpers/auth-fixture.mjs";
 import {
+  allAdminCompanies,
   adminOrderFilters,
   adminOrderDetail,
 } from "../dist/services/admin-orders.js";
@@ -21,6 +22,31 @@ for (const provider of ["json", "postgresql"]) {
       const f = await adminOrdersFixture(t, provider),
         a = await f.actor(),
         company = f.data.companies[0].id;
+      const all = await f.service.list(a, allAdminCompanies, {
+        offset: 0,
+        limit: 20,
+      });
+      assert.ok(all.total > 24);
+      assert.equal(
+        Object.values(all.counts).reduce((x, y) => x + y, 0),
+        all.total,
+      );
+      const filtered = await f.service.list(a, company, undefined, {
+        creator: f.data.users[2].displayName,
+        search: f.orders[1].orderNumber,
+      });
+      assert.ok(
+        filtered.items.some(
+          (i) =>
+            i.amount === "24.25" &&
+            i.customer === f.data.companies[0].legalName,
+        ),
+      );
+      assert.equal(
+        (await f.service.list(a, company, undefined, { source: "PHONE" }))
+          .total,
+        0,
+      );
       let result = await f.service.list(a, company, { offset: 0, limit: 20 });
       assert.equal(result.total, 24);
       assert.equal(result.items.length, 20);
@@ -160,12 +186,17 @@ for (const provider of ["json", "postgresql"]) {
           .map((r) => r.id),
       );
       assert.deepEqual(Object.keys(rows[0]).sort(), [
+        "amount",
         "companyId",
         "createdAt",
         "createdByUserId",
+        "creatorName",
+        "currency",
+        "customer",
         "id",
         "integrationStatus",
         "orderNumber",
+        "source",
         "status",
       ]);
       const drafts = await get(globalPath + "?status=DRAFT");
