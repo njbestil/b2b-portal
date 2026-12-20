@@ -193,6 +193,13 @@ for (const provider of ["json", "postgresql"]) {
         own = await f.add(),
         foreign = await f.add(2, { targetId: f.data.orders[2].id }),
         staff = await f.add(1);
+      const admin = await f.actor(0),
+        notice = await f.add(0, { type: "order.delivered" });
+      assert.equal(
+        (await f.inbox.list(admin, {})).items.find((r) => r.id === notice.id)
+          .href,
+        `/orders?companyId=${f.data.orders[1].companyId}&orderId=${notice.targetId}`,
+      );
       let p = await f.inbox.list(actor, {});
       assert.equal(p.items.find((r) => r.id === foreign.id).href, null);
       assert.ok(p.items.find((r) => r.id === own.id).href);

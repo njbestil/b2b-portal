@@ -31,6 +31,18 @@ const templates = {
     "Customer rejected an order",
     "The customer rejected the assisted order. Review the recorded decision.",
   ],
+  "order.submitted": [
+    "Order submitted",
+    "The portal received your order. Follow its progress in order details.",
+  ],
+  "order.fulfilling": [
+    "Fulfillment started",
+    "Your order is being prepared for delivery.",
+  ],
+  "order.delivered": [
+    "Order delivered",
+    "Your order has been marked as delivered.",
+  ],
   "order.confirmed": [
     "ERP order acknowledgement received",
     "ERP acknowledged this order. Check its current business and fulfillment status.",
@@ -257,30 +269,56 @@ export function businessNotificationRecords(
     const submitter =
       snapshot?.submittedBy.id ?? (customer(r.creatorId) ? r.creatorId : null);
     if (r.kind === "order") {
-      if (!snapshot) return [];
       if (
-        r.erpReference &&
-        [
+        !snapshot ||
+        ![
           "SUBMITTED",
           "CONFIRMED",
           "FULFILLING",
           "DELIVERED",
           "CANCELLED",
         ].includes(r.status)
-      ) {
-        if (submitter && customer(submitter))
+      )
+        return [];
+      // Company admins already receive their own transactional notice for Admin entry.
+      const recipients = new Set<string>();
+      if (
+        submitter &&
+        (customer(submitter) ||
+          users.some(
+            (u) =>
+              u.id === submitter &&
+              u.role === "INTERNAL_ADMIN" &&
+              u.companyId === null &&
+              u.status === "ACTIVE",
+          ))
+      )
+        recipients.add(submitter);
+      if (sales(r.creatorId)) recipients.add(r.creatorId);
+      for (const recipient of recipients) {
+        add(
+          "order.submitted",
+          recipient,
+          r.id,
+          r.id,
+          "order",
+          snapshot.submittedAt,
+        );
+        if (r.status === "FULFILLING" || r.status === "DELIVERED")
           add(
-            "order.confirmed",
-            submitter,
+            r.status === "FULFILLING" ? "order.fulfilling" : "order.delivered",
+            recipient,
             r.id,
             r.id,
             "order",
             new Date(now).toISOString(),
           );
-        if (sales(r.creatorId))
+      }
+      if (r.erpReference) {
+        for (const recipient of recipients)
           add(
             "order.confirmed",
-            r.creatorId,
+            recipient,
             r.id,
             r.id,
             "order",

@@ -692,8 +692,42 @@ test("processing-delay threshold, recipient scope and Sales reassignment are enf
       ],
       primarySalesId: null,
     };
-  assert.equal(businessNotificationRecords(context, now - 1).length, 0);
-  assert.equal(businessNotificationRecords(context, now).length, 1);
+  assert.deepEqual(
+    businessNotificationRecords(context, now - 1).map((r) => r.type),
+    ["order.submitted"],
+  );
+  assert.deepEqual(
+    businessNotificationRecords(context, now).map((r) => r.type),
+    ["order.submitted", "order.processing_delayed"],
+  );
+  const seller = randomUUID();
+  context.users.push({
+    id: seller,
+    role: "SALES_STAFF",
+    companyId: null,
+    status: "ACTIVE",
+  });
+  context.primarySalesId = seller;
+  record.creatorId = seller;
+  for (const status of ["FULFILLING", "DELIVERED"]) {
+    record.status = status;
+    const events = businessNotificationRecords(context, now);
+    assert.deepEqual(
+      events.map((e) => e.id),
+      businessNotificationRecords(context, now + 1).map((e) => e.id),
+    );
+    assert.deepEqual(
+      events
+        .filter((e) => e.type === "order." + status.toLowerCase())
+        .map((e) => e.userId),
+      [uid, seller],
+    );
+    assert.ok(events.every((e) => e.targetId === oid));
+  }
+  context.primarySalesId = null;
+  assert.ok(
+    businessNotificationRecords(context, now).every((e) => e.userId === uid),
+  );
   assert.equal(
     businessNotificationRecords(
       { ...context, users: [{ ...context.users[0], companyId: randomUUID() }] },

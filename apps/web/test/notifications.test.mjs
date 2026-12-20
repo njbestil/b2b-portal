@@ -36,6 +36,21 @@ const id = "12345678-1234-4234-8234-123456789abc",
     mustChangePassword: false,
   },
   signal = new AbortController().signal;
+test("Admin notices open a bounded company and order selection", async () => {
+  const href = `/orders?companyId=${id}&orderId=${id}`;
+  const client = new api.NotificationClient(
+    {},
+    { ...user, role: "INTERNAL_ADMIN", companyId: null },
+    async () => ({
+      items: [{ ...row, href }],
+      offset: 0,
+      limit: 20,
+      total: 1,
+      unread: 1,
+    }),
+  );
+  assert.equal((await client.list("all", 0, signal)).items[0].href, href);
+});
 test("inbox client validates paging, projection and internal destinations before exposing data", async () => {
   const requests = [],
     client = new api.NotificationClient({}, user, async (op) => {
@@ -56,6 +71,7 @@ test("inbox client validates paging, projection and internal destinations before
   for (const patch of [
     { href: "https://evil.example.test/", targetLabel: "View order" },
     { href: "//evil.example.test" },
+    { href: `/orders?companyId=${id}&orderId=${id}&compose=${id}` },
     { href: "/orders/history/../admin" },
     { readAt: "invalid" },
     { readAt: "2020-01-01T00:00:00.000Z" },

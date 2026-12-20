@@ -59,7 +59,13 @@ function project(item: InboxItem, actor: InboxActor) {
       row.targetType === "order" &&
       destination.orderStatus !== "DRAFT"
     ) {
-      if (actor.role === "SALES_STAFF")
+      if (
+        actor.role === "INTERNAL_ADMIN" &&
+        actor.companyId === null &&
+        destination.orderStatus
+      )
+        href = `/orders?companyId=${company}&orderId=${target}`;
+      else if (actor.role === "SALES_STAFF")
         href = `/customers/${company}/orders/${target}`;
       else if (
         company === actor.companyId &&
