@@ -73,22 +73,54 @@ export function createJsonAdminOrders(
   return {
     list: (a, company, p, f) =>
       run(a, company, async () => {
-        const rows = (await security.store.read("orders"))
+        const companies = new Map(
+          (await security.store.read("companies")).map((c) => [
+            c.id,
+            c.legalName,
+          ]),
+        );
+        const users = new Map(
+          (await security.store.read("users")).map((u) => [u.id, u]),
+        );
+        const matching = (await security.store.read("orders"))
+          .map((r) => {
+            const user = users.get(r.createdByUserId);
+            return {
+              ...r,
+              customer: companies.get(r.companyId) ?? null,
+              creatorName:
+                user &&
+                (user.companyId === r.companyId || user.companyId === null)
+                  ? user.displayName
+                  : null,
+              source: r.creationOrigin?.source ?? null,
+              amount: r.submittedSnapshot?.total ?? null,
+              currency: r.submittedSnapshot?.currency ?? null,
+            };
+          })
           .filter(
             (r) =>
               (company === null || r.companyId === company) &&
-              (!f.status || r.status === f.status) &&
+              (!f.source || r.source === f.source) &&
+              (!f.creator ||
+                catalogFold(r.creatorName ?? "").includes(f.creator)) &&
               (!f.search ||
                 catalogFold(r.orderNumber ?? "").includes(f.search)) &&
               (!f.from || r.createdAt.slice(0, 10) >= f.from) &&
               (!f.to || r.createdAt.slice(0, 10) <= f.to),
-          )
+          );
+        const counts: Record<string, number> = {};
+        for (const r of matching)
+          counts[r.status] = (counts[r.status] ?? 0) + 1;
+        const rows = matching
+          .filter((r) => !f.status || r.status === f.status)
           .sort(
             (a, b) =>
               b.createdAt.localeCompare(a.createdAt) ||
               a.id.localeCompare(b.id),
           );
         return {
+          counts,
           total: rows.length,
           items: rows.slice(p.offset, p.offset + p.limit),
         };

@@ -205,10 +205,16 @@ export class AdminOrdersClient {
       this.user.mustChangePassword
     )
       throw new RemoteError("forbidden");
-    if (!entityId(company)) throw new RemoteError("invalid");
+    if (
+      (!company && !suffix.startsWith("?")) ||
+      (company && !entityId(company))
+    )
+      throw new RemoteError("invalid");
     return this.transport(
       {
-        path: `/api/v1/admin/companies/${company}/orders${suffix}`,
+        path: company
+          ? `/api/v1/admin/companies/${company}/orders${suffix}`
+          : "/api/v1/admin/orders" + suffix,
         method: "GET",
       },
       s,
@@ -216,19 +222,24 @@ export class AdminOrdersClient {
   }
   async list(
     company: string,
-    filters: HistoryFilters,
+    filters: HistoryFilters & { source?: string; creator?: string },
     offset: number,
     s: AbortSignal,
   ) {
     const q = historyQuery(
         {
-          ...filters,
+          search: filters.search,
+          status: filters.status,
+          from: filters.from,
+          to: filters.to,
           ...(filters.status === "DRAFT" ? { status: "all" } : {}),
         },
         offset,
       ),
       params = new URLSearchParams(q);
     if (filters.status === "DRAFT") params.set("status", "DRAFT");
+    if (filters.creator?.trim()) params.set("creator", filters.creator.trim());
+    if (filters.source) params.set("source", filters.source);
     const v = await this.read(company, "?" + params, s);
     if (
       !object(v) ||
@@ -242,10 +253,35 @@ export class AdminOrdersClient {
       (v.items.length && offset + v.items.length > (v.total as number))
     )
       throw new RemoteError("unavailable");
-    const items = v.items.map((i) => adminOrder(i, company));
+    const items = v.items.map((i) => {
+      if (!object(i) || !entityId(i.companyId))
+        throw new RemoteError("unavailable");
+      const label = (value: unknown) =>
+        safeText(value, 256) ? (value as string) : null;
+      return {
+        ...adminOrder(i, company || i.companyId),
+        customer: label(i.customer),
+        creatorName: label(i.creatorName),
+        source: label(i.source),
+        amount: label(i.amount),
+        currency: label(i.currency),
+      };
+    });
+    const counts: Record<string, number> = {};
+    if (object(v.counts))
+      for (const status of adminOrderStatuses) {
+        const value = v.counts[status] ?? 0;
+        if (
+          typeof value !== "number" ||
+          !Number.isSafeInteger(value) ||
+          value < 0
+        )
+          throw new RemoteError("unavailable");
+        counts[status] = value;
+      }
     if (new Set(items.map((i) => i.id)).size !== items.length)
       throw new RemoteError("unavailable");
-    return { items, total: v.total as number, offset };
+    return { items, counts, total: v.total as number, offset };
   }
   async detail(company: string, id: string, s: AbortSignal) {
     if (!entityId(id)) throw new RemoteError("invalid");

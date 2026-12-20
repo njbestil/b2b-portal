@@ -54,11 +54,15 @@ export function createPostgresAdminOrders(
       run(a, company, async (c) => {
         const rows = (
           await c.query(
-            `WITH matching AS MATERIALIZED (SELECT ${fields} FROM orders WHERE ($1::uuid IS NULL OR company_id=$1)
+            `WITH base AS (SELECT ${fields},(SELECT legal_name FROM companies WHERE id=orders.company_id) AS customer,
+ (SELECT display_name FROM users WHERE id=orders.created_by_user_id AND (company_id=orders.company_id OR company_id IS NULL)) AS "creatorName",
+ creation_origin->>'source' AS source,order_snapshot->>'total' AS amount,order_snapshot->>'currency' AS currency FROM orders WHERE ($1::uuid IS NULL OR company_id=$1)
         AND ($2::text IS NULL OR strpos(lower(normalize(coalesce(order_number,''),NFKC)),$2)>0)
-        AND ($3::text IS NULL OR order_status=$3) AND ($4::text IS NULL OR created_at >= ($4::date::timestamp AT TIME ZONE 'UTC'))
+        AND ($4::text IS NULL OR created_at >= ($4::date::timestamp AT TIME ZONE 'UTC'))
         AND ($5::text IS NULL OR created_at < (($5::date + 1)::timestamp AT TIME ZONE 'UTC')))
-        SELECT p.*,t.total FROM (SELECT count(*)::text AS total FROM matching)t LEFT JOIN LATERAL(SELECT * FROM matching ORDER BY "createdAt" DESC,id LIMIT $6 OFFSET $7)p ON true ORDER BY p."createdAt" DESC,p.id`,
+        , scoped AS MATERIALIZED (SELECT * FROM base WHERE ($8::text IS NULL OR source=$8) AND ($9::text IS NULL OR strpos(lower(normalize(coalesce("creatorName",''),NFKC)),$9)>0)),
+ matching AS MATERIALIZED (SELECT * FROM scoped WHERE ($3::text IS NULL OR status=$3))
+ SELECT p.*,t.total,(SELECT jsonb_object_agg(status,n) FROM (SELECT status,count(*) n FROM scoped GROUP BY status) grouped) counts FROM (SELECT count(*)::text AS total FROM matching)t LEFT JOIN LATERAL(SELECT * FROM matching ORDER BY "createdAt" DESC,id LIMIT $6 OFFSET $7)p ON true ORDER BY p."createdAt" DESC,p.id`,
             [
               company,
               f.search ?? null,
@@ -67,10 +71,13 @@ export function createPostgresAdminOrders(
               f.to ?? null,
               p.limit,
               p.offset,
+              f.source ?? null,
+              f.creator ?? null,
             ],
           )
         ).rows;
         return {
+          counts: rows[0]?.counts ?? {},
           total: Number(rows[0]?.total),
           items: rows
             .filter((r) => r.id !== null)

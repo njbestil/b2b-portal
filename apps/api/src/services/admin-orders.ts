@@ -1,3 +1,5 @@
+import { orderSources } from "./order-origin.js";
+import { catalogFold } from "./catalog-filters.js";
 import type {
   AdminOrderRepository,
   AdminOrderRecord,
@@ -21,9 +23,18 @@ export class AdminOrderError extends Error {
 export function adminOrderFilters(v: unknown) {
   if (!v || typeof v !== "object" || Array.isArray(v))
     throw new AdminOrderError("invalid_input");
-  const raw = v as Record<string, unknown>;
+  const { source, creator, ...raw } = v as Record<string, unknown>;
+  if (
+    (source !== undefined && !orderSources.some((s) => s === source)) ||
+    (creator !== undefined && !text(creator, 160))
+  )
+    throw new AdminOrderError("invalid_input");
   try {
     return {
+      ...(typeof source === "string" ? { source } : {}),
+      ...(typeof creator === "string"
+        ? { creator: catalogFold(creator.trim()) }
+        : {}),
       ...checkedHistoryFilters({
         ...raw,
         ...(raw.status === "DRAFT" ? { status: "all" } : {}),
@@ -172,13 +183,20 @@ export function createAdminOrders(repository: AdminOrderRepository) {
           page.offset + result.items.length > result.total)
       )
         throw new AdminOrderError("unavailable");
-      const items = result.items.map(adminOrderSummary);
+      const items = result.items.map((r) => ({
+        ...adminOrderSummary(r),
+        customer: r.customer,
+        creatorName: r.creatorName,
+        source: r.source,
+        amount: r.amount,
+        currency: r.currency,
+      }));
       if (
         new Set(items.map((i) => i.id)).size !== items.length ||
         (companyId !== null && items.some((i) => i.companyId !== companyId))
       )
         throw new AdminOrderError("unavailable");
-      return { items, total: result.total, ...page };
+      return { items, total: result.total, counts: result.counts, ...page };
     },
     async detail(a: AuthorizedActor, company: unknown, key: unknown) {
       const actor = identity(a),
