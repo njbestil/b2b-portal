@@ -157,8 +157,9 @@ export function createJsonCancellation(
               current.role !== who.role ||
               current.mustChangePassword ||
               target?.status !== "ACTIVE" ||
-              (who.role !== "SALES_STAFF" &&
-                current.companyId !== who.companyId) ||
+              (["SALES_STAFF", "INTERNAL_ADMIN"].includes(who.role)
+                ? current.companyId !== null
+                : current.companyId !== who.companyId) ||
               !Number.isFinite(Date.parse(who.accessExpiresAt)) ||
               time >= Date.parse(who.accessExpiresAt)
             )
@@ -220,6 +221,7 @@ export function createJsonCancellation(
       );
       if (!row) throw new CancellationError("not_found");
       if (
+        who.role !== "INTERNAL_ADMIN" &&
         row.status === "DRAFT" &&
         (row.ownership?.at(-1)?.owner ?? row.createdByUserId) !== who.userId
       )
@@ -411,7 +413,8 @@ export function createJsonCancellationStatus(
                 b.id.localeCompare(a.id),
             )[0];
           return {
-            createdByUserId: row.createdByUserId,
+            createdByUserId:
+              row.ownership?.at(-1)?.owner ?? row.createdByUserId,
             orderStatus: row.status,
             cancellation: entry ? view(entry) : null,
           };

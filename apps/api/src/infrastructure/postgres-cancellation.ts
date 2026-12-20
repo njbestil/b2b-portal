@@ -95,6 +95,9 @@ export function createPostgresCancellation(
           if (
             current.id !== who.userId ||
             current.role !== who.role ||
+            (["SALES_STAFF", "INTERNAL_ADMIN"].includes(who.role)
+              ? current.companyId !== null
+              : current.companyId !== who.companyId) ||
             current.mustChangePassword ||
             !Number.isFinite(Date.parse(who.accessExpiresAt)) ||
             time >= Date.parse(who.accessExpiresAt) ||
@@ -206,7 +209,11 @@ export function createPostgresCancellation(
         )
       ).rows[0];
       if (!order) throw new CancellationError("not_found");
-      if (order.status === "DRAFT" && order.createdByUserId !== who.userId)
+      if (
+        who.role !== "INTERNAL_ADMIN" &&
+        order.status === "DRAFT" &&
+        order.createdByUserId !== who.userId
+      )
         throw new CancellationError("not_found");
       if (["DELIVERED", "CANCELLED", "REJECTED"].includes(order.status))
         throw new CancellationError("conflict");

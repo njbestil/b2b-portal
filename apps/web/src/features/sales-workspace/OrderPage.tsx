@@ -1,3 +1,4 @@
+import { StaffCancellation } from "../cancellations/CancellationPage";
 import { StaffReorder } from "../order-history/StaffReorder";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { useCallback, useState, useId } from "react";
@@ -189,6 +190,16 @@ export function SalesOrderPage({
               />
             )}
           </SalesPanel>
+          {state.data && (
+            <StaffCancellation
+              company={companyId}
+              order={{
+                id: orderId,
+                number: state.data.orderNumber ?? orderId,
+                status: state.data.status,
+              }}
+            />
+          )}
           <DecisionPanel
             client={client}
             companyId={companyId}

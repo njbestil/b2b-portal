@@ -211,16 +211,9 @@ for (const provider of ["json", "postgresql"]) {
       );
       assert.equal((await f.http(3, "GET", p.notes)).status, 403);
       assert.equal(
-        (
-          await f.http(
-            0,
-            "POST",
-            p.cancelPath,
-            { reason: "Admin is not a cancellation actor" },
-            randomUUID(),
-          )
-        ).status,
-        403,
+        (await f.http(0, "POST", p.cancelPath, { reason: "   " }, randomUUID()))
+          .status,
+        400,
       );
       assert.equal(
         (

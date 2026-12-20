@@ -1,3 +1,4 @@
+import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { Pagination } from "../../shared/Pagination";
@@ -294,6 +295,16 @@ function Detail({
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
+      {state.data && (
+        <StaffCancellation
+          company={company}
+          order={{
+            id: id,
+            number: state.data.orderNumber ?? id,
+            status: state.data.status,
+          }}
+        />
+      )}
       {state.data?.status === "DRAFT" &&
         followup &&
         user &&

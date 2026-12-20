@@ -82,6 +82,7 @@ export class CancellationClient {
   constructor(
     private session: SessionClient,
     private user: SessionUser,
+    private staffCompany?: string,
   ) {}
   private async read(
     path: string,
@@ -92,8 +93,12 @@ export class CancellationClient {
   ) {
     if (
       this.user.mustChangePassword ||
-      !entityId(this.user.companyId) ||
-      !["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(this.user.role)
+      (this.staffCompany !== undefined
+        ? !entityId(this.staffCompany) ||
+          this.user.companyId !== null ||
+          !["INTERNAL_ADMIN", "SALES_STAFF"].includes(this.user.role)
+        : !entityId(this.user.companyId) ||
+          !["CUSTOMER_ADMIN", "CUSTOMER_USER"].includes(this.user.role))
     )
       throw new RemoteError("forbidden");
     try {
@@ -187,7 +192,7 @@ export class CancellationClient {
     if (!entityId(id)) throw new RemoteError("invalid");
     return (
       "/api/v1/companies/" +
-      this.user.companyId +
+      (this.staffCompany ?? this.user.companyId) +
       "/orders/" +
       id +
       "/cancellations"

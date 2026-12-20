@@ -33,7 +33,11 @@ export function cancellationReason(value: unknown): string {
 export function cancellationActor(actor: AuthorizedActor, rawCompany: unknown) {
   requirePermission(actor, "orders.cancel");
   const companyId = cancellationId(rawCompany);
-  if (actor.role !== "SALES_STAFF" && actor.companyId !== companyId)
+  if (
+    ["SALES_STAFF", "INTERNAL_ADMIN"].includes(actor.role)
+      ? actor.companyId !== null
+      : actor.companyId !== companyId
+  )
     throw new CancellationError("not_found");
   return {
     companyId,
