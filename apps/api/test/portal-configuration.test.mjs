@@ -36,7 +36,10 @@ test("configuration derives current policy bounds/curated definitions and strips
   assert.throws(() =>
     cancellationReason("x".repeat(cancellationReasonMaximum + 1)),
   );
-  assert.equal(data.notifications.definitions.length, 10);
+  assert.deepEqual(
+    data.notifications.definitions,
+    businessNotificationDefinitions(),
+  );
   assert.equal(data.applications.businessCategory, "not_collected");
   assert.doesNotMatch(JSON.stringify(data), /PRIVATE|passwordHash|environment/);
   data.notifications.definitions[0].title = "Changed copy";
@@ -119,7 +122,10 @@ for (const provider of ["json", "postgresql"]) {
       assert.equal(data.health.storage.provider, provider);
       assert.equal(data.health.storage.status, "up");
       assert.equal(data.health.erp.status, "unconfigured");
-      assert.equal(data.notifications.definitions.length, 10);
+      assert.deepEqual(
+        data.notifications.definitions,
+        businessNotificationDefinitions(),
+      );
       assert.deepEqual(Object.keys(data).sort(), [
         "applications",
         "cancellation",
