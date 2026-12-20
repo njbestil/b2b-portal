@@ -51,7 +51,13 @@ async function fixture(t, scenario) {
   f.sales = await f.actor(1);
   f.other = await f.actor(4);
   const app = express();
+  f.methods = [];
   app.use((req, _res, next) => {
+    if (req.path.endsWith("/cancellations")) {
+      f.methods.push(req.method);
+      if (f.loseReceipt && req.method === "POST")
+        _res.json = () => _res.status(502).end();
+    }
     if (scenario) req.headers["x-mock-erp-cancellation-scenario"] = scenario;
     next();
   });
@@ -756,3 +762,27 @@ test("Unconfigured cancellation service fails closed without modifying JSON stat
   assert.equal(response.status, 503);
   assert.deepEqual(await f.security.store.read("orders"), before);
 });
+
+test(
+  "Admin recovers a lost ERP cancellation receipt with one read and no second write",
+  opts,
+  async (t) => {
+    const f = await fixture(t),
+      admin = await f.actor(0),
+      order = await f.order("CONFIRMED", "SUCCESS", true);
+    f.loseReceipt = true;
+    const result = await f.cancel(admin, f.company, order.id, randomUUID(), {
+      reason: "Duplicate order",
+    });
+    assert.equal(result.status, "APPROVED");
+    assert.deepEqual(f.methods, ["POST", "GET"]);
+    assert.equal(
+      (
+        await f.pool.query("SELECT order_status FROM orders WHERE id=$1", [
+          order.id,
+        ])
+      ).rows[0].order_status,
+      "CANCELLED",
+    );
+  },
+);

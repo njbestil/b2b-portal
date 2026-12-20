@@ -51,9 +51,17 @@ for (const provider of ["json", "postgresql"]) {
         f.cancel(f.other, f.company, draft.id, "other", reason),
         { code: "not_found" },
       );
-      await assert.rejects(
-        f.cancel(f.admin, f.company, draft.id, "admin", reason),
-        { name: "AuthorizationError" },
+      assert.equal(
+        (
+          await f.cancel(
+            f.admin,
+            f.company,
+            (await f.order()).id,
+            "admin",
+            reason,
+          )
+        ).status,
+        "APPROVED",
       );
       for (const status of ["DELIVERED", "CANCELLED", "REJECTED"]) {
         const o = await f.order({

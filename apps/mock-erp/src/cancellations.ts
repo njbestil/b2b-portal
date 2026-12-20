@@ -109,6 +109,10 @@ export function createCancellationService(
     return { key, parsed, order, fingerprint, existing: undefined };
   }
   return {
+    lookup(id: string, key: string) {
+      const record = byKey.get(key)?.record;
+      return record?.erpOrderId === id ? structuredClone(record) : null;
+    },
     replay(
       key: unknown,
       id: string,

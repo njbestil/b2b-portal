@@ -309,7 +309,17 @@ export function businessNotificationRecords(
         r.status === "APPROVED"
           ? "order.cancellation_approved"
           : "order.cancellation_rejected";
-      if (customer(r.requesterId) || sales(r.requesterId))
+      if (
+        customer(r.requesterId) ||
+        sales(r.requesterId) ||
+        users.some(
+          (u) =>
+            u.id === r.requesterId &&
+            u.companyId === null &&
+            u.role === "INTERNAL_ADMIN" &&
+            u.status === "ACTIVE",
+        )
+      )
         add(type, r.requesterId, r.id, r.orderId, "order", r.decidedAt);
       if (submitter && submitter !== r.requesterId && customer(submitter))
         add(type, submitter, r.id, r.orderId, "order", r.decidedAt);

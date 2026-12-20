@@ -9,7 +9,7 @@ export function createPostgresCancellationStatus(
       try {
         const row = (
           await pool.query(
-            `SELECT o.created_by_user_id AS "createdByUserId",o.order_status AS "orderStatus",
+            `SELECT coalesce(o.draft_owner_id,o.created_by_user_id) AS "createdByUserId",o.order_status AS "orderStatus",
         c.id AS "requestId",c.status FROM orders o LEFT JOIN LATERAL
         (SELECT id,status FROM order_cancellation_requests WHERE company_id=o.company_id AND order_id=o.id ORDER BY created_at DESC,id DESC LIMIT 1) c ON true
         WHERE o.id=$1 AND o.company_id=$2`,

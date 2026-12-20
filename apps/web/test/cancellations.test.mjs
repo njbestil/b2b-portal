@@ -162,3 +162,37 @@ test("foreign/malformed reads and ineligible identities cannot become valid canc
   );
   await assert.rejects(html.latest(order, signal()), { code: "unavailable" });
 });
+
+test("staff cancellation requires an explicit company scope", async () => {
+  for (const role of ["INTERNAL_ADMIN", "SALES_STAFF"]) {
+    const session = {
+      request: async (path) => {
+        assert.equal(
+          path,
+          "/api/v1/companies/" + id + "/orders/" + order + "/cancellations",
+        );
+        return response(result("PENDING"), 202);
+      },
+    };
+    const staff = { ...user, role, companyId: null };
+    await assert.rejects(
+      new Client(session, staff).submit(
+        order,
+        "Duplicate",
+        key,
+        new AbortController().signal,
+      ),
+    );
+    assert.equal(
+      (
+        await new Client(session, staff, id).submit(
+          order,
+          "Duplicate",
+          key,
+          new AbortController().signal,
+        )
+      ).cancellation.status,
+      "PENDING",
+    );
+  }
+});

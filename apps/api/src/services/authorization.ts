@@ -14,6 +14,7 @@ export const permissions = Object.freeze({
   "diagnostics.read": Object.freeze(["INTERNAL_ADMIN"]),
   "orders.fulfillment.refresh": Object.freeze(["INTERNAL_ADMIN"]),
   "orders.cancel": Object.freeze([
+    "INTERNAL_ADMIN",
     "CUSTOMER_ADMIN",
     "CUSTOMER_USER",
     "SALES_STAFF",

@@ -132,6 +132,18 @@ export function createApp() {
     response.setHeader("Cache-Control", "no-store");
     response.json({ invoice: orders.invoice(request.params.erpOrderId) });
   });
+  app.get("/mock-erp/v1/orders/:erpOrderId/cancellations", (req, res) => {
+    const record = cancellations.lookup(
+      req.params.erpOrderId,
+      req.get("Idempotency-Key") ?? "",
+    );
+    res.set("Cache-Control", "no-store");
+    if (!record) {
+      res.sendStatus(404);
+      return;
+    }
+    res.json(record);
+  });
   app.post(
     "/mock-erp/v1/orders/:erpOrderId/cancellations",
     requireJson,

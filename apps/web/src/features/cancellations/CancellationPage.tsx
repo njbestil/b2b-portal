@@ -32,6 +32,30 @@ export function CancellationState({ value }: { value: Cancellation | null }) {
     </div>
   );
 }
+export function StaffCancellation({
+  company,
+  order,
+}: {
+  company: string;
+  order: CancellationOrder;
+}) {
+  const { user, client } = useAuth();
+  const adapter = useMemo(
+    () => (user ? new CancellationClient(client, user, company) : null),
+    [user, client, company],
+  );
+  return adapter ? (
+    <details className="panel">
+      <summary>Cancellation and replacement</summary>
+      <p>
+        To change a submitted order, wait for cancellation approval, then
+        reorder as a new draft. Check pending decisions before placing a
+        replacement.
+      </p>
+      <CancellationPanel key={order.id} client={adapter} order={order} />
+    </details>
+  ) : null;
+}
 function CancellationPanel({
   client,
   order,
@@ -95,6 +119,11 @@ function CancellationPanel({
   return (
     <article className="panel cancellation-panel">
       <h2>{order.number}</h2>
+      {order.status === "CANCELLED" && (
+        <Link className="button button-secondary" to="/orders">
+          Return to orders
+        </Link>
+      )}
       <p role="status">
         {state.busy
           ? "Checking cancellation…"
@@ -229,8 +258,13 @@ function Connected() {
       description="Request a cancellation and check whether it was requested, approved or rejected."
     >
       <Link className="button button-secondary back-link" to="/orders">
-        Back to drafts
+        Back to orders
       </Link>
+      <p className="history-notice">
+        To change a submitted order, wait for cancellation approval and then
+        reorder as a new draft. A pending request does not cancel the original
+        order.
+      </p>
       <p role="status">{state.busy ? "Loading company orders…" : ""}</p>
       <div role="alert">{state.error ? remoteMessage(state.error) : ""}</div>
       {state.error && (

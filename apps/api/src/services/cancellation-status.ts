@@ -28,6 +28,7 @@ export function createCancellationStatus(
     const result = await repository.latest(companyId, orderId);
     if (!result) throw new CancellationError("not_found");
     if (
+      actor.role !== "INTERNAL_ADMIN" &&
       result.orderStatus === "DRAFT" &&
       result.createdByUserId !== actor.userId
     )
