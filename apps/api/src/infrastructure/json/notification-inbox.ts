@@ -96,6 +96,12 @@ export function createJsonNotificationInbox(
                 companyId,
                 ...(order ? { orderStatus: order.status } : {}),
               };
+            if (
+              order &&
+              actor.role === "INTERNAL_ADMIN" &&
+              actor.companyId === null
+            )
+              return { companyId, orderStatus: order.status };
             const primary = assignments.filter(
               (a) => a.companyId === companyId && a.active && a.isPrimary,
             );

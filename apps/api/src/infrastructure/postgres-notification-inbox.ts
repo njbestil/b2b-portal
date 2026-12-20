@@ -57,6 +57,7 @@ export function createPostgresNotificationInbox(
         projected AS (
           SELECT n.id,n.user_id AS "userId",n.type,n.title,n.message,n.target_type AS "targetType",n.target_id AS "targetId",n.created_at AS "createdAt",n.read_at AS "readAt",
           CASE WHEN c.status='ACTIVE' AND (
+            ($5='INTERNAL_ADMIN' AND $6::uuid IS NULL AND o.id IS NOT NULL) OR
             ($5 IN ('CUSTOMER_ADMIN','CUSTOMER_USER') AND c.id=$6::uuid) OR
             ($5='SALES_STAFF' AND o.id IS NOT NULL AND
              (SELECT count(*) FROM customer_sales_assignments a WHERE a.company_id=c.id AND a.active AND a.is_primary)=1 AND

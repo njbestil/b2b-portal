@@ -21,7 +21,7 @@ export interface Notice {
 }
 const uuid = "[a-f\\d]{8}(?:-[a-f\\d]{4}){3}-[a-f\\d]{12}";
 const destination = new RegExp(
-  `^(?:/company|/orders/(?:confirmations|history)/${uuid}|/customers/${uuid}/orders/${uuid})$`,
+  `^(?:/company|/orders[?]companyId=${uuid}&orderId=${uuid}|/orders/(?:confirmations|history)/${uuid}|/customers/${uuid}/orders/${uuid})$`,
 );
 export function notice(value: unknown): Notice {
   if (
