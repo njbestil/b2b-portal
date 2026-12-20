@@ -108,7 +108,25 @@ export type HistorySnapshot = {
     lineTotal: string;
   }[];
 };
-export type HistoryDetail = HistoryOrder & { snapshot: HistorySnapshot | null };
+const sources: Record<string, string> = {
+  PORTAL: "Portal",
+  EMAIL: "Email",
+  PHONE: "Phone",
+  WALK_IN: "Walk-in",
+  WHATSAPP: "WhatsApp",
+  INTERNAL: "Internal",
+  OTHER: "Other",
+  PURCHASE_ORDER: "Purchase order",
+};
+export function publicSource(source: unknown) {
+  return typeof source === "string" && Object.hasOwn(sources, source)
+    ? sources[source]
+    : undefined;
+}
+export type HistoryDetail = HistoryOrder & {
+  source?: string;
+  snapshot: HistorySnapshot | null;
+};
 export function historyOrder(value: unknown, company: string): HistoryOrder {
   if (
     !object(value) ||
@@ -271,7 +289,13 @@ export class HistoryClient {
     if (order.id !== id || !object(data.order))
       throw new RemoteError("unavailable");
     return {
-      order: { ...order, snapshot: historySnapshot(data.order.snapshot) },
+      order: {
+        ...order,
+        ...(publicSource(data.order.source)
+          ? { source: publicSource(data.order.source)! }
+          : {}),
+        snapshot: historySnapshot(data.order.snapshot),
+      },
     };
   }
   async reorder(

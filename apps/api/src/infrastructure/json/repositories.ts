@@ -171,7 +171,11 @@ export function createJsonRepositories(
           (r) => r.id === orderId.toLowerCase() && r.status !== "DRAFT",
         );
         return row
-          ? { ...orderSummary(row), snapshot: row.submittedSnapshot ?? null }
+          ? {
+              ...orderSummary(row),
+              source: row.creationOrigin?.source ?? null,
+              snapshot: row.submittedSnapshot ?? null,
+            }
           : null;
       },
       async listHistory(scope, page, filters) {
@@ -190,12 +194,18 @@ export function createJsonRepositories(
           ) ?? null;
         return row ? orderSummary(row) : null;
       },
-      async list(scope, page) {
+      async list(scope, page, draftOwner) {
         const companyId = companyScope(scope);
         const request = checkedPage(page);
-        const rows = (await companyOrders(companyId)).sort(
-          (a, b) => b.createdAt.localeCompare(a.createdAt) || ascending(a, b),
-        );
+        const rows = (await companyOrders(companyId))
+          .filter(
+            (r) =>
+              !draftOwner ||
+              (r.status === "DRAFT" && r.createdByUserId === draftOwner),
+          )
+          .sort(
+            (a, b) => b.createdAt.localeCompare(a.createdAt) || ascending(a, b),
+          );
         return pageOf(rows.map(orderSummary), request);
       },
     },

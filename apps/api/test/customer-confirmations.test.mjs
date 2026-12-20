@@ -433,6 +433,7 @@ for (const provider of ["json", "postgresql"]) {
       const listed = (await inbox.json()).data;
       assert.equal(listed.items[0].orderId, f.draft.id);
       assert.equal(listed.items[0].action, "decide");
+      assert.equal(listed.total, 1);
       assert.equal(listed.more, false);
       assert.equal((await fetch(path)).status, 401);
       for (const i of [0, 1])

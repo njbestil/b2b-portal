@@ -139,7 +139,7 @@ export function createCustomerConfirmations(
       if (!/^(0|[1-9]\d{0,5})$/.test(offset))
         throw new DraftError("invalid_input");
       const rows = await repository.inbox(who(a), Number(offset));
-      return { items: rows.slice(0, 20), more: rows.length > 20 };
+      return { ...rows, more: Number(offset) + rows.items.length < rows.total };
     },
     async find(a: AuthorizedActor, input: unknown) {
       const actor = who(a),

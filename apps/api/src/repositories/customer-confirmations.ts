@@ -30,7 +30,10 @@ export type InboxRow = {
   action: "decide" | "submit";
 };
 export interface CustomerConfirmations {
-  inbox(actor: CustomerConfirmationActor, offset: number): Promise<InboxRow[]>;
+  inbox(
+    actor: CustomerConfirmationActor,
+    offset: number,
+  ): Promise<{ items: InboxRow[]; total: number }>;
   find(
     actor: CustomerConfirmationActor,
     orderId: string,

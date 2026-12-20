@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { ConfirmationClient } from "./api";
 import { Page } from "../../shell/pages";
-import { Button, TableEmptyRow } from "../../shared/ui";
+import { Pagination } from "../../shared/Pagination";
+import { TableEmptyRow } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 export function Inbox() {
   const { user, client } = useAuth();
@@ -78,23 +79,13 @@ function Requests({ client }: { client: ConfirmationClient }) {
                 </tbody>
               </table>
             </div>
-            <nav aria-label="Confirmation pages">
-              <Button
-                variant="secondary"
-                unavailable={!offset}
-                onClick={() => setOffset(offset - 20)}
-              >
-                Previous
-              </Button>{" "}
-              Page {offset / 20 + 1}{" "}
-              <Button
-                variant="secondary"
-                unavailable={!state.data.more}
-                onClick={() => setOffset(offset + 20)}
-              >
-                Next
-              </Button>
-            </nav>
+            <p role="status">{state.data.total} requests</p>
+            <Pagination
+              label="Confirmation pages"
+              offset={offset}
+              total={state.data.total}
+              onPageChange={setOffset}
+            />
           </>
         )
       )}

@@ -40,6 +40,7 @@ export interface HistoryFilters {
 export interface OrderHistoryRecord extends OrderSummary {
   /** Provider-verified retained customer approval for a Sales-created order. */
   readonly confirmedByUserId?: string | null;
+  readonly source?: string | null;
   readonly snapshot: OrderSnapshot | null;
 }
 export interface OrderRepository {
@@ -57,5 +58,9 @@ export interface OrderRepository {
     orderId: EntityId,
   ): Promise<OrderSummary | null>;
   /** Company orders, ordered by createdAt descending, then id ascending. */
-  list(scope: CompanyScope, page: PageRequest): Promise<Page<OrderSummary>>;
+  list(
+    scope: CompanyScope,
+    page: PageRequest,
+    draftOwner?: string,
+  ): Promise<Page<OrderSummary>>;
 }

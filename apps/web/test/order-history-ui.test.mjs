@@ -356,3 +356,33 @@ test("staff reorder uses the current scope and rejects a foreign draft", async (
     await assert.rejects(run);
   }
 });
+
+test("customer orders keep builder links, safe channels and accessible navigation", async () => {
+  const { OrderNavigation, draftRoute } = await vite.ssrLoadModule(
+    "/src/features/order-history/OrderNavigation.tsx",
+  );
+  const { MemoryRouter } = await import("react-router");
+  assert.equal(draftRoute(""), false);
+  for (const key of ["drafts", "draft", "product", "create"])
+    assert.ok(draftRoute("?" + key + "=1"));
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ["/orders?drafts=1"] },
+      createElement(OrderNavigation),
+    ),
+  );
+  for (const label of [
+    "Company orders",
+    "My drafts",
+    "Approvals",
+    "Cancellations",
+    "Tracking",
+    "Invoices",
+  ])
+    assert.ok(html.includes(label));
+  assert.equal(html.match(/aria-current="page"/g).length, 1);
+  assert.equal(api.publicSource("PHONE"), "Phone");
+  assert.equal(api.publicSource("internalRemarks"), undefined);
+  assert.equal(api.publicSource(null), undefined);
+});

@@ -212,7 +212,7 @@ export class DraftClient {
   }
   async list(offset: number): Promise<{ drafts: Draft[]; total: number }> {
     const data = await this.request(
-      `/api/v1/companies/${this.user.companyId}/orders?offset=${offset}&limit=20`,
+      `/api/v1/companies/${this.user.companyId}/my-drafts?offset=${offset}&limit=20`,
       "GET",
     );
     if (

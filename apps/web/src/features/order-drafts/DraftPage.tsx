@@ -227,6 +227,7 @@ function Connected() {
     if (id !== selected) setLoading(true);
     const next = new URLSearchParams();
     if (id) next.set("draft", id);
+    else if (!product) next.set("drafts", "1");
     if (product) next.set("product", product);
     setParams(next);
   };
@@ -335,11 +336,6 @@ function Connected() {
       <p className="scope-note">
         Your company · Portal · Changes are saved to your draft.
       </p>
-      <Link to="/orders/processing">Check submitted order processing</Link>
-      <Link to="/orders/history">View company order history</Link>
-      <Link className="button button-secondary" to="/orders/confirmations">
-        Confirmation inbox
-      </Link>
       <div role="status">{busy ? "Loading or saving…" : message}</div>
       {(error || formError) && (
         <div className="application-error" tabIndex={-1} ref={errorRef}>
@@ -355,10 +351,7 @@ function Connected() {
       <div className="draft-layout">
         <section className="panel draft-panel">
           <h2>Your drafts</h2>
-          <p>
-            Drafts are visible to their creator. Results are grouped by order
-            page.
-          </p>
+          <p>Only drafts you can edit appear here.</p>
           <Button
             icon="plus"
             unavailable={busy || loading || reloadRequired}
@@ -390,7 +383,7 @@ function Connected() {
             <p>No accessible drafts on this page.</p>
           )}
           <>
-            <p>{total} company orders</p>
+            <p>{total} drafts</p>
             <Pagination
               label="Order pages"
               offset={offset}

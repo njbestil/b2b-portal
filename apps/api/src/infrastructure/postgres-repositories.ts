@@ -204,6 +204,7 @@ export function createPostgresRepositories(
       async findHistory(scope, id) {
         const rows = await query<
           RawOrder & {
+            source: string | null;
             confirmedByUserId: string | null;
             snapshot:
               import("../repositories/order-snapshots.js").OrderSnapshot | null;
@@ -211,7 +212,7 @@ export function createPostgresRepositories(
         >(
           orderSql.replace(
             " FROM orders",
-            `, order_snapshot AS snapshot, ${confirmedOrderApproverSql} AS "confirmedByUserId" FROM orders`,
+            `, creation_origin->>'source' AS source, order_snapshot AS snapshot, ${confirmedOrderApproverSql} AS "confirmedByUserId" FROM orders`,
           ) + " AND id=$2 AND order_status <> 'DRAFT'",
           [companyId(scope), id.toLowerCase()],
         );
@@ -219,6 +220,7 @@ export function createPostgresRepositories(
         return row
           ? {
               ...orderSummary(row),
+              source: row.source,
               snapshot: row.snapshot,
               confirmedByUserId: row.confirmedByUserId,
             }
@@ -272,10 +274,12 @@ export function createPostgresRepositories(
         )[0];
         return row ? orderSummary(row) : null;
       },
-      async list(scope, page) {
+      async list(scope, page, draftOwner) {
         const result = await list<RawOrder>(
-          orderSql,
-          [companyId(scope)],
+          draftOwner
+            ? orderSql + " AND order_status='DRAFT' AND created_by_user_id=$2"
+            : orderSql,
+          draftOwner ? [companyId(scope), draftOwner] : [companyId(scope)],
           page,
           '"createdAt" DESC, id ASC',
         );

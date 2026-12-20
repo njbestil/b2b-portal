@@ -132,10 +132,7 @@ export function DashboardSummary({
   return (
     <>
       {!sales && (
-        <Link
-          className="button button-primary"
-          to={admin ? "/orders?create=1" : "/orders"}
-        >
+        <Link className="button button-primary" to="/orders?create=1">
           Create order
         </Link>
       )}

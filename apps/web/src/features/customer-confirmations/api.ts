@@ -204,7 +204,12 @@ export class ConfirmationClient {
         submit: r.action === "submit",
       };
     });
-    return { items, more: data.more };
+    if (
+      !Number.isSafeInteger(data.total) ||
+      (data.total as number) < items.length
+    )
+      throw new RemoteError("unavailable");
+    return { items, total: data.total as number, more: data.more };
   }
   async find(id: string, signal: AbortSignal) {
     if (!entityId(id)) throw new RemoteError("invalid");
