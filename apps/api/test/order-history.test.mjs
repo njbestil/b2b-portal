@@ -160,6 +160,16 @@ for (const provider of ["json", "postgresql"]) {
       const page = (await (await get("?limit=1&offset=1")).json()).data;
       assert.equal(page.total, 2);
       assert.equal(page.items[0].id, orderId);
+      const drafts = async (proof) =>
+        (
+          await (
+            await fetch(base.replace("order-history", "my-drafts"), {
+              headers: { authorization: "Bearer " + proof },
+            })
+          ).json()
+        ).data;
+      assert.equal((await drafts(token)).total, 1);
+      assert.equal((await drafts(userToken)).total, 0);
       const detail = await get(`/${orderId}`, userToken);
       assert.equal(detail.status, 200);
       const result = (await detail.json()).data.order;

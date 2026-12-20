@@ -1,3 +1,4 @@
+import { OrderNavigation } from "../features/order-history/OrderNavigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
@@ -216,6 +217,9 @@ export function WorkspaceLayout({
           </span>
         </div>
         <main id="main-content" tabIndex={-1}>
+          {(role === "Customer Admin" || role === "Customer User") && (
+            <OrderNavigation />
+          )}
           <Outlet />
         </main>
       </div>

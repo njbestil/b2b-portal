@@ -1,3 +1,4 @@
+import { orderSources } from "./order-origin.js";
 import { checkedOrderSnapshot } from "./order-snapshot.js";
 import { checkedHistoryFilters } from "./order-history-filters.js";
 import type { OrderHistoryRecord } from "../repositories/orders.js";
@@ -129,7 +130,13 @@ export function historyView(row: OrderHistoryRecord) {
       throw new TenantQueryError("unavailable");
     }
   }
-  return { ...orderView(row), snapshot };
+  return {
+    ...orderView(row),
+    ...(row.source && orderSources.some((s) => s === row.source)
+      ? { source: row.source }
+      : {}),
+    snapshot,
+  };
 }
 function pageRequest(page?: PageRequest) {
   try {
@@ -329,14 +336,22 @@ export function createTenantQueries(repositories: RepositoryPorts) {
       actor: AuthorizedActor,
       companyId: unknown,
       input?: PageRequest,
+      ownedDrafts = false,
     ) {
       const page = pageRequest(input),
         { scope } = await access(actor, "orders.read", companyId);
       return pageView(
-        await repositories.orders.list(scope, page),
+        await repositories.orders.list(
+          scope,
+          page,
+          ownedDrafts ? actor.userId : undefined,
+        ),
         page,
         orderView,
-        (row) => row.companyId === scope.companyId,
+        (row) =>
+          row.companyId === scope.companyId &&
+          (!ownedDrafts ||
+            (row.status === "DRAFT" && row.createdByUserId === actor.userId)),
       );
     },
     async getOrder(

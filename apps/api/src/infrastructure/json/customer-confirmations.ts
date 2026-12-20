@@ -62,7 +62,7 @@ export function createJsonCustomerConfirmations(
           rows = parseCollection("orders", raw);
         if (!isDeepStrictEqual(raw, rows)) throw new DraftError("unavailable");
         if (typeof id === "number") {
-          const items: Inbox = [];
+          const items: Inbox["items"] = [];
           for (const row of rows) {
             if (
               row.companyId !== a.companyId ||
@@ -85,13 +85,16 @@ export function createJsonCustomerConfirmations(
               });
           }
           check();
-          return items
-            .sort(
-              (x, y) =>
-                y.createdAt.localeCompare(x.createdAt) ||
-                x.orderId.localeCompare(y.orderId),
-            )
-            .slice(id, id + 21);
+          return {
+            total: items.length,
+            items: items
+              .sort(
+                (x, y) =>
+                  y.createdAt.localeCompare(x.createdAt) ||
+                  x.orderId.localeCompare(y.orderId),
+              )
+              .slice(id, id + 20),
+          };
         }
         const row = rows.find(
           (r) => r.id === id && r.companyId === a.companyId,

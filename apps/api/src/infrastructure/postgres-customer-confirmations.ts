@@ -67,18 +67,23 @@ export function createPostgresCustomerConfirmations(
       check();
       if (typeof id === "number") {
         const result = await c.query(
-          `SELECT o.id AS "orderId",r.created_at AS "createdAt",CASE WHEN r.status='PENDING' THEN 'decide' ELSE 'submit' END AS action FROM orders o JOIN order_confirmations r ON r.order_id=o.id AND r.company_id=o.company_id
+          `WITH scoped AS MATERIALIZED (SELECT o.id AS "orderId",r.created_at AS "createdAt",CASE WHEN r.status='PENDING' THEN 'decide' ELSE 'submit' END AS action FROM orders o JOIN order_confirmations r ON r.order_id=o.id AND r.company_id=o.company_id
  WHERE o.company_id=$1 AND o.order_status='PENDING_CUSTOMER_CONFIRMATION' AND ((r.status='PENDING' AND (r.customer_user_id=$2 OR $3)) OR (r.status='CONFIRMED' AND r.decided_by_user_id=$2))
- ORDER BY r.created_at DESC,o.id LIMIT 21 OFFSET $4`,
+ ) SELECT p.*,t.total FROM (SELECT count(*)::int total FROM scoped)t LEFT JOIN LATERAL(SELECT * FROM scoped ORDER BY "createdAt" DESC,"orderId" LIMIT 20 OFFSET $4)p ON true ORDER BY "createdAt" DESC,"orderId"`,
           [a.companyId, a.userId, a.role === "CUSTOMER_ADMIN", id],
         );
         check();
         await c.query("COMMIT");
-        return result.rows.map((r) => ({
-          orderId: r.orderId,
-          createdAt: r.createdAt.toISOString(),
-          action: r.action,
-        }));
+        return {
+          total: result.rows[0].total,
+          items: result.rows
+            .filter((r) => r.orderId)
+            .map((r) => ({
+              orderId: r.orderId,
+              createdAt: r.createdAt.toISOString(),
+              action: r.action,
+            })),
+        };
       }
       const order = (
         await c.query(

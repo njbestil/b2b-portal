@@ -204,6 +204,9 @@ export function createTenantRouter(
       order: await q.getOrderHistory(a, r.params.companyId, r.params.orderId),
     }),
   );
+  read(base + "/my-drafts", "orders.read", true, (q, a, r, p) =>
+    q.listOrders(a, r.params.companyId, p, true),
+  );
   read(
     base + "/orders",
     "orders.read",

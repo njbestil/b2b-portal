@@ -1,3 +1,8 @@
+import { useLocation } from "react-router";
+import { draftRoute } from "./features/order-history/OrderNavigation";
+function CustomerOrders() {
+  return draftRoute(useLocation().search) ? <DraftEntry /> : <HistoryEntry />;
+}
 import { CartLink } from "./features/order-drafts/Builder";
 import { AdminOrdersEntry } from "./features/admin-orders/AdminOrdersPage";
 import { ProfileEntry } from "./features/profile/ProfilePage";
@@ -230,7 +235,7 @@ function AppRoutes({
                 )
               ) : page.path === "/orders" &&
                 (role === "Customer Admin" || role === "Customer User") ? (
-                <DraftEntry />
+                <CustomerOrders />
               ) : (page.path === "/customers" || page.path === "/orders") &&
                 role === "Sales Staff" ? (
                 <SalesEntry

@@ -82,6 +82,11 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
         <strong>{order.state.title}</strong>
         <p>{order.state.message}</p>
       </div>
+      {order.source && (
+        <p>
+          Order source <strong>{order.source}</strong>
+        </p>
+      )}
       <OrderTimeline order={order} />
       {s ? (
         <>
@@ -377,11 +382,8 @@ function Connected() {
       description="Track and review orders across your company."
     >
       <div className="history-actions">
-        <Link className="button button-secondary" to="/orders">
-          Drafts and new orders
-        </Link>
-        <Link className="button button-secondary" to="/orders/processing">
-          Check processing
+        <Link className="button button-primary" to="/orders?create=1">
+          Create order
         </Link>
       </div>
       <form className="history-filters" onSubmit={apply} noValidate>
@@ -446,24 +448,54 @@ function Connected() {
               aria-labelledby="history-list-title"
             >
               <h2 id="history-list-title">Orders</h2>
-              {!state.data.items.length && <p>No orders match on this page.</p>}
-              <ul>
-                {state.data.items.map((o) => (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={() => setSelected(o.id)}
-                    >
-                      <span>
-                        <strong>{o.number}</strong>
-                        <small>{date(o.createdAt)}</small>
-                      </span>
-                      <Badge tone={o.state.tone}>{statusNames[o.status]}</Badge>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <div
+                className="card-table"
+                role="region"
+                tabIndex={0}
+                aria-label="Company order results"
+              >
+                <table>
+                  <thead>
+                    <tr>
+                      {["Order", "Created", "Status", "Action"].map((label) => (
+                        <th key={label} scope="col">
+                          {label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {!state.data.items.length && (
+                      <tr>
+                        <td colSpan={4} style={{ textAlign: "center" }}>
+                          No orders match on this page.
+                        </td>
+                      </tr>
+                    )}
+                    {state.data.items.map((o) => (
+                      <tr key={o.id}>
+                        <th scope="row">{o.number}</th>
+                        <td>{date(o.createdAt)}</td>
+                        <td>
+                          <Badge tone={o.state.tone}>
+                            {statusNames[o.status]}
+                          </Badge>
+                        </td>
+                        <td>
+                          <Button
+                            variant="secondary"
+                            aria-label={"View " + o.number}
+                            aria-haspopup="dialog"
+                            onClick={() => setSelected(o.id)}
+                          >
+                            View
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           </div>
           <Pagination
