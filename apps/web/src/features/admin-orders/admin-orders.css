@@ -1,12 +1,206 @@
-.admin-order-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  margin-block: 1.5rem;
+.admin-order-workspace {
+  container: adminorders / inline-size;
 }
-.admin-order-filters > * {
-  min-inline-size: 0;
+.admin-order-workspace .welcome,
+.order-heading-actions,
+.order-view-bar,
+.order-views,
+.order-views button {
+  display: flex;
+  align-items: center;
+}
+.admin-order-workspace .welcome {
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+.admin-order-workspace .welcome h1 {
+  font-size: clamp(1.8rem, 3vw, 2.15rem);
+  font-weight: 450;
+  letter-spacing: -0.035em;
+  margin: 0 0 0.3rem;
+}
+.admin-order-workspace .welcome p:not(.eyebrow) {
+  font-size: 1rem;
+}
+.order-heading-actions {
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+.order-heading-actions .button {
+  min-height: 3.1rem;
+  border-radius: var(--radius-md);
+}
+.order-heading-actions .icon-button {
+  width: 3.1rem;
+}
+.order-heading-actions .button-primary {
+  padding-inline: 1.25rem;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--action) 18%, transparent);
+}
+.admin-order-filters {
+  display: grid;
+  grid-template-columns:
+    minmax(14rem, 1fr) minmax(11rem, 21%) repeat(2, 9rem)
+    minmax(10rem, 16%);
+  gap: 0.8rem;
+  align-items: end;
+}
+.admin-order-filters > *,
+.admin-order-filters .field {
+  min-width: 0;
+  margin: 0;
+}
+.admin-order-filters .field > span {
+  font-size: 0.75rem;
+  color: var(--content-subtle);
+  font-weight: 500;
+}
+.admin-order-filters :is(input, select),
+.order-extra :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  color: var(--content);
+  padding-inline: 0.9rem;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+}
+.admin-order-filters select {
+  padding-inline-end: 2rem;
+}
+.admin-order-filters .field input[type="date"] {
+  font-size: 0.8rem;
+  padding-inline: 0.6rem;
+}
+.order-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.order-search .icon {
+  position: absolute;
+  left: 1rem;
+  color: var(--content-subtle);
+  pointer-events: none;
+}
+.admin-order-filters .order-search input {
+  padding-inline-start: 2.9rem;
+}
+.order-view-bar {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  margin-top: 1.25rem;
+}
+.order-views {
+  gap: clamp(0.8rem, 2vw, 2rem);
+  overflow-x: auto;
+  min-width: 0;
+}
+.order-views button,
+.order-extra summary {
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 3.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--content-subtle);
+  transition:
+    color 0.16s,
+    border-color 0.16s;
+}
+.order-views button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  gap: 0.5rem;
+  background: none;
+  padding: 0 0.15rem;
+  outline-offset: -3px;
+}
+.order-views strong {
+  border-radius: 1rem;
+  padding: 0.15rem 0.5rem;
+  background: var(--surface-muted);
+  color: var(--content-subtle);
+  font-size: 0.78rem;
+}
+.order-views button[aria-pressed="true"],
+.order-views button:hover,
+.order-extra summary:hover {
+  color: var(--action);
+  border-bottom-color: currentColor;
+}
+.order-views button[aria-pressed="true"] strong {
+  background: var(--surface-accent);
+  color: inherit;
+}
+.order-extra summary {
+  line-height: 3.25rem;
+}
+.order-extra > div {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 100%;
+  width: min(100%, 21rem);
+  background: var(--surface);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 25px #0002;
+  display: grid;
+  gap: 1rem;
+}
+.admin-order-workspace .order-view-bar + p {
+  font-size: 0.82rem;
+  color: var(--content-subtle);
+  margin: 1rem 0;
+}
+@container adminorders (max-width: 64rem) {
+  .admin-order-filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .admin-order-filters > * {
+    grid-column: span 2;
+  }
+  .admin-order-filters > :nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .order-view-bar {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+}
+@container adminorders (max-width: 38rem) {
+  .admin-order-workspace .welcome {
+    margin-bottom: 1.25rem;
+  }
+  .admin-order-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .admin-order-filters > :nth-child(n) {
+    grid-column: 1/-1;
+  }
+  .admin-order-filters > :is(:nth-child(3), :nth-child(4)) {
+    grid-column: span 1;
+  }
+  .order-views {
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+  .order-views button,
+  .order-extra summary {
+    min-height: 2.75rem;
+    font-size: 0.81rem;
+  }
 }
 .admin-orders-layout {
   display: grid;
@@ -20,30 +214,42 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.order-views {
-  display: flex;
-  gap: 0.5rem;
-  overflow: auto;
-  padding: 0.5rem;
-  margin-block: 1rem;
+.admin-orders-layout .admin-order-list {
+  padding: 0;
+  overflow: hidden;
 }
-.order-views button {
+.admin-order-list .card-table {
+  border: 0;
+}
+.admin-order-list .card-table table {
+  min-inline-size: 58rem;
+}
+.admin-order-list .card-table :is(th, td) {
+  padding-inline: clamp(0.65rem, 1.2vw, 1.2rem);
+  overflow-wrap: normal;
+}
+.admin-order-list .card-table :is(th, .badge, .button) {
   white-space: nowrap;
-  padding: 0.65rem 1rem;
-  border-radius: 0.75rem;
-  background: var(--surface-muted);
-  color: inherit;
-  cursor: pointer;
-  border: 1px solid var(--border);
 }
-.order-views button[aria-pressed="true"],
-.order-views button:hover {
-  background: var(--action);
-  color: white;
+.admin-order-list .card-table td:nth-child(-n + 3) {
+  overflow-wrap: break-word;
+  max-width: 16rem;
 }
-.admin-order-list table {
-  min-inline-size: 62rem;
+.admin-order-list .table-pagination {
+  padding-inline: 1rem;
 }
+.admin-order-workspace .admin-order-filters :is(input, select) {
+  border-radius: var(--radius-md);
+  min-block-size: 3.25rem;
+  border-color: var(--border);
+}
+.admin-order-workspace .order-heading-actions .icon-button {
+  inline-size: 3.1rem;
+}
+.order-views button strong {
+  background: color-mix(in srgb, var(--content) 6%, var(--surface));
+}
+
 .admin-order-detail small {
   display: block;
 }

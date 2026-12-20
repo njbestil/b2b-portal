@@ -36,3 +36,9 @@ export type { SalesCompanyPage } from "./sales-companies.js";
 export type { PortalInvoice, PortalInvoicePage } from "./invoices.js";
 
 export type { AdminDiagnostics } from "./diagnostics.js";
+
+// Admin list groups are filters only, never persisted order statuses.
+export const adminOrderGroups = {
+  OPEN: ["SUBMITTED", "CONFIRMED", "FULFILLING"],
+  COMPLETED: ["DELIVERED", "CANCELLED", "REJECTED"],
+} as const;

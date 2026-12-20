@@ -86,6 +86,43 @@ test("Orders across roles and viewport sizes", async (t) => {
             exact: true,
           });
           await create.waitFor();
+          if (admin) {
+            await main.getByText("25 matching orders").waitFor();
+            const search = main.getByRole("searchbox");
+            const company = main.getByRole("combobox", {
+              name: "Company",
+              exact: true,
+            });
+            if (width >= 1000) {
+              const a = await search.boundingBox(),
+                b = await company.boundingBox();
+              assert.ok(a.x < b.x && Math.abs(a.y - b.y) < 3);
+            }
+            const refresh = main.getByRole("button", {
+              name: "Refresh order list",
+            });
+            assert.ok(
+              Math.abs(
+                (await refresh.boundingBox()).y -
+                  (await create.boundingBox()).y,
+              ) < 3,
+            );
+            await main.getByRole("button", { name: /^Open / }).click();
+            await main.getByText("23 matching orders").waitFor();
+            await company.selectOption(f.data.companies[0].id);
+            await main.getByText("22 matching orders").waitFor();
+            await main.getByRole("button", { name: /^Drafts / }).click();
+            await main.getByText("1 matching order", { exact: true }).waitFor();
+            await company.selectOption("");
+            await main.getByRole("button", { name: /^All orders / }).click();
+            await search.fill("SYNTHETIC-23");
+            await main.getByText("1 matching order", { exact: true }).waitFor();
+            await main
+              .getByText("SYNTHETIC-23", { exact: true })
+              .first()
+              .waitFor();
+            await refresh.click();
+          }
           await create.focus();
           await page.keyboard.press("Tab");
           assert.equal(

@@ -1,3 +1,4 @@
+import { adminOrderGroups } from "@b2b-portal/contracts";
 import {
   AuthError,
   type SessionClient,
@@ -226,18 +227,21 @@ export class AdminOrdersClient {
     offset: number,
     s: AbortSignal,
   ) {
+    const special =
+      filters.status === "DRAFT" ||
+      Object.hasOwn(adminOrderGroups, filters.status);
     const q = historyQuery(
         {
           search: filters.search,
           status: filters.status,
           from: filters.from,
           to: filters.to,
-          ...(filters.status === "DRAFT" ? { status: "all" } : {}),
+          ...(special ? { status: "all" } : {}),
         },
         offset,
       ),
       params = new URLSearchParams(q);
-    if (filters.status === "DRAFT") params.set("status", "DRAFT");
+    if (special) params.set("status", filters.status);
     if (filters.creator?.trim()) params.set("creator", filters.creator.trim());
     if (filters.source) params.set("source", filters.source);
     const v = await this.read(company, "?" + params, s);

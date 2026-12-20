@@ -1,3 +1,4 @@
+import { adminOrderGroups } from "@b2b-portal/contracts";
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
@@ -10,7 +11,13 @@ import { DashboardClient, dashboardOrderLink } from "../dashboard/api";
 import { SalesClient } from "../sales-workspace/api";
 import { AssistedDraftPage } from "../sales-workspace/AssistedDraftPage";
 import { entityId } from "../../shared/remote";
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
@@ -359,255 +366,337 @@ function Detail({
     </section>
   );
 }
+const views = [
+  { status: "all", label: "All orders", members: adminOrderStatuses },
+  {
+    status: "PENDING_CUSTOMER_CONFIRMATION",
+    label: "Requires action",
+    members: ["PENDING_CUSTOMER_CONFIRMATION"],
+  },
+  { status: "OPEN", label: "Open", members: adminOrderGroups.OPEN },
+  {
+    status: "COMPLETED",
+    label: "Completed",
+    members: adminOrderGroups.COMPLETED,
+  },
+  { status: "DRAFT", label: "Drafts", members: ["DRAFT"] },
+];
+type ListFilters = HistoryFilters & { source?: string; creator?: string };
 function Orders({
   actorId,
   client,
   company,
   order,
+  filters,
+  update,
+  picker,
+  directory,
+  create,
 }: {
+  actorId?: string;
   client: AdminOrdersClient;
   company: string;
   order: string;
-  actorId: string | undefined;
+  filters: ListFilters;
+  update: (next: ListFilters) => void;
+  picker: ReactNode;
+  directory: ReactNode;
+  create: ReactNode;
 }) {
   const [, setSelection] = useSearchParams();
-  const [filters, setFilters] = useState<
-      HistoryFilters & { source?: string; creator?: string }
-    >(emptyFilters),
-    [applied, setApplied] = useState<
-      HistoryFilters & { source?: string; creator?: string }
-    >(emptyFilters),
+  const [applied, setApplied] = useState<ListFilters>(filters),
     [offset, setOffset] = useState(0);
+  function change(next: ListFilters) {
+    update(next);
+    setOffset(0);
+    setApplied(next);
+  }
+  useEffect(() => {
+    if (filters === applied) return;
+    const timer = setTimeout(() => {
+      setOffset(0);
+      setApplied(filters);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [filters, applied]);
   const read = useCallback(
       (s: AbortSignal) => client.list(company, applied, offset, s),
       [client, company, applied, offset],
     ),
     { state, reload } = useRemote(read);
   return (
-    <>
-      <div className="order-views" role="group" aria-label="Order views">
-        {["all", ...adminOrderStatuses].map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={applied.status === status}
-            onClick={() => {
-              setOffset(0);
-              setFilters({ ...filters, status });
-              setApplied({ ...applied, status });
-            }}
-          >
-            {status === "all" ? "All" : name(status)}{" "}
-            <strong>
-              {state.data
-                ? status === "all"
-                  ? Object.values(state.data.counts).reduce((a, b) => a + b, 0)
-                  : state.data.counts[status]
-                : "…"}
-            </strong>
-          </button>
-        ))}
-      </div>
-      <form
-        className="admin-order-filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setOffset(0);
-          setApplied({ ...filters });
-        }}
-      >
-        <Field
-          label="Search order number"
-          maxLength={128}
-          value={filters.search}
-          onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-        />
-        <label className="field">
-          <span>Order status</span>
-          <select
-            value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-          >
-            <option value="all">All statuses</option>
-            {adminOrderStatuses.map((s) => (
-              <option key={s} value={s}>
-                {name(s)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Field
-          label="Creator name"
-          maxLength={160}
-          value={filters.creator ?? ""}
-          onChange={(e) => setFilters({ ...filters, creator: e.target.value })}
-        />
-        <label className="field">
-          <span>Source</span>
-          <select
-            value={filters.source ?? ""}
-            onChange={(e) => setFilters({ ...filters, source: e.target.value })}
-          >
-            <option value="">All sources</option>
-            {[
-              "PORTAL",
-              "PHONE",
-              "WHATSAPP",
-              "EMAIL",
-              "WALK_IN",
-              "PURCHASE_ORDER",
-              "INTERNAL",
-              "OTHER",
-            ].map((s) => (
-              <option key={s} value={s}>
-                {s.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Field
-          label="Created from (UTC)"
-          type="date"
-          value={filters.from}
-          onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-        />
-        <Field
-          label="Created to (UTC)"
-          type="date"
-          value={filters.to}
-          onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-        />
-        <Button type="submit">Apply order filters</Button>
-        <RefreshButton
-          type="button"
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={reload}
-          label="Refresh order list"
-        />
-      </form>
-      <p role="status">
-        {state.busy
-          ? "Loading company orders…"
-          : state.data
-            ? `${state.data.total} matching orders`
-            : ""}
-      </p>
-      <div role="alert">
-        {state.error && <RemoteFailure error={state.error} reload={reload} />}
-      </div>
-      <div className="admin-orders-layout">
-        <section
-          className="panel admin-order-list"
-          aria-label="Company order list"
-        >
-          <div
-            className="card-table"
-            role="region"
-            aria-label="Order results"
-            tabIndex={0}
-          >
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    "Order",
-                    "Customer",
-                    "Creator",
-                    "Source",
-                    "Created (Dubai)",
-                    "Total",
-                    "Status",
-                    "Action",
-                  ].map((h) => (
-                    <th key={h} scope="col">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {state.data && !state.data.items.length && (
-                  <TableEmptyRow columns={8}>No matching orders.</TableEmptyRow>
-                )}
-                {state.data?.items.map((o) => (
-                  <tr key={o.id}>
-                    <th scope="row">
-                      {o.orderNumber ?? "Order " + o.id.slice(0, 8)}
-                    </th>
-                    <td>{o.customer ?? "—"}</td>
-                    <td>{o.creatorName ?? "—"}</td>
-                    <td>{o.source?.replaceAll("_", " ") ?? "—"}</td>
-                    <td>{date(o.createdAt)}</td>
-                    <td>
-                      {o.amount && o.currency
-                        ? o.currency + " " + o.amount
-                        : "—"}
-                    </td>
-                    <td>
-                      <Badge tone="neutral">{name(o.status)}</Badge>
-                    </td>
-                    <td>
-                      <Link
-                        className="button button-secondary"
-                        aria-haspopup="dialog"
-                        aria-label={"View " + (o.orderNumber ?? o.id)}
-                        to={adminOrdersLink(o.companyId, o.id)}
-                      >
-                        View
-                      </Link>
-                      {o.status === "DRAFT" &&
-                        o.createdByUserId === actorId && (
-                          <Link
-                            className="button button-secondary"
-                            to={
-                              "/orders?compose=" +
-                              o.companyId +
-                              "&draft=" +
-                              o.id
-                            }
-                          >
-                            Edit draft
-                          </Link>
-                        )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            label="Order pages"
-            offset={offset}
-            total={state.data?.total ?? 0}
-            onPageChange={setOffset}
-            busy={state.busy}
-          />
-        </section>
-        {order && (
-          <Drawer
-            title="Order details"
-            onClose={() =>
-              setSelection(
-                (previous) => {
-                  const next = new URLSearchParams(previous);
-                  next.delete("orderId");
-                  return next;
-                },
-                { replace: true },
-              )
-            }
-          >
-            <Detail
-              key={company + order}
-              client={client}
-              company={company}
-              id={order}
+    <div className="admin-order-workspace">
+      <Page
+        title="Orders"
+        eyebrow="Order management"
+        description="Track, review and manage orders across companies."
+        actions={
+          <div className="order-heading-actions">
+            <RefreshButton
+              unavailable={state.busy}
+              onClick={reload}
+              label="Refresh order list"
             />
-          </Drawer>
-        )}
-      </div>
-    </>
+            {create}
+          </div>
+        }
+      >
+        <form
+          className="admin-order-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            change({ ...filters });
+          }}
+        >
+          <label className="order-search">
+            <span className="visually-hidden">Search order number</span>
+            <Icon name="search" />
+            <input
+              type="search"
+              placeholder="Search by order number"
+              maxLength={128}
+              value={filters.search}
+              onChange={(e) => update({ ...filters, search: e.target.value })}
+            />
+          </label>
+          {picker}
+          <label className="field">
+            <span>
+              From<span className="visually-hidden"> (UTC)</span>
+            </span>
+            <input
+              type="date"
+              value={filters.from}
+              onChange={(e) => change({ ...filters, from: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>
+              To<span className="visually-hidden"> (UTC)</span>
+            </span>
+            <input
+              type="date"
+              value={filters.to}
+              onChange={(e) => change({ ...filters, to: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span className="visually-hidden">Order status</span>
+            <select
+              value={filters.status}
+              onChange={(e) => change({ ...filters, status: e.target.value })}
+            >
+              <option value="all">All statuses</option>
+              {Object.hasOwn(adminOrderGroups, filters.status) && (
+                <option value={filters.status}>
+                  {filters.status === "OPEN"
+                    ? "Open orders"
+                    : "Completed orders"}
+                </option>
+              )}
+              {adminOrderStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {name(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </form>
+        {directory}
+        <div className="order-view-bar">
+          <div className="order-views" role="group" aria-label="Order views">
+            {views.map(({ status, label, members }) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={filters.status === status}
+                onClick={() => change({ ...filters, status })}
+              >
+                {label}{" "}
+                <strong>
+                  {state.data
+                    ? members.reduce(
+                        (n, key) => n + (state.data?.counts[key] ?? 0),
+                        0,
+                      )
+                    : "…"}
+                </strong>
+              </button>
+            ))}
+          </div>
+          <details className="order-extra">
+            <summary>
+              More filters{filters.creator || filters.source ? " •" : ""}
+            </summary>
+            <div>
+              {" "}
+              <Field
+                label="Creator name"
+                maxLength={160}
+                value={filters.creator ?? ""}
+                onChange={(e) =>
+                  update({ ...filters, creator: e.target.value })
+                }
+              />
+              <label className="field">
+                <span>Source</span>
+                <select
+                  value={filters.source ?? ""}
+                  onChange={(e) =>
+                    update({ ...filters, source: e.target.value })
+                  }
+                >
+                  <option value="">All sources</option>
+                  {[
+                    "PORTAL",
+                    "PHONE",
+                    "WHATSAPP",
+                    "EMAIL",
+                    "WALK_IN",
+                    "PURCHASE_ORDER",
+                    "INTERNAL",
+                    "OTHER",
+                  ].map((s) => (
+                    <option key={s} value={s}>
+                      {s.replaceAll("_", " ")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                variant="secondary"
+                onClick={() => change({ ...filters, creator: "", source: "" })}
+              >
+                Clear extra filters
+              </Button>
+            </div>
+          </details>
+        </div>
+        <p role="status">
+          {state.busy
+            ? "Loading company orders…"
+            : state.data
+              ? `${state.data.total} matching order${state.data.total === 1 ? "" : "s"}`
+              : ""}
+        </p>
+        <div role="alert">
+          {state.error && <RemoteFailure error={state.error} reload={reload} />}
+        </div>
+        <div className="admin-orders-layout">
+          <section
+            className="panel admin-order-list"
+            aria-label="Company order list"
+          >
+            <div
+              className="card-table"
+              role="region"
+              aria-label="Order results"
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Order",
+                      "Customer",
+                      "Creator",
+                      "Source",
+                      "Created (Dubai)",
+                      "Total",
+                      "Status",
+                      "Action",
+                    ].map((h) => (
+                      <th key={h} scope="col">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.data && !state.data.items.length && (
+                    <TableEmptyRow columns={8}>
+                      No matching orders.
+                    </TableEmptyRow>
+                  )}
+                  {state.data?.items.map((o) => (
+                    <tr key={o.id}>
+                      <th scope="row">
+                        {o.orderNumber ?? "Order " + o.id.slice(0, 8)}
+                      </th>
+                      <td>{o.customer ?? "—"}</td>
+                      <td>{o.creatorName ?? "—"}</td>
+                      <td>{o.source?.replaceAll("_", " ") ?? "—"}</td>
+                      <td>{date(o.createdAt)}</td>
+                      <td>
+                        {o.amount && o.currency
+                          ? o.currency + " " + o.amount
+                          : "—"}
+                      </td>
+                      <td>
+                        <Badge tone="neutral">{name(o.status)}</Badge>
+                      </td>
+                      <td>
+                        <Link
+                          className="button button-secondary"
+                          aria-haspopup="dialog"
+                          aria-label={"View " + (o.orderNumber ?? o.id)}
+                          to={adminOrdersLink(o.companyId, o.id)}
+                        >
+                          View
+                        </Link>
+                        {o.status === "DRAFT" &&
+                          o.createdByUserId === actorId && (
+                            <Link
+                              className="button button-secondary"
+                              to={
+                                "/orders?compose=" +
+                                o.companyId +
+                                "&draft=" +
+                                o.id
+                              }
+                            >
+                              Edit draft
+                            </Link>
+                          )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              label="Order pages"
+              offset={offset}
+              total={state.data?.total ?? 0}
+              onPageChange={setOffset}
+              busy={state.busy}
+            />
+          </section>
+          {order && (
+            <Drawer
+              title="Order details"
+              onClose={() =>
+                setSelection(
+                  (previous) => {
+                    const next = new URLSearchParams(previous);
+                    next.delete("orderId");
+                    return next;
+                  },
+                  { replace: true },
+                )
+              }
+            >
+              <Detail
+                key={company + order}
+                client={client}
+                company={company}
+                id={order}
+              />
+            </Drawer>
+          )}
+        </div>
+      </Page>
+    </div>
   );
 }
 export function AdminOrdersWorkspace({
@@ -619,6 +708,7 @@ export function AdminOrdersWorkspace({
   admin: AdminClient;
   actorId?: string;
 }) {
+  const [filters, update] = useState<ListFilters>(emptyFilters);
   const [q, setQ] = useSearchParams(),
     [creating, setCreating] = useState(q.get("create") === "1"),
     [offset, setOffset] = useState(0),
@@ -640,93 +730,111 @@ export function AdminOrdersWorkspace({
     );
   }
   const { company, order } = selection;
-  return (
-    <Page
-      title="Orders"
-      eyebrow="Order management"
-      description="Review all companies or narrow the list. Create an order to submit directly or request customer confirmation."
-    >
-      <section className="panel company-picker">
-        {creating ? (
-          <Button variant="secondary" onClick={() => setCreating(false)}>
-            Cancel order creation
-          </Button>
-        ) : company &&
-          state.data?.items.some(
-            (c) => c.id === company && c.status === "ACTIVE",
-          ) ? (
-          <Link
-            className="button button-primary"
-            to={"/orders?compose=" + company}
+  const picker = (
+    <label className="field">
+      <span className={creating ? undefined : "visually-hidden"}>
+        {creating ? "Choose an active company for the new order" : "Company"}
+      </span>
+      <select
+        value={creating ? "" : company}
+        onChange={(e) =>
+          setQ(
+            e.target.value
+              ? creating
+                ? { compose: e.target.value }
+                : { companyId: e.target.value }
+              : {},
+          )
+        }
+      >
+        <option value="">
+          {creating ? "Select a company" : "All companies"}
+        </option>
+        {!creating &&
+          company &&
+          !state.data?.items.some((c) => c.id === company) && (
+            <option value={company}>Selected company record {company}</option>
+          )}
+        {state.data?.items.map((c) => (
+          <option
+            key={c.id}
+            value={c.id}
+            disabled={creating && c.status !== "ACTIVE"}
           >
-            + Create order
-          </Link>
-        ) : (
-          <Button onClick={() => setCreating(true)}>Create order</Button>
-        )}
-        <p role="status">{state.busy ? "Loading company directory…" : ""}</p>
-        <div role="alert">
-          {state.error && <RemoteFailure error={state.error} reload={reload} />}
-        </div>
-        <label className="field">
-          <span>
-            {creating
-              ? "Choose an active company for the new order"
-              : "Company"}
-          </span>
-          <select
-            value={creating ? "" : company}
-            onChange={(e) =>
-              setQ(
-                e.target.value
-                  ? creating
-                    ? { compose: e.target.value }
-                    : { companyId: e.target.value }
-                  : {},
-              )
-            }
-          >
-            <option value="">
-              {creating ? "Select a company" : "All companies"}
-            </option>
-            {!creating &&
-              company &&
-              !state.data?.items.some((c) => c.id === company) && (
-                <option value={company}>
-                  Selected company record {company}
-                </option>
-              )}
-            {state.data?.items.map((c) => (
-              <option
-                key={c.id}
-                value={c.id}
-                disabled={creating && c.status !== "ACTIVE"}
-              >
-                {c.legalName} · {c.status}
-              </option>
-            ))}
-          </select>
-        </label>
-        {state.data && state.data.total > 20 && (
-          <Pagination
-            label="Company pages"
-            offset={offset}
-            total={state.data.total}
-            onPageChange={setOffset}
-            busy={state.busy}
-          />
-        )}
-      </section>
-      {!creating && (
-        <Orders
-          actorId={actorId}
-          key={company}
-          client={client}
-          company={company}
-          order={order}
+            {c.legalName} · {c.status}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const directory = (
+    <>
+      <p className="visually-hidden" role="status">
+        {state.busy ? "Loading company directory…" : ""}
+      </p>
+      <div role="alert">
+        {state.error && <RemoteFailure error={state.error} reload={reload} />}
+      </div>
+      {state.data && state.data.total > 20 && (
+        <Pagination
+          label="Company pages"
+          offset={offset}
+          total={state.data.total}
+          onPageChange={setOffset}
+          busy={state.busy}
         />
       )}
-    </Page>
+    </>
+  );
+  if (creating)
+    return (
+      <Page
+        title="Create order"
+        eyebrow="Order management"
+        description="Choose an active company to start a new order."
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setCreating(false);
+              if (q.has("create")) setQ({});
+            }}
+          >
+            Cancel order creation
+          </Button>
+        }
+      >
+        <section className="panel company-picker">
+          {picker}
+          {directory}
+        </section>
+      </Page>
+    );
+  const create =
+    company &&
+    state.data?.items.some((c) => c.id === company && c.status === "ACTIVE") ? (
+      <Link className="button button-primary" to={"/orders?compose=" + company}>
+        <Icon name="plus" />
+        Create order
+      </Link>
+    ) : (
+      <Button icon="plus" onClick={() => setCreating(true)}>
+        Create order
+      </Button>
+    );
+  return (
+    <Orders
+      actorId={actorId}
+      key={company}
+      client={client}
+      company={company}
+      order={order}
+      filters={filters}
+      update={update}
+      picker={picker}
+      directory={directory}
+      create={create}
+    />
   );
 }
 function ActivityOrders({

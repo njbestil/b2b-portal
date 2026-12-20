@@ -1,3 +1,4 @@
+import { adminOrderGroups } from "@b2b-portal/contracts";
 import { orderSources } from "./order-origin.js";
 import { catalogFold } from "./catalog-filters.js";
 import type {
@@ -29,6 +30,10 @@ export function adminOrderFilters(v: unknown) {
     (creator !== undefined && !text(creator, 160))
   )
     throw new AdminOrderError("invalid_input");
+  const group =
+    raw.status === "OPEN" || raw.status === "COMPLETED"
+      ? adminOrderGroups[raw.status]
+      : undefined;
   try {
     return {
       ...(typeof source === "string" ? { source } : {}),
@@ -37,9 +42,10 @@ export function adminOrderFilters(v: unknown) {
         : {}),
       ...checkedHistoryFilters({
         ...raw,
-        ...(raw.status === "DRAFT" ? { status: "all" } : {}),
+        ...(group || raw.status === "DRAFT" ? { status: "all" } : {}),
       }),
       ...(raw.status === "DRAFT" ? { status: "DRAFT" as const } : {}),
+      ...(group ? { statuses: group } : {}),
     };
   } catch {
     throw new AdminOrderError("invalid_input");

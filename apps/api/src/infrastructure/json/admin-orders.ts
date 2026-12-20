@@ -113,7 +113,11 @@ export function createJsonAdminOrders(
         for (const r of matching)
           counts[r.status] = (counts[r.status] ?? 0) + 1;
         const rows = matching
-          .filter((r) => !f.status || r.status === f.status)
+          .filter((r) =>
+            f.statuses
+              ? f.statuses.includes(r.status)
+              : !f.status || r.status === f.status,
+          )
           .sort(
             (a, b) =>
               b.createdAt.localeCompare(a.createdAt) ||
