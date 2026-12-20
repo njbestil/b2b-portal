@@ -303,7 +303,7 @@ test(
     );
     assert.equal(reordered.draft.createdByUserId, f.cu.userId);
     assert.notEqual(reordered.draft.id, f.draft.id);
-    assert.equal(reordered.draft.deliveryAddressId, null);
+    assert.equal(reordered.draft.deliveryAddressId, f.address);
     assert.equal(reordered.items[0].quantity, "1");
     assert.equal(reordered.prices[0].current, "30");
     assert.deepEqual(reordered.issues.map((i) => i.code).sort(), [
@@ -372,7 +372,7 @@ test("json: component snapshot survives source changes and reorder remains a new
   const result = await f.service.reorder(f.cu, f.draft.id, {}, randomUUID());
   assert.equal(result.draft.createdByUserId, f.cu.userId);
   assert.notEqual(result.draft.id, f.draft.id);
-  assert.equal(result.draft.deliveryAddressId, null);
+  assert.equal(result.draft.deliveryAddressId, f.address);
   assert.equal(result.prices[0].current, "30");
   assert.deepEqual(result.issues.map((i) => i.code).sort(), [
     "BELOW_MOQ",

@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { preview } from "vite";
+import { salesFixture } from "../../api/test/helpers/sales-ui-fixture.mjs";
+import { adminOrdersFixture } from "../../api/test/helpers/admin-orders-fixture.mjs";
+import { oldPassword } from "../../api/test/helpers/auth-fixture.mjs";
+
+// Opt-in browser verification. See docs/order-verification.md for setup.
+if (!process.env.ORDER_QA_TOOLS)
+  throw new Error("Set ORDER_QA_TOOLS to the isolated browser tools directory");
+const requireTools = createRequire(
+  process.env.ORDER_QA_TOOLS + "/package.json",
+);
+const { chromium } = requireTools("playwright-core");
+const { build } = requireTools("esbuild");
+test("Orders across roles and viewport sizes", async (t) => {
+  const reader = await build({
+    entryPoints: [requireTools.resolve("@guidepup/virtual-screen-reader")],
+    bundle: true,
+    write: false,
+    globalName: "guidepup",
+    platform: "browser",
+  });
+  const browser = await chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  for (const admin of [true, false]) {
+    const f = admin
+      ? await adminOrdersFixture(t)
+      : await salesFixture(t, "json");
+    const vite = await preview({
+      root: fileURLToPath(new URL("../", import.meta.url)),
+      configFile: false,
+      preview: {
+        host: "127.0.0.1",
+        port: 0,
+        proxy: { "/api": { target: f.url, changeOrigin: false } },
+      },
+    });
+
+    t.after(() => vite.close());
+    for (const index of admin ? [0] : [1, 2, 3]) {
+      const user = f.data.users[index];
+      assert.equal(
+        user.role,
+        ["INTERNAL_ADMIN", "SALES_STAFF", "CUSTOMER_ADMIN", "CUSTOMER_USER"][
+          index
+        ],
+      );
+      for (const width of [1366, 390])
+        await t.test(user.role + " " + width, async (sub) => {
+          const page = await browser.newPage({
+            viewport: { width, height: 844 },
+          });
+          sub.after(() => page.close());
+          page.setDefaultTimeout(10000);
+          await page.goto(vite.resolvedUrls.local[0] + "login");
+          const dashboard = page.waitForResponse(
+            (r) => new URL(r.url()).pathname === "/api/v1/dashboard",
+          );
+          await page.locator("input[type=email]").fill(user.email);
+          await page.locator("input[type=password]").fill(oldPassword);
+          await page
+            .getByRole("button", { name: "Sign in to portal" })
+            .press("Enter");
+          await page.waitForURL((url) => url.pathname !== "/login");
+          await dashboard;
+          if (width === 390)
+            await page
+              .getByRole("button", { name: "Workspace menu", exact: true })
+              .press("Enter");
+          await page
+            .getByRole("link", { name: "Orders", exact: true })
+            .first()
+            .press("Enter");
+          await page.waitForURL("**/orders");
+          const main = page.getByRole("main");
+          await main
+            .getByRole("heading", { name: "Orders", exact: true })
+            .first()
+            .waitFor();
+          await main.getByRole("table").first().waitFor();
+          const create = main.getByRole(admin ? "button" : "link", {
+            name: "Create order",
+            exact: true,
+          });
+          await create.waitFor();
+          await create.focus();
+          await page.keyboard.press("Tab");
+          assert.equal(
+            await create.evaluate(
+              (el) => el === el.ownerDocument.activeElement,
+            ),
+            false,
+          );
+          await page.keyboard.press("Shift+Tab");
+          assert.equal(
+            await create.evaluate(
+              (el) => el === el.ownerDocument.activeElement,
+            ),
+            true,
+          );
+          assert.ok(
+            await page.evaluate(
+              () =>
+                globalThis.document.documentElement.scrollWidth <=
+                globalThis.innerWidth,
+            ),
+          );
+          await page.addScriptTag({ content: reader.outputFiles[0].text });
+          const phrases = await main.evaluate(async (container) => {
+            const { virtual } = globalThis.guidepup;
+            await virtual.start({ container });
+            try {
+              for (let i = 0; i < 75; i++) await virtual.next();
+              return await virtual.spokenPhraseLog();
+            } finally {
+              await virtual.stop();
+            }
+          });
+          assert.match(phrases.join(" "), /Create order/i);
+          assert.ok(
+            phrases.includes(
+              index >= 2
+                ? "heading, Company orders, level 1"
+                : "heading, Orders, level 1",
+            ),
+          );
+        });
+    }
+  }
+});

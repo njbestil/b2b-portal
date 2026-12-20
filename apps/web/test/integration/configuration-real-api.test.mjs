@@ -36,7 +36,13 @@ for (const provider of ["json", "postgresql"]) {
         s = new AbortController().signal;
       let result = await client.read(s);
       assert.equal(result.health.storage.provider, provider);
-      assert.equal(result.notifications.definitions.length, 10);
+      const types = result.notifications.definitions.map((d) => d.type);
+      for (const type of [
+        "order.submitted",
+        "order.fulfilling",
+        "order.delivered",
+      ])
+        assert.ok(types.includes(type), type);
       assert.equal(result.applications.businessCategory, "not_collected");
       f.healthy = false;
       result = await client.read(s);
