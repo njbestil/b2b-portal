@@ -2070,11 +2070,42 @@ body
   text-overflow: ellipsis;
 }
 .filter-region .audit-filters {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(
+      2,
+      minmax(0, 1.2fr)
+    ) max-content max-content;
 }
-.audit-filters > .field:nth-child(5) {
-  grid-column: 1;
+.more-filters summary {
+  line-height: 2.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--content-subtle);
 }
+.more-filters summary:hover,
+.more-filters[open] summary,
+.more-filters summary span {
+  color: var(--action);
+}
+.more-filters > div {
+  max-block-size: 75dvh;
+  overflow: auto;
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 100%;
+  width: min(100%, 21rem);
+  background: var(--surface);
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 25px #0002;
+  display: grid;
+  gap: 1rem;
+}
+
 .filter-actions,
 .inline-filters {
   display: flex;
@@ -2093,28 +2124,42 @@ body
   font-weight: 700;
   font-size: var(--text-label);
 }
-@container filters (min-width: 96rem) {
-  .filter-region .audit-filters {
-    grid-template-columns: repeat(8, minmax(0, 1fr)) auto;
-  }
-  .audit-filters > .field:nth-child(5) {
-    grid-column: auto;
-  }
-}
 @container filters (width < 60rem) {
   .filter-region > form,
   .filter-region .audit-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .filter-region .filter-actions {
+  .filter-region > form > .filter-actions {
     grid-column: 1/-1;
     justify-content: flex-end;
   }
+
+  .filter-region .audit-filters > .filter-actions {
+    grid-column: auto;
+    justify-content: start;
+  }
+  .audit-filters > .more-filters {
+    justify-self: end;
+  }
 }
 @container filters (max-width: 36rem) {
-  .filter-region > form,
-  .filter-region .audit-filters {
+  .filter-region > form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .filter-region .audit-filters > :nth-child(n + 3) {
+    grid-column: 1/-1;
+  }
+  .audit-filters > .more-filters {
+    justify-self: stretch;
+  }
+  .audit-filters > .more-filters > div {
+    position: static;
+    width: 100%;
+    max-block-size: none;
+  }
+  .audit-filters input[type="date"] {
+    padding-inline: 0.35rem;
+    font-size: 0.8rem;
   }
 }
 

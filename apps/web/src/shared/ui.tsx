@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
 export function RecordSummary({
@@ -103,6 +103,70 @@ export function Badge({
   tone?: "neutral" | "success" | "info" | "warning" | "danger";
 }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export function MoreFilters({
+  count,
+  apply,
+  clear,
+  busy = false,
+  children,
+}: {
+  count: number;
+  apply: () => void;
+  clear: () => void;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  function close() {
+    const el = disclosure.current;
+    if (!el) return;
+    el.open = false;
+    el.querySelector("summary")?.focus();
+  }
+  function submit() {
+    if (busy) return;
+    apply();
+    close();
+  }
+  return (
+    <details
+      className="more-filters"
+      ref={disclosure}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.currentTarget.open) {
+          e.preventDefault();
+          close();
+        }
+        if (
+          e.key === "Enter" &&
+          e.target instanceof HTMLInputElement &&
+          !e.nativeEvent.isComposing
+        ) {
+          e.preventDefault();
+          submit();
+        }
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+          e.currentTarget.open = false;
+      }}
+    >
+      <summary>More filters{count > 0 && <span> ({count})</span>}</summary>
+      <div>
+        {children}
+        <div className="filter-actions">
+          <Button unavailable={busy} onClick={submit}>
+            Apply filters
+          </Button>
+          <Button variant="secondary" unavailable={busy} onClick={clear}>
+            Clear extra filters
+          </Button>
+        </div>
+      </div>
+    </details>
+  );
 }
 
 export function FilterActions({

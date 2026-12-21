@@ -20,6 +20,7 @@ import { Page } from "../../shell/pages";
 import {
   Badge,
   RecordSummary,
+  MoreFilters,
   Button,
   Field,
   TableEmptyRow,
@@ -430,69 +431,41 @@ function Orders({
           directory={directory}
           drafts
         >
-          <details className="order-extra">
-            <summary>
-              More filters{filters.creator || filters.source ? " •" : ""}
-            </summary>
-            <div>
-              {" "}
-              <Field
-                label="Creator name"
-                maxLength={160}
-                value={filters.creator ?? ""}
-                onChange={(e) =>
-                  update({ ...filters, creator: e.target.value })
-                }
-              />
-              <label className="field">
-                <span>Source</span>
-                <select
-                  value={filters.source ?? ""}
-                  onChange={(e) =>
-                    update({ ...filters, source: e.target.value })
-                  }
-                >
-                  <option value="">All sources</option>
-                  {[
-                    "PORTAL",
-                    "PHONE",
-                    "WHATSAPP",
-                    "EMAIL",
-                    "WALK_IN",
-                    "PURCHASE_ORDER",
-                    "INTERNAL",
-                    "OTHER",
-                  ].map((s) => (
-                    <option key={s} value={s}>
-                      {s.replaceAll("_", " ")}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="filter-actions">
-                <Button
-                  onClick={(e) => {
-                    change({ ...filters });
-                    const details = e.currentTarget.closest("details");
-                    if (details) {
-                      details.open = false;
-                      details.querySelector("summary")?.focus();
-                    }
-                  }}
-                >
-                  Apply filters
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    change({ ...filters, creator: "", source: "" })
-                  }
-                >
-                  Clear extra filters
-                </Button>
-              </div>
-            </div>
-          </details>
+          <MoreFilters
+            count={[filters.creator, filters.source].filter(Boolean).length}
+            apply={() => change({ ...filters })}
+            clear={() => change({ ...filters, creator: "", source: "" })}
+          >
+            <Field
+              label="Creator name"
+              maxLength={160}
+              value={filters.creator ?? ""}
+              onChange={(e) => update({ ...filters, creator: e.target.value })}
+            />
+            <label className="field">
+              <span>Source</span>
+              <select
+                value={filters.source ?? ""}
+                onChange={(e) => update({ ...filters, source: e.target.value })}
+              >
+                <option value="">All sources</option>
+                {[
+                  "PORTAL",
+                  "PHONE",
+                  "WHATSAPP",
+                  "EMAIL",
+                  "WALK_IN",
+                  "PURCHASE_ORDER",
+                  "INTERNAL",
+                  "OTHER",
+                ].map((s) => (
+                  <option key={s} value={s}>
+                    {s.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </MoreFilters>
         </OrderToolbar>
         <p role="status">
           {state.busy

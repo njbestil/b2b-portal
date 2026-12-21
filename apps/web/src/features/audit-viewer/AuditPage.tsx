@@ -11,6 +11,7 @@ import {
   TableEmptyRow,
   RefreshButton,
   FilterActions,
+  MoreFilters,
 } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
@@ -48,6 +49,12 @@ export function AuditDetails({ entry }: { entry: AuditEntry }) {
     </>
   );
 }
+const extraFields = [
+  "actorUserId",
+  "companyId",
+  "targetType",
+  "targetId",
+] as const;
 function AuditPage({ client }: { client: AuditClient }) {
   const [inputs, setInputs] = useState({ ...emptyAuditFilters }),
     [filters, setFilters] = useState({ ...emptyAuditFilters }),
@@ -59,6 +66,14 @@ function AuditPage({ client }: { client: AuditClient }) {
       [client, filters, offset],
     ),
     { state, reload } = useRemote(read);
+  function apply(next: AuditFilters) {
+    setFilters({ ...next });
+    setOffset(0);
+  }
+  function reset(next: AuditFilters) {
+    setInputs(next);
+    apply(next);
+  }
   const change = (k: keyof AuditFilters, v: string) =>
     setInputs((p) => ({ ...p, [k]: v }));
   return (
@@ -82,10 +97,7 @@ function AuditPage({ client }: { client: AuditClient }) {
           className="audit-filters"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!state.busy) {
-              setFilters({ ...inputs });
-              setOffset(0);
-            }
+            if (!state.busy) apply(inputs);
           }}
         >
           <Field
@@ -99,12 +111,6 @@ function AuditPage({ client }: { client: AuditClient }) {
             type="date"
             value={inputs.to}
             onChange={(e) => change("to", e.target.value)}
-          />
-          <Field
-            label="Actor user ID"
-            value={inputs.actorUserId}
-            maxLength={36}
-            onChange={(e) => change("actorUserId", e.target.value)}
           />
           <label className="field">
             Role
@@ -125,33 +131,46 @@ function AuditPage({ client }: { client: AuditClient }) {
             value={inputs.action}
             onChange={(e) => change("action", e.target.value)}
           />
-          <Field
-            label="Target type"
-            placeholder="order"
-            maxLength={64}
-            value={inputs.targetType}
-            onChange={(e) => change("targetType", e.target.value)}
-          />
-          <Field
-            label="Target ID"
-            value={inputs.targetId}
-            maxLength={36}
-            onChange={(e) => change("targetId", e.target.value)}
-          />
-          <Field
-            label="Company ID"
-            value={inputs.companyId}
-            maxLength={36}
-            onChange={(e) => change("companyId", e.target.value)}
-          />
           <FilterActions
             busy={state.busy}
-            clear={() => {
-              setInputs({ ...emptyAuditFilters });
-              setFilters({ ...emptyAuditFilters });
-              setOffset(0);
-            }}
+            clear={() => reset({ ...emptyAuditFilters })}
           />
+          <MoreFilters
+            busy={state.busy}
+            count={extraFields.filter((key) => inputs[key]).length}
+            apply={() => apply(inputs)}
+            clear={() => {
+              const next = { ...inputs };
+              for (const key of extraFields) next[key] = "";
+              reset(next);
+            }}
+          >
+            <Field
+              label="Actor user ID"
+              value={inputs.actorUserId}
+              maxLength={36}
+              onChange={(e) => change("actorUserId", e.target.value)}
+            />
+            <Field
+              label="Target type"
+              placeholder="order"
+              maxLength={64}
+              value={inputs.targetType}
+              onChange={(e) => change("targetType", e.target.value)}
+            />
+            <Field
+              label="Target ID"
+              value={inputs.targetId}
+              maxLength={36}
+              onChange={(e) => change("targetId", e.target.value)}
+            />
+            <Field
+              label="Company ID"
+              value={inputs.companyId}
+              maxLength={36}
+              onChange={(e) => change("companyId", e.target.value)}
+            />
+          </MoreFilters>{" "}
         </form>
       </div>
       <p role="status">
