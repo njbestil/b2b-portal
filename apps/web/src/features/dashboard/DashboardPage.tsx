@@ -13,7 +13,7 @@ import { ConfigurationClient } from "../portal-configuration/api";
 import type { Diagnostics } from "../admin-operations/api";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Badge, Button, RefreshButton, TableEmptyRow } from "../../shared/ui";
+import { Badge, RefreshButton, TableEmptyRow } from "../../shared/ui";
 import { Icon } from "../../shared/Icon";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
@@ -133,11 +133,6 @@ export function DashboardSummary({
   const attentionCount = attention.length + (admin ? pending : 0);
   return (
     <>
-      {!admin && (
-        <Link className="button button-primary" to="/orders?create=1">
-          Create order
-        </Link>
-      )}
       {!admin && (
         <p className="scope-note">
           {data.scope === "company"
@@ -447,86 +442,56 @@ function ConnectedDashboard({
     ),
     { state, reload } = useRemote(read);
   const admin = role === "INTERNAL_ADMIN";
-  const page = (
-    <Page
-      title={admin ? dashboardGreeting(name) : "Dashboard"}
-      eyebrow={
-        admin
-          ? new Intl.DateTimeFormat("en-AE", {
-              timeZone: "Asia/Dubai",
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            }).format(new Date())
-          : "Workspace overview"
-      }
-      description={
-        admin
-          ? "Here’s today’s platform operations summary."
-          : "Your current operational summary."
-      }
-      actions={
-        admin ? (
+  return (
+    <div
+      className={admin ? "dashboard-page admin-dashboard" : "dashboard-page"}
+    >
+      <Page
+        title={dashboardGreeting(name)}
+        eyebrow={new Intl.DateTimeFormat("en-AE", {
+          timeZone: "Asia/Dubai",
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        }).format(new Date())}
+        description={
+          admin
+            ? "Here’s today’s platform operations summary."
+            : role === "SALES_STAFF"
+              ? "Your assigned customers and their orders."
+              : "Your company’s latest order activity."
+        }
+        actions={
           <div className="dashboard-header-actions">
             <Link className="button button-primary" to="/orders?create=1">
               <Icon name="plus" />
               Create order
             </Link>
-            <Link className="button button-primary" to="/customer-applications">
-              <Icon name="file" />
-              Review applications
-            </Link>
-            <Button
-              variant="secondary"
-              className="icon-button"
-              aria-label="Refresh dashboard"
-              title="Refresh dashboard"
+            {admin && (
+              <Link
+                className="button button-primary"
+                to="/customer-applications"
+              >
+                <Icon name="file" />
+                Review applications
+              </Link>
+            )}
+            <RefreshButton
+              label="Refresh dashboard"
               unavailable={state.busy}
               onClick={reload}
-            >
-              <Icon name="refresh" />
-            </Button>
+            />
           </div>
-        ) : undefined
-      }
-    >
-      <div className="dashboard-toolbar">
-        {admin ? (
-          <p className="dashboard-updated" role="status">
-            {state.busy ? (
-              "Loading your current summary…"
-            ) : state.data ? (
-              <>
-                Checked{" "}
-                <time dateTime={state.data.observedAt}>
-                  {date(state.data.observedAt)}
-                </time>{" "}
-                (Dubai)
-              </>
-            ) : (
-              ""
-            )}
-          </p>
-        ) : (
-          <p>Welcome, {name}.</p>
-        )}
-        {!admin && (
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={reload}
-            label="Refresh dashboard"
-          />
-        )}
-      </div>
-      {!admin && (
-        <p role="status">
+        }
+      >
+        <p className="dashboard-updated" role="status">
           {state.busy ? (
             "Loading your current summary…"
           ) : state.data ? (
             <>
+              Checked{" "}
               <time dateTime={state.data.observedAt}>
-                Checked {date(state.data.observedAt)}
+                {date(state.data.observedAt)}
               </time>{" "}
               (Dubai)
             </>
@@ -534,20 +499,19 @@ function ConnectedDashboard({
             ""
           )}
         </p>
-      )}
-      <div role="alert">
-        {state.error && <RemoteFailure error={state.error} reload={reload} />}
-      </div>
-      {state.data && (
-        <DashboardSummary
-          data={state.data}
-          role={role}
-          health={state.data.health}
-        />
-      )}
-    </Page>
+        <div role="alert">
+          {state.error && <RemoteFailure error={state.error} reload={reload} />}
+        </div>
+        {state.data && (
+          <DashboardSummary
+            data={state.data}
+            role={role}
+            health={state.data.health}
+          />
+        )}
+      </Page>
+    </div>
   );
-  return admin ? <div className="admin-dashboard">{page}</div> : page;
 }
 export function DashboardEntry() {
   const { client, user } = useAuth(),

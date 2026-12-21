@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
+import { Icon } from "../../shared/Icon";
 import { Badge } from "../../shared/ui";
 import { useRemote } from "../../shared/remote-ui";
 import type { SalesClient } from "./api";
@@ -53,6 +54,7 @@ export function SalesCustomersPage({
                       : `/customers/${c.id}`
                   }
                 >
+                  {creating && <Icon name="plus" />}
                   {creating ? "Create order" : "View customer"}
                 </Link>
               </article>
