@@ -115,53 +115,55 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
               </dd>
             </div>
           </dl>
-          <div
-            className="history-table card-table"
-            role="region"
-            aria-labelledby={itemsCaptionId}
-            tabIndex={0}
-          >
-            <table>
-              <caption id={itemsCaptionId}>Items at submission</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Product</th>
-                  <th scope="col">Quantity / UOM</th>
-                  <th scope="col">MOQ</th>
-                  <th scope="col">Unit price</th>
-                  <th scope="col">Line total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {!s.items.length && (
-                  <TableEmptyRow columns={5}>
-                    No items were recorded at submission.
-                  </TableEmptyRow>
-                )}
-                {local.rows(s.items).map((i) => (
-                  <tr key={i.id}>
-                    <th scope="row">
-                      {i.name}
-                      <small>{i.sku}</small>
-                    </th>
-                    <td>
-                      {i.quantity} {i.uom}
-                    </td>
-                    <td>
-                      {i.moq} {i.uom}
-                    </td>
-                    <td>
-                      {s.currency} {i.unitPrice}
-                    </td>
-                    <td>
-                      {s.currency} {i.lineTotal}
-                    </td>
+          <div className="table-directory">
+            <div
+              className="history-table card-table"
+              role="region"
+              aria-labelledby={itemsCaptionId}
+              tabIndex={0}
+            >
+              <table>
+                <caption id={itemsCaptionId}>Items at submission</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col">Quantity / UOM</th>
+                    <th scope="col">MOQ</th>
+                    <th scope="col">Unit price</th>
+                    <th scope="col">Line total</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {!s.items.length && (
+                    <TableEmptyRow columns={5}>
+                      No items were recorded at submission.
+                    </TableEmptyRow>
+                  )}
+                  {local.rows(s.items).map((i) => (
+                    <tr key={i.id}>
+                      <th scope="row">
+                        {i.name}
+                        <small>{i.sku}</small>
+                      </th>
+                      <td>
+                        {i.quantity} {i.uom}
+                      </td>
+                      <td>
+                        {i.moq} {i.uom}
+                      </td>
+                      <td>
+                        {s.currency} {i.unitPrice}
+                      </td>
+                      <td>
+                        {s.currency} {i.lineTotal}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {local.footer}
           </div>
-          {local.footer}
           <p className="history-total">
             Order total{" "}
             <strong>

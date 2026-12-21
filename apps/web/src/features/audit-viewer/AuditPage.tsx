@@ -228,21 +228,21 @@ function AuditPage({ client }: { client: AuditClient }) {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              noun="record"
+              plural="records"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
+              offset={offset}
+              total={state.data.total}
+              busy={state.busy}
+              onPageChange={setOffset}
+              label="Audit pages"
+            />
           </article>
-          <TablePagination
-            noun="record"
-            plural="records"
-            pageSize={pageSize}
-            onPageSize={(n) => {
-              setOffset(0);
-              setPageSize(n);
-            }}
-            offset={offset}
-            total={state.data.total}
-            busy={state.busy}
-            onPageChange={setOffset}
-            label="Audit pages"
-          />
         </>
       )}
       {selected && (

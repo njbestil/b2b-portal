@@ -1684,16 +1684,24 @@ table tbody tr:last-child > :is(th, td) {
 }
 
 /* Standalone directories use the table frame as their only card. */
-.page .table-directory {
+.table-directory:has(> .table-footer-container) {
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  overflow: visible;
-}
-.table-directory > .card-table {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   box-shadow: var(--shadow);
+}
+.table-directory > :is(.card-table, .checkout-lines) {
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  box-shadow: none;
+}
+.table-directory:has(
+  > :is(.checkout-lines, .history-table, .admin-order-table)
+) {
+  margin-block: 1.25rem;
 }
 .table-pagination {
   display: flex;

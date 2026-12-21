@@ -106,3 +106,12 @@
     padding: 1rem;
   }
 }
+
+@media (min-width: 68rem) {
+  .admin-ops-filters {
+    grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)) auto;
+  }
+  .admin-ops-filters > * {
+    min-width: 0;
+  }
+}

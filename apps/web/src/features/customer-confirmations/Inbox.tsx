@@ -44,8 +44,8 @@ function Requests({ client }: { client: ConfirmationClient }) {
         <RemoteFailure error={state.error} reload={reload} />
       ) : (
         state.data && (
-          <>
-            <div className="panel card-table">
+          <div className="table-directory">
+            <div className="card-table">
               <table aria-label="Confirmation inbox">
                 <thead>
                   <tr>
@@ -81,7 +81,6 @@ function Requests({ client }: { client: ConfirmationClient }) {
                 </tbody>
               </table>
             </div>
-            <p role="status">{state.data.total} requests</p>
             <TablePagination
               noun="request"
               plural="requests"
@@ -95,7 +94,7 @@ function Requests({ client }: { client: ConfirmationClient }) {
               total={state.data.total}
               onPageChange={setOffset}
             />
-          </>
+          </div>
         )
       )}
     </Page>

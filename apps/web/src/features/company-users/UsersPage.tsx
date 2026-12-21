@@ -43,7 +43,7 @@ export function UsersTable({
   onDeactivate: (u: CompanyUser) => void;
 }) {
   return (
-    <article className="panel company-users-panel table-directory">
+    <>
       <div
         className="company-users-table-wrap card-table"
         role="region"
@@ -120,7 +120,7 @@ export function UsersTable({
           </tbody>
         </table>
       </div>
-    </article>
+    </>
   );
 }
 export function CreateUserForm({
@@ -384,7 +384,7 @@ function UsersPage({
         </Drawer>
       )}{" "}
       {state.data && (
-        <>
+        <article className="panel company-users-panel table-directory">
           <UsersTable
             items={state.data.items.slice(0, pageSize)}
             ownId={ownId}
@@ -408,7 +408,7 @@ function UsersPage({
             }}
             label="User pages"
           />
-        </>
+        </article>
       )}
       <DeactivationDialog
         target={target}

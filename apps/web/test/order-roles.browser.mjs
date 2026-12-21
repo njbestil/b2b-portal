@@ -81,6 +81,20 @@ test("Orders across roles and viewport sizes", async (t) => {
             .first()
             .waitFor();
           await main.getByRole("table").first().waitFor();
+          const buttons = main.locator(
+            ".table-footer .table-pagination button:visible",
+          );
+          await buttons.first().waitFor();
+          const bounds = await buttons.evaluateAll((nodes) =>
+            nodes.map((n) => n.getBoundingClientRect().toJSON()),
+          );
+          assert.ok(bounds.length >= 3);
+          assert.ok(
+            bounds.every(
+              (b) => b.y === bounds[0].y && b.height === bounds[0].height,
+            ),
+            JSON.stringify(bounds),
+          );
           const create = main.getByRole(admin ? "button" : "link", {
             name: "Create order",
             exact: true,

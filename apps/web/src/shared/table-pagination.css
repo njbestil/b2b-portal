@@ -69,3 +69,12 @@ table tbody tr:not(:has(.table-empty-cell)):is(:hover, :focus-within) {
     transition: none;
   }
 }
+
+.table-footer .table-pagination .button {
+  min-block-size: 2.5rem;
+  block-size: 2.5rem;
+  padding-block: 0;
+}
+.table-footer .table-pagination {
+  padding-inline: 0;
+}

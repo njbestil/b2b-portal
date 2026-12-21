@@ -92,34 +92,38 @@ export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
                     ? `Saved address ${o.current.deliveryAddressId}; address text unavailable`
                     : "No saved delivery selection"}
               </p>
-              <div
-                className="admin-order-table card-table"
-                tabIndex={0}
-                role="region"
-                aria-label="Saved order items"
-              >
-                <table>
-                  <caption>Saved product references and quantities</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Product record</th>
-                      <th scope="col">Quantity</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {!o.current.items.length && (
-                      <TableEmptyRow columns={2}>No saved items.</TableEmptyRow>
-                    )}
-                    {local.rows(o.current.items).map((i) => (
-                      <tr key={i.id}>
-                        <th scope="row">{i.productId}</th>
-                        <td>{i.quantity}</td>
+              <div className="table-directory">
+                <div
+                  className="admin-order-table card-table"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Saved order items"
+                >
+                  <table>
+                    <caption>Saved product references and quantities</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Product record</th>
+                        <th scope="col">Quantity</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {!o.current.items.length && (
+                        <TableEmptyRow columns={2}>
+                          No saved items.
+                        </TableEmptyRow>
+                      )}
+                      {local.rows(o.current.items).map((i) => (
+                        <tr key={i.id}>
+                          <th scope="row">{i.productId}</th>
+                          <td>{i.quantity}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {local.footer}
               </div>
-              {local.footer}
             </>
           ) : null}
         </>

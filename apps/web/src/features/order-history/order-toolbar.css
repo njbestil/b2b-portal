@@ -234,6 +234,7 @@
 .order-workspace .history-list .card-table,
 .order-workspace .dashboard-orders .card-table {
   border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 .order-workspace .history-list table,
 .order-workspace .dashboard-orders table {
