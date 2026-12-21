@@ -82,14 +82,12 @@ function AuditPage({ client }: { client: AuditClient }) {
       eyebrow="Governance"
       description="Immutable record of important portal activity."
       actions={
-        <div className="page-header-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={reload}
-            label="Refresh records"
-          />
-        </div>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={reload}
+          label="Refresh records"
+        />
       }
     >
       <div className="filter-region">

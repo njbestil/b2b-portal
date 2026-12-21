@@ -115,6 +115,24 @@ export function Checkout({
           ? "Your order was submitted for processing. Track its status for ERP confirmation."
           : "Confirm quantities, current prices and delivery before placing your order."
       }
+      actions={
+        sent ? (
+          <Link
+            className="button button-primary"
+            to={
+              adminCompany
+                ? "/orders?companyId=" + adminCompany + "&orderId=" + id
+                : "/orders/history/" + id
+            }
+          >
+            Track order
+          </Link>
+        ) : (
+          <Button variant="secondary" unavailable={busy} onClick={onBack}>
+            ← Back to draft
+          </Button>
+        )
+      }
     >
       <section className="panel draft-panel">
         {sent ? (
@@ -123,22 +141,9 @@ export function Checkout({
             <p>
               Order reference <strong>{id}</strong>
             </p>
-            <Link
-              className="button button-primary"
-              to={
-                adminCompany
-                  ? "/orders?companyId=" + adminCompany + "&orderId=" + id
-                  : "/orders/history/" + id
-              }
-            >
-              Track order
-            </Link>
           </>
         ) : (
           <>
-            <Button variant="secondary" unavailable={busy} onClick={onBack}>
-              ← Back to draft
-            </Button>
             <p role="status">{busy ? "Checking order…" : ""}</p>
             <div role="alert">{error}</div>
             <DeliveryFields

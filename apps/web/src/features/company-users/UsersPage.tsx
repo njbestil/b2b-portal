@@ -329,7 +329,7 @@ function UsersPage({
       eyebrow="Customer-side access"
       description="Create and manage operational buyers for your company only."
       actions={
-        <div className="page-header-actions">
+        <>
           <Button
             icon="plus"
             unavailable={busy || creating || !state.data}
@@ -346,7 +346,7 @@ function UsersPage({
             }}
             label="Refresh users"
           />
-        </div>
+        </>
       }
     >
       <p className="scope-note">

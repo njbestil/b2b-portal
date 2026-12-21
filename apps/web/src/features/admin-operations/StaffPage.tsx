@@ -258,7 +258,7 @@ export function StaffPage({ client }: { client: AdminClient }) {
       eyebrow="Internal user management"
       description="Manage Sales Staff access and one primary assignment per customer."
       actions={
-        <div className="page-header-actions">
+        <>
           <Button
             icon="plus"
             aria-haspopup="dialog"
@@ -272,7 +272,7 @@ export function StaffPage({ client }: { client: AdminClient }) {
             onClick={state.refresh}
             label="Refresh Sales Staff"
           />
-        </div>
+        </>
       }
     >
       <AdminNavigation />

@@ -157,14 +157,12 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
       eyebrow="Your account"
       description="View your company’s issued invoices and download mock documents."
       actions={
-        <div className="page-header-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={() => setReload((n) => n + 1)}
-            label="Refresh invoices"
-          />
-        </div>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={() => setReload((n) => n + 1)}
+          label="Refresh invoices"
+        />
       }
     >
       <div className="panel-head">

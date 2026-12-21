@@ -103,12 +103,42 @@ test("Orders across roles and viewport sizes", async (t) => {
           const refreshButton = main.getByRole("button", {
             name: /^Refresh (history|order list)$/,
           });
+          const header = main.locator(".welcome");
+          assert.equal(
+            await header
+              .locator(".page-header-actions > :last-child")
+              .getAttribute("aria-label"),
+            await refreshButton.getAttribute("aria-label"),
+          );
+          const headingBox = await header.locator("h1").boundingBox();
+          const title = header.locator("h1");
+          await title.focus();
+          assert.equal(
+            await title.evaluate(
+              (el) => globalThis.getComputedStyle(el).outlineStyle,
+            ),
+            "none",
+          );
+          await title.press("Tab");
+          assert.ok(
+            await header.locator(".page-header-actions :focus-visible").count(),
+          );
           const refreshPosition = await refreshButton.boundingBox(),
             createPosition = await create.boundingBox();
           assert.ok(
             refreshPosition.x > createPosition.x &&
               Math.abs(refreshPosition.y - createPosition.y) < 3,
           );
+          if (width >= 1000) {
+            assert.ok(
+              Math.abs(
+                headingBox.y +
+                  headingBox.height / 2 -
+                  refreshPosition.y -
+                  refreshPosition.height / 2,
+              ) < 2,
+            );
+          }
           const fields = main.locator(".order-filters");
           if (width >= 1366) {
             assert.ok(

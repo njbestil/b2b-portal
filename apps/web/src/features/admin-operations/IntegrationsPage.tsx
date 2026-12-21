@@ -180,14 +180,12 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
       eyebrow="ERP synchronization"
       description="Inspect retained handoffs and explicitly retry eligible technical failures."
       actions={
-        <div className="page-header-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={state.refresh}
-            label="Refresh transactions"
-          />
-        </div>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+          label="Refresh transactions"
+        />
       }
     >
       <AdminNavigation />

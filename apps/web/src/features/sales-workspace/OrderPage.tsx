@@ -5,7 +5,7 @@ import { ConfirmationDownload } from "../order-history/HistoryPage";
 import { useCallback, useState, useId } from "react";
 import { Link, useNavigate } from "react-router";
 import { Page } from "../../shell/pages";
-import { RecordSummary, Button, Badge } from "../../shared/ui";
+import { RecordSummary, Button, Badge, RefreshButton } from "../../shared/ui";
 import { useRemote } from "../../shared/remote-ui";
 import type { SalesClient, Confirmation } from "./api";
 import { SalesStatus, SalesPaging, SalesPanel } from "./shared";
@@ -147,13 +147,22 @@ export function SalesOrderPage({
       title="Customer order"
       eyebrow="Sales assisted ordering"
       description="Recorded business and customer decision states."
+      actions={
+        <>
+          <Link
+            className="button button-secondary back-link"
+            to={`/customers/${companyId}`}
+          >
+            Back to customer
+          </Link>
+          <RefreshButton
+            label="Refresh customer order"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
+      }
     >
-      <Link
-        className="button button-secondary back-link"
-        to={`/customers/${companyId}`}
-      >
-        Back to customer
-      </Link>
       <SalesStatus state={state} reload={reload} />
 
       {state.data && (

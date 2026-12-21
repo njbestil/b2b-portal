@@ -1,43 +1,11 @@
 .order-workspace > .page {
   container: ordertoolbar / inline-size;
 }
-.order-workspace .welcome,
-.order-heading-actions,
 .order-view-bar,
 .order-views,
 .order-views button {
   display: flex;
   align-items: center;
-}
-.order-workspace .welcome {
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 2rem;
-}
-.order-workspace .welcome h1 {
-  font-size: clamp(1.8rem, 3vw, 2.15rem);
-  font-weight: 450;
-  letter-spacing: -0.035em;
-  margin: 0 0 0.3rem;
-}
-.order-workspace .welcome p:not(.eyebrow) {
-  font-size: 1rem;
-}
-.order-heading-actions {
-  gap: 0.65rem;
-  flex-shrink: 0;
-}
-.order-heading-actions .button {
-  min-height: 2.75rem;
-  border-radius: var(--radius-sm);
-}
-.order-heading-actions .icon-button {
-  width: 2.75rem;
-}
-.order-heading-actions .button-primary {
-  padding-inline: 1.25rem;
-  box-shadow: none;
 }
 .order-filters {
   display: grid;
@@ -200,9 +168,6 @@
   }
 }
 @container ordertoolbar (max-width: 42rem) {
-  .order-workspace .welcome {
-    margin-bottom: 1.25rem;
-  }
   .order-filters-single,
   .order-filters:not(.order-filters-single) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -228,12 +193,6 @@
   background: color-mix(in srgb, var(--content) 6%, var(--surface));
 }
 
-.order-workspace .order-heading-actions {
-  margin-inline-start: auto;
-}
-.order-workspace .order-heading-actions .icon-button {
-  flex-shrink: 0;
-}
 .order-workspace .history-list,
 .order-workspace .dashboard-orders {
   padding: 0;

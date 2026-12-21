@@ -18,6 +18,7 @@ import {
   Field,
   SearchField,
   FilterActions,
+  RefreshButton,
 } from "../../shared/ui";
 import { Icon } from "../../shared/Icon";
 import {
@@ -286,10 +287,32 @@ export function ProductView({
   retry: () => void;
 }) {
   return (
-    <>
-      <Link className="button button-secondary back-link" to={back}>
-        Back to products
-      </Link>
+    <Page
+      title={state.kind === "ready" ? state.data.name : "Product details"}
+      eyebrow="Company catalogue"
+      description="Product details for your account."
+      actions={
+        <>
+          <Link className="button button-secondary back-link" to={back}>
+            Back to products
+          </Link>
+          {state.kind === "ready" && (
+            <Link
+              className="button button-primary"
+              to={`/orders?product=${state.data.id}`}
+            >
+              <Icon name="plus" />
+              Add to draft
+            </Link>
+          )}
+          <RefreshButton
+            label="Refresh product"
+            unavailable={state.kind === "loading"}
+            onClick={retry}
+          />
+        </>
+      }
+    >
       <p role="status">{state.kind === "loading" ? "Loading product…" : ""}</p>
       {state.kind === "error" && (
         <ResourceError error={state.error} retry={retry} />
@@ -311,12 +334,6 @@ export function ProductView({
               </div>
             </dl>
             <ProductFacts product={state.data} />
-            <Link
-              className="button button-primary"
-              to={`/orders?product=${state.data.id}`}
-            >
-              Add to draft
-            </Link>
             <p className="catalog-disclaimer">
               Cached browsing information does not confirm stock or pricing for
               an order. Choose a draft to add this product.
@@ -324,7 +341,7 @@ export function ProductView({
           </div>
         </article>
       )}
-    </>
+    </Page>
   );
 }
 function useResource<T>(loader: (signal: AbortSignal) => Promise<T>) {
@@ -368,6 +385,13 @@ function Browse({ client }: { client: CatalogClient }) {
       title="Products & pricing"
       eyebrow="Company catalogue"
       description="Browse eligible company products and the account prices supplied for them."
+      actions={
+        <RefreshButton
+          label="Refresh products"
+          unavailable={state.kind === "loading"}
+          onClick={retry}
+        />
+      }
     >
       <CatalogView
         query={parsed.query}
@@ -412,15 +436,7 @@ function Detail({ client, id }: { client: CatalogClient; id: string }) {
   } catch {
     /* Invalid return filters never become API input. */
   }
-  return (
-    <Page
-      title={state.kind === "ready" ? state.data.name : "Product details"}
-      eyebrow="Company catalogue"
-      description="Product details for your account."
-    >
-      <ProductView state={state} back={back} retry={retry} />
-    </Page>
-  );
+  return <ProductView state={state} back={back} retry={retry} />;
 }
 function ConnectedCatalog({ adapter }: { adapter?: CatalogAdapter }) {
   const { client: session } = useAuth();

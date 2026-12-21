@@ -59,6 +59,23 @@ function NotificationsPage({ client }: { client: NotificationClient }) {
       title="Notifications"
       eyebrow="In-app updates"
       description="Important account, order and service updates."
+      actions={
+        <>
+          <Button
+            variant="secondary"
+            unavailable={busy || !state.data?.unread}
+            onClick={() => void mark(null, true)}
+          >
+            Mark all as read
+          </Button>
+          <RefreshButton
+            variant="secondary"
+            unavailable={state.busy}
+            onClick={reload}
+            label="Refresh notifications"
+          />
+        </>
+      }
     >
       <div className="notification-toolbar">
         <form
@@ -92,19 +109,6 @@ function NotificationsPage({ client }: { client: NotificationClient }) {
             }}
           />
         </form>
-        <Button
-          variant="secondary"
-          unavailable={busy || !state.data?.unread}
-          onClick={() => void mark(null, true)}
-        >
-          Mark all as read
-        </Button>
-        <RefreshButton
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={reload}
-          label="Refresh notifications"
-        />
       </div>
       <p role="status">
         {state.busy

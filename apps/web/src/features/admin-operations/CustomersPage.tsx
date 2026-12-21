@@ -282,14 +282,12 @@ export function CustomersPage({ client }: { client: AdminClient }) {
       eyebrow="Customer accounts"
       description="Manage account status and primary Sales Staff assignments."
       actions={
-        <div className="page-header-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={state.refresh}
-            label="Refresh customers"
-          />
-        </div>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+          label="Refresh customers"
+        />
       }
     >
       <AdminNavigation />

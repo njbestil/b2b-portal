@@ -2,7 +2,7 @@ import { Icon } from "../../shared/Icon";
 import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import { Badge, Button, Field, RefreshButton } from "../../shared/ui";
 import { entityId } from "../../shared/remote";
 import { useRemote } from "../../shared/remote-ui";
 import type { SalesClient, Contact, Product, SalesOrder } from "./api";
@@ -225,20 +225,31 @@ export function SalesCustomerPage({
       }
       eyebrow="Assigned customer"
       description="Account overview, contacts and assisted ordering."
+      actions={
+        <>
+          <Link className="button button-secondary back-link" to="/customers">
+            Back to assigned customers
+          </Link>
+          {state.data && (
+            <Link
+              className="button button-primary"
+              to={`/customers/${companyId}/assisted-order`}
+            >
+              <Icon name="plus" />
+              Create order for customer
+            </Link>
+          )}
+          <RefreshButton
+            label="Refresh customer"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
+      }
     >
-      <Link className="button button-secondary back-link" to="/customers">
-        Back to assigned customers
-      </Link>
       <SalesStatus state={state} reload={reload} />
       {state.data && (
         <>
-          <Link
-            className="button button-primary"
-            to={`/customers/${companyId}/assisted-order`}
-          >
-            <Icon name="plus" />
-            Create order for customer
-          </Link>
           <div className="sales-detail-grid">
             <SalesPanel title="Account overview">
               <dl>

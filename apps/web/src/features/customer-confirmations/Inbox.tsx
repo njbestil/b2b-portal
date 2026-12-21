@@ -5,7 +5,7 @@ import { useAuth } from "../authentication/AuthContext";
 import { ConfirmationClient } from "./api";
 import { Page } from "../../shell/pages";
 
-import { TableEmptyRow } from "../../shared/ui";
+import { TableEmptyRow, RefreshButton } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 export function Inbox() {
   const { user, client } = useAuth();
@@ -34,10 +34,19 @@ function Requests({ client }: { client: ConfirmationClient }) {
     <Page
       title="Order confirmations"
       description="Requests awaiting your decision or final submission."
+      actions={
+        <>
+          <Link className="button button-secondary back-link" to="/orders">
+            Back to orders
+          </Link>
+          <RefreshButton
+            label="Refresh confirmation requests"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
+      }
     >
-      <Link className="button button-secondary back-link" to="/orders">
-        Back to orders
-      </Link>
       {state.busy ? (
         <p role="status">Loading requests�</p>
       ) : state.error ? (

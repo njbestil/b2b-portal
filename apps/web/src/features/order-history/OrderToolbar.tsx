@@ -34,7 +34,7 @@ export function OrderActions({
   label?: string;
 }) {
   return (
-    <div className="order-heading-actions">
+    <>
       {children ?? (
         <Link className="button button-primary" to="/orders?create=1">
           <Icon name="plus" />
@@ -42,7 +42,7 @@ export function OrderActions({
         </Link>
       )}
       <RefreshButton unavailable={busy} onClick={reload} label={label} />
-    </div>
+    </>
   );
 }
 export function OrderToolbar<T extends HistoryFilters>({

@@ -57,16 +57,19 @@ function DiagnosticsPage({ client }: { client: AdminClient }) {
       title="System diagnostics"
       eyebrow="Platform operations"
       description="Check the selected storage, database connection and ERP probe."
+      actions={
+        <Button
+          icon="refresh"
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+        >
+          Run diagnostics
+        </Button>
+      }
     >
       <AdminNavigation />
       <ResourceStatus state={state} />
-      <Button
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={state.refresh}
-      >
-        Run diagnostics
-      </Button>
       {state.data && !state.busy && !state.error && (
         <DiagnosticsSummary report={state.data} />
       )}

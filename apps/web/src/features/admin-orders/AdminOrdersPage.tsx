@@ -21,6 +21,7 @@ import {
   Badge,
   RecordSummary,
   MoreFilters,
+  RefreshButton,
   Button,
   Field,
   TableEmptyRow,
@@ -768,9 +769,16 @@ function ActivityOrders({
       eyebrow="Order management"
       description="Non-draft orders by creation date in Dubai"
       actions={
-        <Link className="button button-secondary back-link" to="/dashboard">
-          Back to dashboard
-        </Link>
+        <>
+          <Link className="button button-secondary back-link" to="/dashboard">
+            Back to dashboard
+          </Link>
+          <RefreshButton
+            label="Refresh order activity"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
       }
     >
       {state.busy && <p role="status">Loading orders…</p>}

@@ -256,10 +256,12 @@ function Connected() {
       title="Order cancellations"
       eyebrow="Order management"
       description="Request a cancellation and check whether it was requested, approved or rejected."
+      actions={
+        <Link className="button button-secondary back-link" to="/orders">
+          Back to orders
+        </Link>
+      }
     >
-      <Link className="button button-secondary back-link" to="/orders">
-        Back to orders
-      </Link>
       <p className="history-notice">
         To change a submitted order, wait for cancellation approval and then
         reorder as a new draft. A pending request does not cancel the original

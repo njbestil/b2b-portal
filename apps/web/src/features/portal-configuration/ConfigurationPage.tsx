@@ -120,15 +120,17 @@ function ConfigurationPage({ client }: { client: ConfigurationClient }) {
       title="Configuration"
       eyebrow="Portal-owned reference data"
       description="Review current portal policies and observed service health."
-    >
-      <div className="portal-configuration-toolbar">
-        <Badge>Internal Admin only</Badge>
+      actions={
         <RefreshButton
           variant="secondary"
           unavailable={state.busy}
           onClick={reload}
           label="Refresh configuration"
         />
+      }
+    >
+      <div className="portal-configuration-toolbar">
+        <Badge>Internal Admin only</Badge>
       </div>
       <p role="status">
         {state.busy ? (

@@ -526,8 +526,15 @@ function LinkedRecord({ id }: { id: string }) {
     <Page
       title="Order details"
       description="Review the current company order record."
+      actions={
+        <Link
+          className="button button-secondary back-link"
+          to="/orders/history"
+        >
+          All company orders
+        </Link>
+      }
     >
-      <Link to="/orders/history">All company orders</Link>
       <Detail client={adapter} id={id} />
     </Page>
   );

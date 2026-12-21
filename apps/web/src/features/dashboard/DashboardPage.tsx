@@ -462,7 +462,7 @@ function ConnectedDashboard({
               : "Your company’s latest order activity."
         }
         actions={
-          <div className="dashboard-header-actions">
+          <>
             <Link className="button button-primary" to="/orders?create=1">
               <Icon name="plus" />
               Create order
@@ -481,7 +481,7 @@ function ConnectedDashboard({
               unavailable={state.busy}
               onClick={reload}
             />
-          </div>
+          </>
         }
       >
         <p className="dashboard-updated" role="status">
