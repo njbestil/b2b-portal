@@ -133,12 +133,7 @@ export function DashboardSummary({
   const attentionCount = attention.length + (admin ? pending : 0);
   return (
     <>
-      {!sales && (
-        <Link className="button button-primary" to="/orders?create=1">
-          Create order
-        </Link>
-      )}
-      {sales && (
+      {!admin && (
         <Link className="button button-primary" to="/orders?create=1">
           Create order
         </Link>
@@ -473,6 +468,10 @@ function ConnectedDashboard({
       actions={
         admin ? (
           <div className="dashboard-header-actions">
+            <Link className="button button-primary" to="/orders?create=1">
+              <Icon name="plus" />
+              Create order
+            </Link>
             <Link className="button button-primary" to="/customer-applications">
               <Icon name="file" />
               Review applications
