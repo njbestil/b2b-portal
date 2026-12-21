@@ -1476,15 +1476,6 @@ table tbody tr:last-child > :is(th, td) {
   }
 }
 
-.catalog-tools {
-  display: grid;
-  grid-template-columns:
-    minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr))
-    auto auto;
-  align-items: end;
-  gap: 0.875rem;
-  margin-block-end: 1.25rem;
-}
 .catalog-result-line {
   color: var(--content-subtle);
   margin-block: 1.25rem;
@@ -1615,15 +1606,11 @@ table tbody tr:last-child > :is(th, td) {
   border-radius: var(--radius-md);
 }
 @media (max-width: 80rem) {
-  .catalog-tools {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .catalog-product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 38rem) {
-  .catalog-tools,
   .catalog-product-grid,
   .catalog-product-detail {
     grid-template-columns: minmax(0, 1fr);
@@ -2062,4 +2049,81 @@ body
   padding-inline: 2.9rem 0.9rem;
   font-size: 0.95rem;
   text-overflow: ellipsis;
+}
+
+.filter-region {
+  container: filters / inline-size;
+  margin-block-end: 1.25rem;
+}
+.filter-region > form {
+  display: grid;
+  gap: 0.75rem;
+  align-items: end;
+  grid-template-columns:
+    minmax(18.5rem, 1.8fr) repeat(3, minmax(0, 1fr))
+    max-content;
+}
+.filter-region .field,
+.filter-region :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.filter-region .audit-filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+.audit-filters > .field:nth-child(5) {
+  grid-column: 1;
+}
+.filter-actions,
+.inline-filters {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.filter-actions {
+  gap: 0.5rem;
+}
+.filter-actions .button {
+  white-space: nowrap;
+}
+.inline-filters > label:not(.field) {
+  align-self: center;
+  font-weight: 700;
+  font-size: var(--text-label);
+}
+@container filters (min-width: 96rem) {
+  .filter-region .audit-filters {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) auto;
+  }
+  .audit-filters > .field:nth-child(5) {
+    grid-column: auto;
+  }
+}
+@container filters (width < 60rem) {
+  .filter-region > form,
+  .filter-region .audit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filter-region .filter-actions {
+    grid-column: 1/-1;
+    justify-content: flex-end;
+  }
+}
+@container filters (max-width: 36rem) {
+  .filter-region > form,
+  .filter-region .audit-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@supports (appearance: base-select) {
+  :is(.filter-region, .order-filters) select:not([multiple]):not([size]) {
+    padding-inline: 0.75rem;
+    gap: 0.375rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

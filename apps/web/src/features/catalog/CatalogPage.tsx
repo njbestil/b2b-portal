@@ -12,7 +12,13 @@ import {
 import { Link, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field, SearchField } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  SearchField,
+  FilterActions,
+} from "../../shared/ui";
 import { Icon } from "../../shared/Icon";
 import {
   CatalogClient,
@@ -100,6 +106,7 @@ export function CatalogView({
   clear: () => void;
   retry: () => void;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -117,50 +124,55 @@ export function CatalogView({
 
   return (
     <>
-      <form
-        className="catalog-tools"
-        key={queryParams(query).toString()}
-        onSubmit={submit}
-      >
-        <SearchField
-          label="Search products"
-          name="search"
-          defaultValue={query.search}
-          placeholder="Search by product name or SKU"
-          maxLength={128}
-        />
-        <Field
-          label="Category"
-          name="category"
-          defaultValue={query.category}
-          placeholder="All categories"
-          maxLength={128}
-        />
-        <Field
-          label="Brand"
-          name="brand"
-          defaultValue={query.brand}
-          placeholder="All brands"
-          maxLength={128}
-        />
-        <div className="field">
-          <label htmlFor={availabilityId}>Availability</label>
-          <select
-            id={availabilityId}
-            name="availability"
-            defaultValue={query.availability}
-          >
-            <option value="all">All availability</option>
-            <option value="available">Available</option>
-            <option value="unavailable">Unavailable</option>
-            <option value="unknown">Unknown availability</option>
-          </select>
-        </div>
-        <Button type="submit">Apply filters</Button>
-        <Button variant="secondary" onClick={clear}>
-          Clear filters
-        </Button>
-      </form>
+      <div className="filter-region">
+        <form
+          ref={formRef}
+          className="catalog-tools"
+          key={queryParams(query).toString()}
+          onSubmit={submit}
+        >
+          <SearchField
+            label="Search products"
+            name="search"
+            defaultValue={query.search}
+            placeholder="Search by product name or SKU"
+            maxLength={128}
+          />
+          <Field
+            label="Category"
+            name="category"
+            defaultValue={query.category}
+            placeholder="All categories"
+            maxLength={128}
+          />
+          <Field
+            label="Brand"
+            name="brand"
+            defaultValue={query.brand}
+            placeholder="All brands"
+            maxLength={128}
+          />
+          <div className="field">
+            <label htmlFor={availabilityId}>Availability</label>
+            <select
+              id={availabilityId}
+              name="availability"
+              defaultValue={query.availability}
+            >
+              <option value="all">All availability</option>
+              <option value="available">Available</option>
+              <option value="unavailable">Unavailable</option>
+              <option value="unknown">Unknown availability</option>
+            </select>
+          </div>
+          <FilterActions
+            clear={() => {
+              formRef.current?.reset();
+              clear();
+            }}
+          />
+        </form>
+      </div>
       <p role="status" className="catalog-result-line">
         {state.kind === "loading"
           ? "Loading company products…"

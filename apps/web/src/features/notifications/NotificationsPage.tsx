@@ -2,7 +2,7 @@ import { Pagination } from "../../shared/Pagination";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Button, Badge, RefreshButton } from "../../shared/ui";
+import { Button, Badge, RefreshButton, FilterActions } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
 import { NotificationClient, type Notice, type NoticeState } from "./api";
@@ -39,7 +39,8 @@ export function NotificationCard({
   );
 }
 function NotificationsPage({ client }: { client: NotificationClient }) {
-  const [filter, setFilter] = useState<NoticeState>("all"),
+  const [pending, setPending] = useState<NoticeState>("all"),
+    [filter, setFilter] = useState<NoticeState>("all"),
     [offset, setOffset] = useState(0),
     read = useCallback(
       (s: AbortSignal) => client.list(filter, offset, s),
@@ -60,21 +61,37 @@ function NotificationsPage({ client }: { client: NotificationClient }) {
       description="Important account, order and service updates."
     >
       <div className="notification-toolbar">
-        <label className="field">
-          Show notifications
-          <select
-            value={filter}
-            disabled={state.busy}
-            onChange={(e) => {
-              setFilter(e.target.value as NoticeState);
+        <form
+          className="inline-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setFilter(pending);
+            setOffset(0);
+          }}
+        >
+          <label className="field">
+            Show notifications
+            <select
+              value={pending}
+              disabled={state.busy}
+              onChange={(e) => {
+                setPending(e.target.value as NoticeState);
+              }}
+            >
+              <option value="all">All notifications</option>
+              <option value="unread">Unread</option>
+              <option value="read">Read</option>
+            </select>
+          </label>
+          <FilterActions
+            busy={state.busy}
+            clear={() => {
+              setPending("all");
+              setFilter("all");
               setOffset(0);
             }}
-          >
-            <option value="all">All notifications</option>
-            <option value="unread">Unread</option>
-            <option value="read">Read</option>
-          </select>
-        </label>
+          />
+        </form>
         <Button
           variant="secondary"
           unavailable={busy || !state.data?.unread}

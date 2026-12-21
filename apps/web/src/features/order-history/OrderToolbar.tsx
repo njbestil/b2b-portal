@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { adminOrderGroups } from "@b2b-portal/contracts";
 import { Icon } from "../../shared/Icon";
-import { RefreshButton, SearchField } from "../../shared/ui";
+import { RefreshButton, SearchField, FilterActions } from "../../shared/ui";
 import { historyStatuses, statusNames, type HistoryFilters } from "./api";
 import "./order-toolbar.css";
 const allStatuses = ["DRAFT", ...historyStatuses];
@@ -48,6 +48,8 @@ export function OrderActions({
 export function OrderToolbar<T extends HistoryFilters>({
   filters,
   change,
+  clear,
+  activeStatus,
   update,
   counts,
   picker,
@@ -57,6 +59,8 @@ export function OrderToolbar<T extends HistoryFilters>({
   drafts = false,
 }: {
   filters: T;
+  clear: () => void;
+  activeStatus: string;
   change: (next: T) => void;
   update: (next: T) => void;
   counts?: Record<string, number>;
@@ -92,7 +96,7 @@ export function OrderToolbar<T extends HistoryFilters>({
           <input
             type="date"
             value={filters.from}
-            onChange={(e) => change({ ...filters, from: e.target.value })}
+            onChange={(e) => update({ ...filters, from: e.target.value })}
           />
         </label>
         <label className="field">
@@ -102,14 +106,14 @@ export function OrderToolbar<T extends HistoryFilters>({
           <input
             type="date"
             value={filters.to}
-            onChange={(e) => change({ ...filters, to: e.target.value })}
+            onChange={(e) => update({ ...filters, to: e.target.value })}
           />
         </label>
         <label className="field">
-          <span className="visually-hidden">Order status</span>
+          <span>Order status</span>
           <select
             value={filters.status}
-            onChange={(e) => change({ ...filters, status: e.target.value })}
+            onChange={(e) => update({ ...filters, status: e.target.value })}
           >
             <option value="all">All statuses</option>
             {Object.hasOwn(adminOrderGroups, filters.status) && (
@@ -124,6 +128,7 @@ export function OrderToolbar<T extends HistoryFilters>({
             ))}
           </select>
         </label>
+        <FilterActions clear={clear} />
       </form>
       {directory}
       <div className="order-view-bar">
@@ -134,7 +139,7 @@ export function OrderToolbar<T extends HistoryFilters>({
               <button
                 key={status}
                 type="button"
-                aria-pressed={filters.status === status}
+                aria-pressed={activeStatus === status}
                 onClick={() => change({ ...filters, status })}
               >
                 {label}{" "}

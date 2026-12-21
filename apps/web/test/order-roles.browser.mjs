@@ -110,6 +110,20 @@ test("Orders across roles and viewport sizes", async (t) => {
               Math.abs(refreshPosition.y - createPosition.y) < 3,
           );
           const fields = main.locator(".order-filters");
+          if (width >= 1366) {
+            assert.ok(
+              await fields.evaluate((el) => el.scrollWidth <= el.clientWidth),
+            );
+            const tops = await fields
+              .locator("input,select,button")
+              .evaluateAll((nodes) =>
+                nodes.map((n) => n.getBoundingClientRect().top),
+              );
+            assert.ok(
+              Math.max(...tops) - Math.min(...tops) < 2,
+              JSON.stringify(tops),
+            );
+          }
           const colors = await fields
             .locator("input,select")
             .evaluateAll((nodes) =>
@@ -191,19 +205,25 @@ test("Orders across roles and viewport sizes", async (t) => {
             }
             await main.getByRole("button", { name: /^Open / }).click();
             await main.getByText("23 matching orders").waitFor();
+            const apply = fields.getByRole("button", { name: "Apply filters" });
             await company.selectOption(f.data.companies[0].id);
+            await apply.click();
             await main.getByText("22 matching orders").waitFor();
             await main.getByRole("button", { name: /^Drafts / }).click();
             await main.getByText("1 matching order", { exact: true }).waitFor();
             await company.selectOption("");
             await main.getByRole("button", { name: /^All orders / }).click();
             await search.fill("SYNTHETIC-23");
+            await apply.click();
             await main.getByText("1 matching order", { exact: true }).waitFor();
             await main
               .getByText("SYNTHETIC-23", { exact: true })
               .first()
               .waitFor();
             await refreshButton.click();
+            await fields.getByRole("button", { name: "Clear filters" }).click();
+            await main.getByText("25 matching orders").waitFor();
+            assert.equal(await search.inputValue(), "");
           }
           await create.focus();
           await page.keyboard.press("Tab");

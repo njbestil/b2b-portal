@@ -1,4 +1,4 @@
-.order-workspace {
+.order-workspace > .page {
   container: ordertoolbar / inline-size;
 }
 .order-workspace .welcome,
@@ -42,20 +42,14 @@
 .order-filters {
   display: grid;
   grid-template-columns:
-    minmax(14rem, 1fr) minmax(13rem, 21%) repeat(2, 9rem)
-    minmax(10rem, 16%);
-  gap: 0.8rem;
+    minmax(15rem, 1.6fr) minmax(10rem, 1.2fr) repeat(2, 9rem)
+    minmax(9rem, 1fr) max-content;
+  gap: 0.75rem;
   align-items: end;
 }
-.order-filters > *,
-.order-filters .field {
+.order-filters > * {
   min-width: 0;
   margin: 0;
-}
-.order-filters .field > span {
-  font-size: 0.75rem;
-  color: var(--content-subtle);
-  font-weight: 700;
 }
 .order-filters :is(input, select),
 .order-extra :is(input, select) {
@@ -151,40 +145,64 @@
   margin: 1rem 0;
 }
 .order-filters-single {
-  grid-template-columns: minmax(12rem, 1fr) repeat(2, 9rem) minmax(10rem, 18%);
+  grid-template-columns: minmax(15rem, 2fr) repeat(2, 9rem) minmax(
+      9rem,
+      1fr
+    ) max-content;
 }
-@container ordertoolbar (max-width: 64rem) {
-  .order-filters {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+@container ordertoolbar (max-width: 59rem) {
+  .order-filters-single {
+    gap: 0.5rem;
   }
-  .order-filters > * {
-    grid-column: span 2;
+}
+@container ordertoolbar (min-width: 60rem) and (max-width: 69rem) {
+  .order-filters:not(.order-filters-single) {
+    grid-template-columns:
+      minmax(14.75rem, 1.6fr) minmax(9rem, 1fr) repeat(
+        2,
+        clamp(7.75rem, 13cqi, 8.5rem)
+      )
+      minmax(8rem, 1fr) max-content;
+    gap: 0.375rem;
   }
-  .order-filters > :nth-child(-n + 2) {
-    grid-column: span 3;
+  .order-filters .filter-actions .button {
+    padding-inline: 0.375rem;
+  }
+  .order-filters .field input[type="date"] {
+    padding-inline: 0.35rem;
+  }
+  .order-filters .search-field input[type="search"] {
+    padding-inline-end: 0.3rem;
+    font-size: 0.875rem;
+  }
+}
+@container ordertoolbar (width < 60rem) {
+  .order-filters:not(.order-filters-single) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .order-view-bar {
     flex-wrap: wrap;
     gap: 0;
   }
 }
-@container ordertoolbar (min-width:38.01rem) and (max-width:64rem) {
-  .order-filters-single > :first-child {
-    grid-column: 1/-1;
+@container ordertoolbar (max-width: 57rem) {
+  .order-filters-single {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) max-content;
   }
-  .order-filters-single > :nth-child(2) {
+  .order-filters-single > :first-child {
     grid-column: span 2;
   }
 }
-@container ordertoolbar (max-width: 38rem) {
+@container ordertoolbar (max-width: 42rem) {
   .order-workspace .welcome {
     margin-bottom: 1.25rem;
   }
-  .order-filters {
+  .order-filters-single,
+  .order-filters:not(.order-filters-single) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
   }
-  .order-filters > :nth-child(n) {
+  .order-filters-single > *,
+  .order-filters:not(.order-filters-single) > :nth-child(n) {
     grid-column: 1/-1;
   }
   .order-filters:not(.order-filters-single) > :is(:nth-child(3), :nth-child(4)),

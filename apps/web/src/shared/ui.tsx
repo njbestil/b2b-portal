@@ -105,6 +105,25 @@ export function Badge({
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
+export function FilterActions({
+  clear,
+  busy = false,
+}: {
+  clear: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="filter-actions">
+      <Button type="submit" unavailable={busy}>
+        Apply filters
+      </Button>
+      <Button variant="secondary" unavailable={busy} onClick={clear}>
+        Clear filters
+      </Button>
+    </div>
+  );
+}
+
 export function SearchField({
   label,
   ...props

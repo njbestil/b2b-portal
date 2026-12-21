@@ -363,11 +363,6 @@ function Connected() {
     );
     return () => model.cancel();
   }, [client, model, query, pageSize]);
-  useEffect(() => {
-    if (fields === query.filters) return;
-    const timer = setTimeout(() => apply(fields), 350);
-    return () => clearTimeout(timer);
-  }, [fields, query.filters]);
   function apply(next: typeof emptyFilters) {
     setFields(next);
     try {
@@ -398,6 +393,8 @@ function Connected() {
           filters={fields}
           update={setFields}
           change={apply}
+          clear={() => apply(emptyFilters)}
+          activeStatus={query.filters.status}
           counts={state.data?.counts}
         />
         <div role="alert">{invalid && <p>{invalid}</p>}</div>

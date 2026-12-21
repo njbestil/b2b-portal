@@ -13,13 +13,7 @@ import { DashboardClient, dashboardOrderLink } from "../dashboard/api";
 import { SalesClient } from "../sales-workspace/api";
 import { AssistedDraftPage } from "../sales-workspace/AssistedDraftPage";
 import { entityId } from "../../shared/remote";
-import {
-  useCallback,
-  useMemo,
-  useState,
-  useEffect,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
@@ -378,8 +372,8 @@ function Orders({
   client,
   company,
   order,
-  filters,
-  update,
+  applied,
+  setApplied,
   picker,
   directory,
   create,
@@ -388,29 +382,23 @@ function Orders({
   client: AdminOrdersClient;
   company: string;
   order: string;
-  filters: ListFilters;
-  update: (next: ListFilters) => void;
-  picker: ReactNode;
+  applied: ListFilters;
+  setApplied: (next: ListFilters) => void;
+  picker: (value: string, pick: (id: string) => void) => ReactNode;
   directory: ReactNode;
   create: ReactNode;
 }) {
   const [, setSelection] = useSearchParams();
-  const [applied, setApplied] = useState<ListFilters>(filters),
+  const [filters, update] = useState<ListFilters>(applied),
+    [pendingCompany, pickCompany] = useState(company),
     [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0);
-  function change(next: ListFilters) {
+  function change(next: ListFilters, scope = pendingCompany) {
+    if (scope !== company) setSelection(scope ? { companyId: scope } : {});
     update(next);
     setOffset(0);
     setApplied(next);
   }
-  useEffect(() => {
-    if (filters === applied) return;
-    const timer = setTimeout(() => {
-      setOffset(0);
-      setApplied(filters);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [filters, applied]);
   const read = useCallback(
       (s: AbortSignal) => client.list(company, applied, offset, s, pageSize),
       [client, company, applied, offset, pageSize],
@@ -433,7 +421,12 @@ function Orders({
           change={change}
           update={update}
           counts={state.data?.counts}
-          picker={picker}
+          picker={picker(pendingCompany, pickCompany)}
+          activeStatus={applied.status}
+          clear={() => {
+            pickCompany("");
+            change(emptyFilters, "");
+          }}
           directory={directory}
           drafts
         >
@@ -476,12 +469,28 @@ function Orders({
                   ))}
                 </select>
               </label>
-              <Button
-                variant="secondary"
-                onClick={() => change({ ...filters, creator: "", source: "" })}
-              >
-                Clear extra filters
-              </Button>
+              <div className="filter-actions">
+                <Button
+                  onClick={(e) => {
+                    change({ ...filters });
+                    const details = e.currentTarget.closest("details");
+                    if (details) {
+                      details.open = false;
+                      details.querySelector("summary")?.focus();
+                    }
+                  }}
+                >
+                  Apply filters
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    change({ ...filters, creator: "", source: "" })
+                  }
+                >
+                  Clear extra filters
+                </Button>
+              </div>
             </div>
           </details>
         </OrderToolbar>
@@ -648,30 +657,19 @@ export function AdminOrdersWorkspace({
     );
   }
   const { company, order } = selection;
-  const picker = (
+  const picker = (value: string, pick: (id: string) => void) => (
     <label className="field">
-      <span className={creating ? undefined : "visually-hidden"}>
+      <span>
         {creating ? "Choose an active company for the new order" : "Company"}
       </span>
-      <select
-        value={creating ? "" : company}
-        onChange={(e) =>
-          setQ(
-            e.target.value
-              ? creating
-                ? { compose: e.target.value }
-                : { companyId: e.target.value }
-              : {},
-          )
-        }
-      >
+      <select value={value} onChange={(e) => pick(e.target.value)}>
         <option value="">
           {creating ? "Select a company" : "All companies"}
         </option>
         {!creating &&
-          company &&
-          !state.data?.items.some((c) => c.id === company) && (
-            <option value={company}>Selected company record {company}</option>
+          value &&
+          !state.data?.items.some((c) => c.id === value) && (
+            <option value={value}>Selected company record {value}</option>
           )}
         {state.data?.items.map((c) => (
           <option
@@ -723,7 +721,9 @@ export function AdminOrdersWorkspace({
         }
       >
         <section className="panel company-picker">
-          {picker}
+          {picker("", (id) => {
+            if (id) setQ({ compose: id });
+          })}
           {directory}
         </section>
       </Page>
@@ -747,8 +747,8 @@ export function AdminOrdersWorkspace({
       client={client}
       company={company}
       order={order}
-      filters={filters}
-      update={update}
+      applied={filters}
+      setApplied={update}
       picker={picker}
       directory={directory}
       create={create}

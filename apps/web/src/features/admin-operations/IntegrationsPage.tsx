@@ -11,6 +11,7 @@ import {
   SearchField,
   TableEmptyRow,
   RefreshButton,
+  FilterActions,
 } from "../../shared/ui";
 import {
   type AdminClient,
@@ -190,43 +191,53 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
       }
     >
       <AdminNavigation />
-      <form className="admin-ops-filters" onSubmit={apply}>
-        <SearchField
-          label="Search transaction or order"
-          placeholder="Search transaction or order"
-          maxLength={128}
-          value={draft.q}
-          onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-        />
-        <div className="field">
-          <label htmlFor={statusId}>Integration status</label>
-          <select
-            id={statusId}
-            value={draft.status}
-            onChange={(e) => setDraft({ ...draft, status: e.target.value })}
-          >
-            <option value="">All statuses</option>
-            {integrationStatuses.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Field
-          label="Company ID"
-          maxLength={36}
-          value={draft.companyId}
-          onChange={(e) => setDraft({ ...draft, companyId: e.target.value })}
-        />
-        <Field
-          label="Order ID"
-          maxLength={36}
-          value={draft.orderId}
-          onChange={(e) => setDraft({ ...draft, orderId: e.target.value })}
-        />
-        <Button type="submit">Apply filters</Button>
-      </form>
+      <div className="filter-region">
+        <form className="admin-ops-filters" onSubmit={apply}>
+          <SearchField
+            label="Search transaction or order"
+            placeholder="Search transaction or order"
+            maxLength={128}
+            value={draft.q}
+            onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+          />
+          <div className="field">
+            <label htmlFor={statusId}>Integration status</label>
+            <select
+              id={statusId}
+              value={draft.status}
+              onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+            >
+              <option value="">All statuses</option>
+              {integrationStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Field
+            label="Company ID"
+            maxLength={36}
+            value={draft.companyId}
+            onChange={(e) => setDraft({ ...draft, companyId: e.target.value })}
+          />
+          <Field
+            label="Order ID"
+            maxLength={36}
+            value={draft.orderId}
+            onChange={(e) => setDraft({ ...draft, orderId: e.target.value })}
+          />
+          <FilterActions
+            clear={() => {
+              setDraft(empty);
+              setFilters(empty);
+              setOffset(0);
+              setSelected(null);
+              setValidation("");
+            }}
+          />
+        </form>
+      </div>
       <div role="alert" ref={error} tabIndex={-1}>
         {validation}
       </div>

@@ -6,6 +6,7 @@
   gap: 1rem;
 }
 .notification-toolbar {
+  align-items: end;
   margin-block-end: 1rem;
 }
 .notification-panel {

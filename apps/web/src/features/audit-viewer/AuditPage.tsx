@@ -10,6 +10,7 @@ import {
   Field,
   TableEmptyRow,
   RefreshButton,
+  FilterActions,
 } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
@@ -76,87 +77,83 @@ function AuditPage({ client }: { client: AuditClient }) {
         </div>
       }
     >
-      <form
-        className="audit-filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!state.busy) {
-            setFilters({ ...inputs });
-            setOffset(0);
-          }
-        }}
-      >
-        <Field
-          label="From date (UTC)"
-          type="date"
-          value={inputs.from}
-          onChange={(e) => change("from", e.target.value)}
-        />
-        <Field
-          label="To date (UTC)"
-          type="date"
-          value={inputs.to}
-          onChange={(e) => change("to", e.target.value)}
-        />
-        <Field
-          label="Actor user ID"
-          value={inputs.actorUserId}
-          maxLength={36}
-          onChange={(e) => change("actorUserId", e.target.value)}
-        />
-        <label className="field">
-          Role
-          <select
-            value={inputs.actorRole}
-            onChange={(e) => change("actorRole", e.target.value)}
-          >
-            <option value="">All roles</option>
-            {auditRoles.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </label>
-        <Field
-          label="Action"
-          placeholder="order.submitted"
-          maxLength={64}
-          value={inputs.action}
-          onChange={(e) => change("action", e.target.value)}
-        />
-        <Field
-          label="Target type"
-          placeholder="order"
-          maxLength={64}
-          value={inputs.targetType}
-          onChange={(e) => change("targetType", e.target.value)}
-        />
-        <Field
-          label="Target ID"
-          value={inputs.targetId}
-          maxLength={36}
-          onChange={(e) => change("targetId", e.target.value)}
-        />
-        <Field
-          label="Company ID"
-          value={inputs.companyId}
-          maxLength={36}
-          onChange={(e) => change("companyId", e.target.value)}
-        />
-        <Button type="submit" unavailable={state.busy}>
-          Apply filters
-        </Button>
-        <Button
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={() => {
-            setInputs({ ...emptyAuditFilters });
-            setFilters({ ...emptyAuditFilters });
-            setOffset(0);
+      <div className="filter-region">
+        <form
+          className="audit-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!state.busy) {
+              setFilters({ ...inputs });
+              setOffset(0);
+            }
           }}
         >
-          Clear filters
-        </Button>
-      </form>
+          <Field
+            label="From date (UTC)"
+            type="date"
+            value={inputs.from}
+            onChange={(e) => change("from", e.target.value)}
+          />
+          <Field
+            label="To date (UTC)"
+            type="date"
+            value={inputs.to}
+            onChange={(e) => change("to", e.target.value)}
+          />
+          <Field
+            label="Actor user ID"
+            value={inputs.actorUserId}
+            maxLength={36}
+            onChange={(e) => change("actorUserId", e.target.value)}
+          />
+          <label className="field">
+            Role
+            <select
+              value={inputs.actorRole}
+              onChange={(e) => change("actorRole", e.target.value)}
+            >
+              <option value="">All roles</option>
+              {auditRoles.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <Field
+            label="Action"
+            placeholder="order.submitted"
+            maxLength={64}
+            value={inputs.action}
+            onChange={(e) => change("action", e.target.value)}
+          />
+          <Field
+            label="Target type"
+            placeholder="order"
+            maxLength={64}
+            value={inputs.targetType}
+            onChange={(e) => change("targetType", e.target.value)}
+          />
+          <Field
+            label="Target ID"
+            value={inputs.targetId}
+            maxLength={36}
+            onChange={(e) => change("targetId", e.target.value)}
+          />
+          <Field
+            label="Company ID"
+            value={inputs.companyId}
+            maxLength={36}
+            onChange={(e) => change("companyId", e.target.value)}
+          />
+          <FilterActions
+            busy={state.busy}
+            clear={() => {
+              setInputs({ ...emptyAuditFilters });
+              setFilters({ ...emptyAuditFilters });
+              setOffset(0);
+            }}
+          />
+        </form>
+      </div>
       <p role="status">
         {state.busy
           ? "Loading audit records…"

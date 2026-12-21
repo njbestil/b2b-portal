@@ -2,7 +2,7 @@ import { TablePagination } from "../../shared/TablePagination";
 import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
 import { emptyFilters, statusNames } from "../order-history/api";
 import { Pagination } from "../../shared/Pagination";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Page } from "../../shell/pages";
 import { Badge, TableEmptyRow } from "../../shared/ui";
@@ -21,23 +21,17 @@ export function SalesOrdersPage({ client }: { client: SalesClient }) {
 function AssignedList({ client }: { client: SalesClient }) {
   const [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0),
+    [selectedCompany, selectCompany] = useState(""),
     [company, setCompany] = useState(""),
     [companyOffset, pageCompanies] = useState(0),
     [filters, update] = useState(emptyFilters),
     [applied, setApplied] = useState(emptyFilters);
-  function change(next: typeof emptyFilters) {
+  function change(next: typeof emptyFilters, scope = selectedCompany) {
+    setCompany(scope);
     update(next);
     setOffset(0);
     setApplied(next);
   }
-  useEffect(() => {
-    if (filters === applied) return;
-    const timer = setTimeout(() => {
-      setOffset(0);
-      setApplied(filters);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [filters, applied]);
   const companies = useRemote(
     useCallback(
       (signal: AbortSignal) => client.companies(companyOffset, signal),
@@ -71,22 +65,27 @@ function AssignedList({ client }: { client: SalesClient }) {
           filters={filters}
           update={update}
           change={change}
+          activeStatus={applied.status}
+          clear={() => {
+            selectCompany("");
+            pageCompanies(0);
+            change(emptyFilters, "");
+          }}
           counts={state.data?.counts}
           picker={
             <label className="field">
-              <span className="visually-hidden">Assigned company</span>
+              <span>Assigned company</span>
               <select
-                value={company}
-                onChange={(e) => {
-                  setCompany(e.target.value);
-                  setOffset(0);
-                }}
+                value={selectedCompany}
+                onChange={(e) => selectCompany(e.target.value)}
               >
-                <option value="">All assigned companies</option>
-                {company &&
+                <option value="">All assigned</option>
+                {selectedCompany &&
                   !companies.state.data?.items.some(
-                    (c) => c.id === company,
-                  ) && <option value={company}>Selected company</option>}
+                    (c) => c.id === selectedCompany,
+                  ) && (
+                    <option value={selectedCompany}>Selected company</option>
+                  )}
                 {companies.state.data?.items.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.legalName}
