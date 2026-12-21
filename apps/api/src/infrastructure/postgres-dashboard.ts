@@ -98,8 +98,14 @@ export function createPostgresDashboard(
             WHERE o.order_status<>'DRAFT' AND o.created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Dubai')
             AND o.created_at < (($2::date+1)::timestamp AT TIME ZONE 'Asia/Dubai')
             AND ($3::text IS NULL OR o.order_status=$3)
-            ORDER BY o.created_at DESC,o.id LIMIT 6 OFFSET $4`,
-              [filter.from, filter.to, filter.status, filter.offset],
+            ORDER BY o.created_at DESC,o.id LIMIT $5 OFFSET $4`,
+              [
+                filter.from,
+                filter.to,
+                filter.status,
+                filter.offset,
+                filter.limit ?? 6,
+              ],
             );
             r.recent = filtered.rows.map((row) => ({
               ...row,

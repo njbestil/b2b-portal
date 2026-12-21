@@ -1,3 +1,4 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
 import { useSearchParams } from "react-router";
 import { useCallback, useId, useRef, useState } from "react";
@@ -20,7 +21,6 @@ import {
 } from "./api";
 import {
   AdminNavigation,
-  Paging,
   ResourceStatus,
   useResource,
   recordedDate,
@@ -145,6 +145,7 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
         : empty,
     ),
     [filters, setFilters] = useState<Filters>(draft),
+    [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [validation, setValidation] = useState(""),
@@ -257,7 +258,7 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
                       No transactions match on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((t) => (
+                  {state.data.items.slice(0, pageSize).map((t) => (
                     <tr key={t.id}>
                       <th scope="row">
                         {t.id}
@@ -290,12 +291,19 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
               </table>
             </div>
 
-            <Paging
+            <TablePagination
+              noun="transaction"
+              plural="transactions"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               label="ERP transaction pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
-              setOffset={setOffset}
+              onPageChange={setOffset}
             />
           </section>
         </>

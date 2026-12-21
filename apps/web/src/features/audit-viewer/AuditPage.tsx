@@ -1,5 +1,6 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
-import { Pagination } from "../../shared/Pagination";
+
 import { useCallback, useMemo, useState } from "react";
 import { Page } from "../../shell/pages";
 import {
@@ -49,6 +50,7 @@ export function AuditDetails({ entry }: { entry: AuditEntry }) {
 function AuditPage({ client }: { client: AuditClient }) {
   const [inputs, setInputs] = useState({ ...emptyAuditFilters }),
     [filters, setFilters] = useState({ ...emptyAuditFilters }),
+    [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<AuditEntry | null>(null),
     read = useCallback(
@@ -200,7 +202,7 @@ function AuditPage({ client }: { client: AuditClient }) {
                       No audit records match these filters.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((r) => (
+                  {state.data.items.slice(0, pageSize).map((r) => (
                     <tr key={r.id}>
                       <td>
                         <time dateTime={r.createdAt}>
@@ -227,7 +229,14 @@ function AuditPage({ client }: { client: AuditClient }) {
               </table>
             </div>
           </article>
-          <Pagination
+          <TablePagination
+            noun="record"
+            plural="records"
+            pageSize={pageSize}
+            onPageSize={(n) => {
+              setOffset(0);
+              setPageSize(n);
+            }}
             offset={offset}
             total={state.data.total}
             busy={state.busy}

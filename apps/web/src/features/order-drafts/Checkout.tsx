@@ -1,3 +1,4 @@
+import { useLocalRows } from "../../shared/TablePagination";
 import {
   DeliveryFields,
   RequestSummary,
@@ -190,6 +191,7 @@ export function Checkout({
 }
 
 export function ReviewDetails({ quote }: { quote: Review }) {
+  const local = useLocalRows(quote.items.length, "item");
   return (
     <>
       {quote.priceChanged && (
@@ -214,7 +216,7 @@ export function ReviewDetails({ quote }: { quote: Review }) {
             </tr>
           </thead>
           <tbody>
-            {quote.items.map((i) => (
+            {local.rows(quote.items).map((i) => (
               <tr key={i.itemId}>
                 <th scope="row">{i.name}</th>
                 <td>
@@ -243,6 +245,7 @@ export function ReviewDetails({ quote }: { quote: Review }) {
           </tfoot>
         </table>
       </div>
+      {local.footer}
       <section className="checkout-delivery">
         <h2>Deliver to {quote.delivery.label}</h2>
         <p>{quote.delivery.line1}</p>

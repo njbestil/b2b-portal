@@ -1,5 +1,6 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
-import { Pagination } from "../../shared/Pagination";
+
 import {
   useCallback,
   useEffect,
@@ -287,7 +288,8 @@ function UsersPage({
   client: CompanyUsersClient;
   ownId: string;
 }) {
-  const [offset, setOffset] = useState(0),
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0),
     [creating, setCreating] = useState(false),
     [target, setTarget] = useState<CompanyUser | null>(null),
     [message, setMessage] = useState(""),
@@ -384,12 +386,19 @@ function UsersPage({
       {state.data && (
         <>
           <UsersTable
-            items={state.data.items}
+            items={state.data.items.slice(0, pageSize)}
             ownId={ownId}
             busy={busy}
             onDeactivate={setTarget}
           />
-          <Pagination
+          <TablePagination
+            noun="user"
+            plural="users"
+            pageSize={pageSize}
+            onPageSize={(n) => {
+              setOffset(0);
+              setPageSize(n);
+            }}
             offset={offset}
             total={state.data.total}
             busy={state.busy}

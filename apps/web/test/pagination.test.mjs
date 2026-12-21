@@ -87,3 +87,27 @@ test("Numbered pages and arrows use the selected page size", () => {
     assert.deepEqual(calls, [0, pageSize * 2, pageSize * 2]);
   }
 });
+
+test("Shared table footer shows page sizes and ranges for partial and empty pages", async () => {
+  const { TablePagination } = await vite.ssrLoadModule(
+    "/src/shared/TablePagination.tsx",
+  );
+  const render = (offset, total) =>
+    renderToStaticMarkup(
+      createElement(TablePagination, {
+        offset,
+        total,
+        pageSize: 5,
+        noun: "invoice",
+        onPageSize: () => {},
+        onPageChange: () => {},
+      }),
+    );
+  const html = render(10, 13);
+  assert.match(html, /11\u201313 of 13 invoices/);
+  assert.deepEqual(
+    [...html.matchAll(/<option value="(\d+)"/g)].map((m) => m[1]),
+    ["5", "10", "20"],
+  );
+  assert.match(render(0, 0), /0 invoices/);
+});

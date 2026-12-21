@@ -1,8 +1,6 @@
-import {
-  OrderActions,
-  OrderPagination,
-  OrderToolbar,
-} from "../order-history/OrderToolbar";
+import { useLocalRows } from "../../shared/TablePagination";
+import { TablePagination } from "../../shared/TablePagination";
+import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
@@ -52,6 +50,7 @@ const name = (s: string) => statusNames[s] ?? "Draft";
 const date = (s: string) =>
   new Date(s).toLocaleString("en-AE", { timeZone: "Asia/Dubai" });
 export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
+  const local = useLocalRows(o.current?.items.length ?? 0, "item");
   return (
     <article className="panel admin-order-detail">
       {o.snapshot ? (
@@ -111,7 +110,7 @@ export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
                     {!o.current.items.length && (
                       <TableEmptyRow columns={2}>No saved items.</TableEmptyRow>
                     )}
-                    {o.current.items.map((i) => (
+                    {local.rows(o.current.items).map((i) => (
                       <tr key={i.id}>
                         <th scope="row">{i.productId}</th>
                         <td>{i.quantity}</td>
@@ -120,6 +119,7 @@ export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
                   </tbody>
                 </table>
               </div>
+              {local.footer}
             </>
           ) : null}
         </>
@@ -573,7 +573,7 @@ function Orders({
                 </tbody>
               </table>
             </div>
-            <OrderPagination
+            <TablePagination
               label="Order pages"
               pageSize={pageSize}
               onPageSize={(n) => {
@@ -761,14 +761,21 @@ function ActivityOrders({
   const navigate = useNavigate();
   const params = new URLSearchParams(query);
   const offset = Number(params.get("offset") ?? 0);
+  const size = Number(params.get("limit"));
+  const pageSize = [5, 10, 20].includes(size) ? size : 5;
   const read = useCallback(
-    (signal: AbortSignal) => client.read(signal, query),
-    [client, query],
+    (signal: AbortSignal) => {
+      const request = new URLSearchParams(query);
+      request.set("limit", String(pageSize));
+      return client.read(signal, request.toString());
+    },
+    [client, query, pageSize],
   );
   const { state, reload } = useRemote(read);
-  function page(start: number) {
+  function page(start: number, limit = pageSize) {
     const next = new URLSearchParams(query);
     next.set("offset", String(start));
+    next.set("limit", String(limit));
     return "/orders?" + next;
   }
   const from = params.get("from") ?? "";
@@ -863,16 +870,15 @@ function ActivityOrders({
               </tbody>
             </table>
           </div>
-          {(offset > 0 || offset + 6 < (state.data.filteredCount ?? 0)) && (
-            <Pagination
-              label="Filtered orders pages"
-              offset={offset}
-              total={state.data.filteredCount ?? 0}
-              onPageChange={(n) => navigate(page(n))}
-              pageSize={6}
-              busy={state.busy}
-            />
-          )}
+          <TablePagination
+            label="Filtered orders pages"
+            offset={offset}
+            total={state.data.filteredCount ?? 0}
+            onPageChange={(n) => navigate(page(n))}
+            pageSize={pageSize}
+            onPageSize={(size) => navigate(page(0, size))}
+            busy={state.busy}
+          />
         </section>
       )}
     </Page>

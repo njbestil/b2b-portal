@@ -1,4 +1,6 @@
-import { OrderPagination, OrderToolbar, OrderActions } from "./OrderToolbar";
+import { useLocalRows } from "../../shared/TablePagination";
+import { TablePagination } from "../../shared/TablePagination";
+import { OrderToolbar, OrderActions } from "./OrderToolbar";
 import { canReorder } from "./reorder-notices";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { RecordSummary } from "../../shared/ui";
@@ -62,6 +64,7 @@ export function OrderTimeline({ order }: { order: HistoryDetail }) {
   );
 }
 export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
+  const local = useLocalRows(order.snapshot?.items.length ?? 0, "item");
   const s = order.snapshot;
   const itemsCaptionId = useId();
   return (
@@ -135,7 +138,7 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
                     No items were recorded at submission.
                   </TableEmptyRow>
                 )}
-                {s.items.map((i) => (
+                {local.rows(s.items).map((i) => (
                   <tr key={i.id}>
                     <th scope="row">
                       {i.name}
@@ -158,6 +161,7 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
               </tbody>
             </table>
           </div>
+          {local.footer}
           <p className="history-total">
             Order total{" "}
             <strong>
@@ -463,7 +467,7 @@ function Connected() {
                     </tbody>
                   </table>
                 </div>
-                <OrderPagination
+                <TablePagination
                   label="Order history pages"
                   pageSize={pageSize}
                   onPageSize={(n) => {

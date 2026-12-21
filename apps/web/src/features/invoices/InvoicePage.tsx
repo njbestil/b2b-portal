@@ -1,5 +1,6 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
-import { Pagination } from "../../shared/Pagination";
+
 import {
   useEffect,
   useId,
@@ -132,7 +133,8 @@ function Detail({ id, adapter }: { id: string; adapter: InvoiceAdapter }) {
 }
 export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
   const tableCaptionId = useId();
-  const [offset, setOffset] = useState(0),
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [reload, setReload] = useState(0),
     model = useMemo(
@@ -206,7 +208,7 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
                       No invoices on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((v) => (
+                  {state.data.items.slice(0, pageSize).map((v) => (
                     <tr key={v.id}>
                       <th scope="row">{v.invoiceNumber}</th>
                       <td>{v.orderId}</td>
@@ -232,7 +234,14 @@ export function InvoicePage({ adapter }: { adapter: InvoiceAdapter }) {
               </table>
             </div>
 
-            <Pagination
+            <TablePagination
+              noun="invoice"
+              plural="invoices"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               offset={offset}
               total={state.data.total}
               busy={state.busy}

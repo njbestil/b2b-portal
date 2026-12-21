@@ -143,7 +143,7 @@ test("Orders across roles and viewport sizes", async (t) => {
             await main.getByText("25 matching orders").waitFor();
             const rows = main.locator("tbody tr");
             assert.equal(await rows.count(), 5);
-            const footer = main.locator(".order-footer");
+            const footer = main.locator(".table-footer");
             await footer.getByText("1\u20135 of 25 orders").waitFor();
             await footer
               .getByRole("button", { name: "Next", exact: true })

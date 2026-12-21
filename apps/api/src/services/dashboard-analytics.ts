@@ -35,6 +35,7 @@ export interface ActivityFilter {
   to: string;
   status: string | null;
   offset: number;
+  limit?: number;
 }
 export function dubaiDay(time: number) {
   return new Date(time + 14400000).toISOString().slice(0, 10);

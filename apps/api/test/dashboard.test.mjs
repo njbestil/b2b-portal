@@ -149,6 +149,15 @@ for (const provider of ["json", "postgresql"]) {
       assert.equal(filtered.status, 200);
       const result = (await filtered.json()).data;
       assert.equal(result.filteredCount, 1);
+      for (const limit of [5, 10, 20, 7]) {
+        const page = await fetch(
+          f.url + "/api/v1/dashboard" + query + "&limit=" + limit,
+          {
+            headers: { authorization: "Bearer " + adminToken },
+          },
+        );
+        assert.equal(page.status, limit === 7 ? 400 : 200);
+      }
       assert.equal(result.recent[0].orderNumber, "FOREIGN-1");
       for (const q of [
         "?companyId=" + f.data.companies[1].id,

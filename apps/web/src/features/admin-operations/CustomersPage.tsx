@@ -1,3 +1,4 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { useCallback, useId, useRef, useState } from "react";
 import { Drawer } from "../../shared/Drawer";
 import { Link, useSearchParams } from "react-router";
@@ -267,7 +268,8 @@ export function CustomersPage({ client }: { client: AdminClient }) {
       ? requested
       : undefined;
   const tableCaptionId = useId();
-  const [offset, setOffset] = useState(0),
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     read = useCallback(
       (s: AbortSignal) => client.companies(offset, s, filter),
@@ -332,7 +334,7 @@ export function CustomersPage({ client }: { client: AdminClient }) {
                       No customers on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((c) => (
+                  {state.data.items.slice(0, pageSize).map((c) => (
                     <tr key={c.id}>
                       <th scope="row">
                         {c.legalName}
@@ -365,12 +367,19 @@ export function CustomersPage({ client }: { client: AdminClient }) {
               </table>
             </div>
 
-            <Paging
+            <TablePagination
+              noun="customer"
+              plural="customers"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               label="Customer pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
-              setOffset={setOffset}
+              onPageChange={setOffset}
             />
           </section>
         </>

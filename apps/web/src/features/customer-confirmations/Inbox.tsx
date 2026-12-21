@@ -1,9 +1,10 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { ConfirmationClient } from "./api";
 import { Page } from "../../shell/pages";
-import { Pagination } from "../../shared/Pagination";
+
 import { TableEmptyRow } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 export function Inbox() {
@@ -22,7 +23,8 @@ export function Inbox() {
   );
 }
 function Requests({ client }: { client: ConfirmationClient }) {
-  const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0);
   const read = useCallback(
     (signal: AbortSignal) => client.inbox(offset, signal),
     [client, offset],
@@ -58,7 +60,7 @@ function Requests({ client }: { client: ConfirmationClient }) {
                       No requests on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((r) => (
+                  {state.data.items.slice(0, pageSize).map((r) => (
                     <tr key={r.id}>
                       <th scope="row">{r.id.slice(0, 8)}</th>
                       <td>
@@ -80,7 +82,14 @@ function Requests({ client }: { client: ConfirmationClient }) {
               </table>
             </div>
             <p role="status">{state.data.total} requests</p>
-            <Pagination
+            <TablePagination
+              noun="request"
+              plural="requests"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               label="Confirmation pages"
               offset={offset}
               total={state.data.total}

@@ -1,8 +1,5 @@
-import {
-  OrderActions,
-  OrderPagination,
-  OrderToolbar,
-} from "../order-history/OrderToolbar";
+import { TablePagination } from "../../shared/TablePagination";
+import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
 import { emptyFilters, statusNames } from "../order-history/api";
 import { Pagination } from "../../shared/Pagination";
 import { useCallback, useEffect, useState } from "react";
@@ -185,7 +182,7 @@ function AssignedList({ client }: { client: SalesClient }) {
                   </tbody>
                 </table>
               </div>
-              <OrderPagination
+              <TablePagination
                 label="Assigned order pages"
                 pageSize={pageSize}
                 onPageSize={(n) => {

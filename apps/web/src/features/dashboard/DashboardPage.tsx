@@ -1,3 +1,4 @@
+import { useLocalRows } from "../../shared/TablePagination";
 import { useCallback, useMemo, useId, useState } from "react";
 import {
   Actions,
@@ -110,6 +111,7 @@ export function DashboardSummary({
   role: string;
   health?: Diagnostics;
 }) {
+  const local = useLocalRows(data.recent.length, "order");
   const [days, setDays] = useState(30);
   const analytics = role === "INTERNAL_ADMIN" ? data.analytics : null;
   const period = analytics?.periods.find((p) => p.days === days);
@@ -271,7 +273,7 @@ export function DashboardSummary({
                     No recent non-draft orders in this scope.
                   </TableEmptyRow>
                 )}
-                {data.recent.slice(0, admin ? 5 : 6).map((r) => (
+                {local.rows(data.recent).map((r) => (
                   <tr key={r.id}>
                     <th scope="row">
                       <Link to={dashboardOrderLink(role, r)}>
@@ -318,6 +320,7 @@ export function DashboardSummary({
               </tbody>
             </table>
           </div>
+          {local.footer}
         </section>
         {!period && (
           <aside
