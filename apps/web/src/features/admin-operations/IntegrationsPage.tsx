@@ -8,6 +8,7 @@ import {
   RecordSummary,
   Button,
   Field,
+  SearchField,
   TableEmptyRow,
   RefreshButton,
 } from "../../shared/ui";
@@ -190,8 +191,9 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
     >
       <AdminNavigation />
       <form className="admin-ops-filters" onSubmit={apply}>
-        <Field
+        <SearchField
           label="Search transaction or order"
+          placeholder="Search transaction or order"
           maxLength={128}
           value={draft.q}
           onChange={(e) => setDraft({ ...draft, q: e.target.value })}

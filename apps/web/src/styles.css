@@ -2039,3 +2039,27 @@ body
   ) {
   border-color: var(--border);
 }
+
+.search-field {
+  position: relative;
+  min-width: 0;
+  align-self: end;
+  display: flex;
+  align-items: center;
+}
+.search-field .icon {
+  position: absolute;
+  inset-inline-start: 1rem;
+  color: var(--content-subtle);
+  pointer-events: none;
+}
+.search-field input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--content);
+  padding-inline: 2.9rem 0.9rem;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+}

@@ -12,7 +12,7 @@ import {
 import { Link, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import { Badge, Button, Field, SearchField } from "../../shared/ui";
 import { Icon } from "../../shared/Icon";
 import {
   CatalogClient,
@@ -122,12 +122,11 @@ export function CatalogView({
         key={queryParams(query).toString()}
         onSubmit={submit}
       >
-        <Field
-          type="search"
+        <SearchField
           label="Search products"
           name="search"
           defaultValue={query.search}
-          placeholder="Product name or SKU"
+          placeholder="Search by product name or SKU"
           maxLength={128}
         />
         <Field

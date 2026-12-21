@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { adminOrderGroups } from "@b2b-portal/contracts";
 import { Icon } from "../../shared/Icon";
-import { RefreshButton } from "../../shared/ui";
+import { RefreshButton, SearchField } from "../../shared/ui";
 import { historyStatuses, statusNames, type HistoryFilters } from "./api";
 import "./order-toolbar.css";
 const allStatuses = ["DRAFT", ...historyStatuses];
@@ -77,17 +77,13 @@ export function OrderToolbar<T extends HistoryFilters>({
           change({ ...filters });
         }}
       >
-        <label className="order-search">
-          <span className="visually-hidden">Search order number</span>
-          <Icon name="search" />
-          <input
-            type="search"
-            placeholder="Search by order number"
-            maxLength={128}
-            value={filters.search}
-            onChange={(e) => update({ ...filters, search: e.target.value })}
-          />
-        </label>
+        <SearchField
+          label="Search order number"
+          placeholder="Search by order number"
+          maxLength={128}
+          value={filters.search}
+          onChange={(e) => update({ ...filters, search: e.target.value })}
+        />
         {picker}
         <label className="field">
           <span>

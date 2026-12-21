@@ -105,6 +105,22 @@ export function Badge({
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
+export function SearchField({
+  label,
+  ...props
+}: Omit<ComponentProps<"input">, "type" | "placeholder"> & {
+  label: string;
+  placeholder: string;
+}) {
+  return (
+    <label className="search-field">
+      <span className="visually-hidden">{label}</span>
+      <Icon name="search" />
+      <input type="search" {...props} />
+    </label>
+  );
+}
+
 export function Field({
   label,
   hint,

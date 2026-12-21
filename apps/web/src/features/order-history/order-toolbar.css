@@ -77,21 +77,6 @@
   font-size: 0.8rem;
   padding-inline: 0.6rem;
 }
-.order-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.order-search .icon {
-  position: absolute;
-  left: 1rem;
-  color: var(--content-subtle);
-  pointer-events: none;
-}
-.order-filters .order-search input {
-  padding-inline-start: 2.9rem;
-}
-
 .order-view-bar {
   flex-wrap: wrap;
   justify-content: space-between;
