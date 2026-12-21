@@ -1,0 +1,268 @@
+.order-workspace {
+  container: ordertoolbar / inline-size;
+}
+.order-workspace .welcome,
+.order-heading-actions,
+.order-view-bar,
+.order-views,
+.order-views button {
+  display: flex;
+  align-items: center;
+}
+.order-workspace .welcome {
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+.order-workspace .welcome h1 {
+  font-size: clamp(1.8rem, 3vw, 2.15rem);
+  font-weight: 450;
+  letter-spacing: -0.035em;
+  margin: 0 0 0.3rem;
+}
+.order-workspace .welcome p:not(.eyebrow) {
+  font-size: 1rem;
+}
+.order-heading-actions {
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+.order-heading-actions .button {
+  min-height: 2.75rem;
+  border-radius: var(--radius-sm);
+}
+.order-heading-actions .icon-button {
+  width: 2.75rem;
+}
+.order-heading-actions .button-primary {
+  padding-inline: 1.25rem;
+  box-shadow: none;
+}
+.order-filters {
+  display: grid;
+  grid-template-columns:
+    minmax(14rem, 1fr) minmax(13rem, 21%) repeat(2, 9rem)
+    minmax(10rem, 16%);
+  gap: 0.8rem;
+  align-items: end;
+}
+.order-filters > *,
+.order-filters .field {
+  min-width: 0;
+  margin: 0;
+}
+.order-filters .field > span {
+  font-size: 0.75rem;
+  color: var(--content-subtle);
+  font-weight: 700;
+}
+.order-filters :is(input, select),
+.order-extra :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+  color: var(--content);
+  padding-inline: 0.9rem;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+}
+.order-filters select {
+  padding-inline-end: 2rem;
+}
+.order-filters .field input[type="date"] {
+  font-size: 0.8rem;
+  padding-inline: 0.6rem;
+}
+.order-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.order-search .icon {
+  position: absolute;
+  left: 1rem;
+  color: var(--content-subtle);
+  pointer-events: none;
+}
+.order-filters .order-search input {
+  padding-inline-start: 2.9rem;
+}
+.order-page-settings {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.order-page-size {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--content-subtle);
+}
+.order-page-size select {
+  width: auto;
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+.order-view-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  margin-top: 1.25rem;
+}
+.order-views {
+  gap: clamp(0.8rem, 2vw, 2rem);
+  overflow-x: auto;
+  min-width: 0;
+}
+.order-views button,
+.order-extra summary {
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--content-subtle);
+  transition:
+    color 0.16s,
+    border-color 0.16s;
+}
+.order-views button {
+  border: none;
+  border-bottom: 2px solid transparent;
+  gap: 0.5rem;
+  background: none;
+  padding: 0 0.15rem;
+  outline-offset: -3px;
+}
+.order-views strong {
+  border-radius: 1rem;
+  padding: 0.15rem 0.5rem;
+  background: var(--surface-muted);
+  color: var(--content-subtle);
+  font-size: 0.78rem;
+}
+.order-views button[aria-pressed="true"],
+.order-views button:hover,
+.order-extra summary:hover {
+  color: var(--action);
+  border-bottom-color: currentColor;
+}
+.order-views button[aria-pressed="true"] strong {
+  background: var(--surface-accent);
+  color: inherit;
+}
+.order-extra summary {
+  line-height: 2.75rem;
+}
+.order-extra > div {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 100%;
+  width: min(100%, 21rem);
+  background: var(--surface);
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 25px #0002;
+  display: grid;
+  gap: 1rem;
+}
+.order-workspace .order-view-bar + p {
+  font-size: 0.82rem;
+  color: var(--content-subtle);
+  margin: 1rem 0;
+}
+.order-filters-single {
+  grid-template-columns: minmax(12rem, 1fr) repeat(2, 9rem) minmax(10rem, 18%);
+}
+@container ordertoolbar (max-width: 64rem) {
+  .order-filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .order-filters > * {
+    grid-column: span 2;
+  }
+  .order-filters > :nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .order-view-bar {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+}
+@container ordertoolbar (min-width:38.01rem) and (max-width:64rem) {
+  .order-filters-single > :first-child {
+    grid-column: 1/-1;
+  }
+  .order-filters-single > :nth-child(2) {
+    grid-column: span 2;
+  }
+}
+@container ordertoolbar (max-width: 38rem) {
+  .order-workspace .welcome {
+    margin-bottom: 1.25rem;
+  }
+  .order-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .order-filters > :nth-child(n) {
+    grid-column: 1/-1;
+  }
+  .order-filters:not(.order-filters-single) > :is(:nth-child(3), :nth-child(4)),
+  .order-filters-single > :is(:nth-child(2), :nth-child(3)) {
+    grid-column: span 1;
+  }
+  .order-views {
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+  .order-views button,
+  .order-extra summary {
+    min-height: 2.75rem;
+    font-size: 0.81rem;
+  }
+}
+.order-views button strong {
+  background: color-mix(in srgb, var(--content) 6%, var(--surface));
+}
+
+.order-workspace .order-heading-actions {
+  margin-inline-start: auto;
+}
+.order-workspace .order-heading-actions .icon-button {
+  flex-shrink: 0;
+}
+.order-workspace .history-list,
+.order-workspace .dashboard-orders {
+  padding: 0;
+  min-width: 0;
+}
+.order-workspace .history-list .card-table,
+.order-workspace .dashboard-orders .card-table {
+  border: 0;
+}
+.order-workspace .history-list table,
+.order-workspace .dashboard-orders table {
+  min-inline-size: 44rem;
+}
+.order-workspace .card-table :is(.badge, .button) {
+  white-space: nowrap;
+}
+.order-workspace .order-view-bar ~ p[role="status"] {
+  font-size: 0.82rem;
+  color: var(--content-subtle);
+  margin: 1rem 0;
+}

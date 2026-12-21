@@ -32,6 +32,7 @@ export interface OrderSummary {
 }
 
 export interface HistoryFilters {
+  readonly statuses?: readonly string[];
   readonly search?: string;
   readonly status?: OrderStatus;
   readonly from?: string;
@@ -52,7 +53,7 @@ export interface OrderRepository {
     scope: CompanyScope,
     page: PageRequest,
     filters: HistoryFilters,
-  ): Promise<Page<OrderSummary>>;
+  ): Promise<Page<OrderSummary> & { counts?: Record<string, number> }>;
   findById(
     scope: CompanyScope,
     orderId: EntityId,

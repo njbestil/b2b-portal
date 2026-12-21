@@ -1,3 +1,4 @@
+import { OrderToolbar, OrderActions } from "./OrderToolbar";
 import { canReorder } from "./reorder-notices";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { RecordSummary } from "../../shared/ui";
@@ -11,24 +12,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type FormEvent,
 } from "react";
 import { Link, useParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
-import {
-  Badge,
-  Button,
-  Field,
-  RefreshButton,
-  TableEmptyRow,
-} from "../../shared/ui";
+import { Badge, Button, TableEmptyRow } from "../../shared/ui";
 import { RemoteModel, remoteMessage } from "../../shared/remote";
 import {
   HistoryClient,
   emptyFilters,
   historyQuery,
-  historyStatuses,
   statusNames,
   type HistoryDetail,
 } from "./api";
@@ -349,176 +342,153 @@ function Connected() {
       model.snapshot,
       model.snapshot,
     ),
-    [fields, setFields] = useState({ ...emptyFilters }),
+    [pageSize, setPageSize] = useState(5),
+    [fields, setFields] = useState(emptyFilters),
     [query, setQuery] = useState({
-      filters: { ...emptyFilters },
+      filters: emptyFilters,
       offset: 0,
       revision: 0,
     }),
     [selected, setSelected] = useState(""),
-    [invalid, setInvalid] = useState(""),
-    error = useRef<HTMLDivElement>(null);
+    [invalid, setInvalid] = useState("");
   useEffect(() => {
-    void model.load((s) => client.list(query.filters, query.offset, s));
+    void model.load((s) =>
+      client.list(query.filters, query.offset, s, pageSize),
+    );
     return () => model.cancel();
-  }, [client, model, query]);
-  function apply(e: FormEvent) {
-    e.preventDefault();
+  }, [client, model, query, pageSize]);
+  useEffect(() => {
+    if (fields === query.filters) return;
+    const timer = setTimeout(() => apply(fields), 350);
+    return () => clearTimeout(timer);
+  }, [fields, query.filters]);
+  function apply(next: typeof emptyFilters) {
+    setFields(next);
     try {
-      historyQuery(fields, 0);
+      historyQuery(next, 0);
       setInvalid("");
       setSelected("");
-      setQuery((q) => ({
-        filters: { ...fields },
-        offset: 0,
-        revision: q.revision + 1,
-      }));
+      setQuery((q) => ({ filters: next, offset: 0, revision: q.revision + 1 }));
     } catch {
       setInvalid("Check the search text, status and date range.");
-      requestAnimationFrame(() => error.current?.focus());
     }
   }
   const current = selected;
   return (
-    <Page
-      title="Company orders"
-      eyebrow="Order management"
-      description="Track and review orders across your company."
-    >
-      <div className="history-actions">
-        <Link className="button button-primary" to="/orders?create=1">
-          Create order
-        </Link>
-      </div>
-      <form className="history-filters" onSubmit={apply} noValidate>
-        <Field
-          label="Search by order number"
-          value={fields.search}
-          maxLength={128}
-          onChange={(e) => setFields((f) => ({ ...f, search: e.target.value }))}
-        />
-        <Field
-          label="From (UTC)"
-          type="date"
-          value={fields.from}
-          onChange={(e) => setFields((f) => ({ ...f, from: e.target.value }))}
-        />
-        <Field
-          label="To (UTC)"
-          type="date"
-          value={fields.to}
-          onChange={(e) => setFields((f) => ({ ...f, to: e.target.value }))}
-        />
-        <label className="field">
-          Order status
-          <select
-            value={fields.status}
-            onChange={(e) =>
-              setFields((f) => ({ ...f, status: e.target.value }))
-            }
-          >
-            <option value="all">All statuses</option>
-            {historyStatuses.map((s) => (
-              <option key={s} value={s}>
-                {statusNames[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button type="submit">Apply filters</Button>
-      </form>
-      <div tabIndex={-1} ref={error}>
-        {invalid && <p>{invalid}</p>}
-      </div>
-      <p role="status">
-        {state.busy
-          ? "Loading company history…"
-          : state.data
-            ? state.data.total + " orders match these filters."
-            : ""}
-      </p>
-      <div role="alert">{state.error ? remoteMessage(state.error) : ""}</div>
-      <RefreshButton
-        variant="secondary"
-        unavailable={state.busy}
-        onClick={() => setQuery((q) => ({ ...q, revision: q.revision + 1 }))}
-        label="Refresh history"
-      />
-      {!state.busy && state.data && (
-        <>
-          <div className="history-layout">
-            <section
-              className="panel history-list"
-              aria-labelledby="history-list-title"
-            >
-              <h2 id="history-list-title">Orders</h2>
-              <div
-                className="card-table"
-                role="region"
-                tabIndex={0}
-                aria-label="Company order results"
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      {["Order", "Created", "Status", "Action"].map((label) => (
-                        <th key={label} scope="col">
-                          {label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {!state.data.items.length && (
-                      <tr>
-                        <td colSpan={4} style={{ textAlign: "center" }}>
-                          No orders match on this page.
-                        </td>
-                      </tr>
-                    )}
-                    {state.data.items.map((o) => (
-                      <tr key={o.id}>
-                        <th scope="row">{o.number}</th>
-                        <td>{date(o.createdAt)}</td>
-                        <td>
-                          <Badge tone={o.state.tone}>
-                            {statusNames[o.status]}
-                          </Badge>
-                        </td>
-                        <td>
-                          <Button
-                            variant="secondary"
-                            aria-label={"View " + o.number}
-                            aria-haspopup="dialog"
-                            onClick={() => setSelected(o.id)}
-                          >
-                            View
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-          <Pagination
-            label="Order history pages"
-            offset={query.offset}
-            total={state.data.total}
-            onPageChange={(n) => {
-              setSelected("");
-              setQuery((q) => ({ ...q, offset: n }));
-            }}
+    <div className="order-workspace">
+      <Page
+        title="Company orders"
+        eyebrow="Order management"
+        description="Track, review and reorder purchases across your company."
+        actions={
+          <OrderActions
+            label="Refresh history"
+            busy={state.busy}
+            reload={() => setQuery((q) => ({ ...q, revision: q.revision + 1 }))}
           />
-        </>
-      )}
-      {current && (
-        <Drawer title="Order details" onClose={() => setSelected("")}>
-          <Detail key={current} client={client} id={current} />
-        </Drawer>
-      )}
-    </Page>
+        }
+      >
+        <OrderToolbar
+          pageSize={pageSize}
+          onPageSize={(n) => {
+            setPageSize(n);
+            setQuery((q) => ({ ...q, offset: 0 }));
+          }}
+          filters={fields}
+          update={setFields}
+          change={apply}
+          counts={state.data?.counts}
+        />
+        <div role="alert">{invalid && <p>{invalid}</p>}</div>
+        <p role="status">
+          {state.busy
+            ? "Loading company history…"
+            : state.data
+              ? `${state.data.total} matching order${state.data.total === 1 ? "" : "s"}`
+              : ""}
+        </p>
+        <div role="alert">{state.error ? remoteMessage(state.error) : ""}</div>
+        {!state.busy && state.data && (
+          <>
+            <div className="history-layout">
+              <section
+                className="panel history-list"
+                aria-labelledby="history-list-title"
+              >
+                <h2 className="visually-hidden" id="history-list-title">
+                  Orders
+                </h2>
+                <div
+                  className="card-table"
+                  role="region"
+                  tabIndex={0}
+                  aria-label="Company order results"
+                >
+                  <table>
+                    <thead>
+                      <tr>
+                        {["Order", "Created", "Status", "Action"].map(
+                          (label) => (
+                            <th key={label} scope="col">
+                              {label}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {!state.data.items.length && (
+                        <tr>
+                          <td colSpan={4} style={{ textAlign: "center" }}>
+                            No orders match on this page.
+                          </td>
+                        </tr>
+                      )}
+                      {state.data.items.map((o) => (
+                        <tr key={o.id}>
+                          <th scope="row">{o.number}</th>
+                          <td>{date(o.createdAt)}</td>
+                          <td>
+                            <Badge tone={o.state.tone}>
+                              {statusNames[o.status]}
+                            </Badge>
+                          </td>
+                          <td>
+                            <Button
+                              variant="secondary"
+                              aria-label={"View " + o.number}
+                              aria-haspopup="dialog"
+                              onClick={() => setSelected(o.id)}
+                            >
+                              View
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+            <Pagination
+              label="Order history pages"
+              pageSize={pageSize}
+              offset={query.offset}
+              total={state.data.total}
+              onPageChange={(n) => {
+                setSelected("");
+                setQuery((q) => ({ ...q, offset: n }));
+              }}
+            />
+          </>
+        )}
+        {current && (
+          <Drawer title="Order details" onClose={() => setSelected("")}>
+            <Detail key={current} client={client} id={current} />
+          </Drawer>
+        )}
+      </Page>
+    </div>
   );
 }
 export function HistoryEntry() {

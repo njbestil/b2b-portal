@@ -1,4 +1,4 @@
-import { matchesHistory } from "../../services/order-history-filters.js";
+import { filterOrderRows } from "../../services/order-history-filters.js";
 import type { CompanyRepository } from "../../repositories/companies.js";
 import type {
   CatalogProduct,
@@ -191,12 +191,16 @@ export function createJsonRepositories(
           : null;
       },
       async listHistory(scope, page, filters) {
-        const rows = (await companyOrders(companyScope(scope)))
-          .filter((r) => matchesHistory(r, filters))
-          .sort(
-            (a, b) => b.createdAt.localeCompare(a.createdAt) || ascending(a, b),
-          );
-        return pageOf(rows.map(orderSummary), checkedPage(page));
+        const { items, counts } = filterOrderRows(
+          (await companyOrders(companyScope(scope))).filter(
+            (r) => r.status !== "DRAFT",
+          ),
+          filters,
+        );
+        const rows = items.sort(
+          (a, b) => b.createdAt.localeCompare(a.createdAt) || ascending(a, b),
+        );
+        return { ...pageOf(rows.map(orderSummary), checkedPage(page)), counts };
       },
       async findById(scope, orderId) {
         const companyId = companyScope(scope);

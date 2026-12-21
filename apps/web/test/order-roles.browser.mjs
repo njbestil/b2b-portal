@@ -86,8 +86,69 @@ test("Orders across roles and viewport sizes", async (t) => {
             exact: true,
           });
           await create.waitFor();
+          const refreshButton = main.getByRole("button", {
+            name: /^Refresh (history|order list)$/,
+          });
+          const refreshPosition = await refreshButton.boundingBox(),
+            createPosition = await create.boundingBox();
+          assert.ok(
+            refreshPosition.x > createPosition.x &&
+              Math.abs(refreshPosition.y - createPosition.y) < 3,
+          );
+          const fields = main.locator(".order-filters");
+          const colors = await fields
+            .locator("input,select")
+            .evaluateAll((nodes) =>
+              nodes.map(
+                (node) => globalThis.getComputedStyle(node).borderTopColor,
+              ),
+            );
+          assert.equal(colors.length, index >= 2 ? 4 : 5);
+          const heights = await fields
+            .locator("input,select")
+            .evaluateAll((nodes) =>
+              nodes.map((n) => n.getBoundingClientRect().height),
+            );
+          assert.ok(
+            heights.every((height) => height === 44),
+            heights.join(","),
+          );
+          assert.ok(
+            colors.every((color) => color === "rgb(223, 229, 226)"),
+            colors.join(","),
+          );
+          assert.equal(
+            await fields
+              .locator("label:has(input[type=date]) > span")
+              .first()
+              .evaluate((el) =>
+                Number(globalThis.getComputedStyle(el).fontWeight),
+              ),
+            700,
+          );
+          if (index >= 2)
+            assert.equal(
+              await main.getByRole("combobox", { name: /company/i }).count(),
+              0,
+            );
+          const size = main.getByRole("combobox", { name: "Rows per page" });
+          assert.equal(await size.inputValue(), "5");
+          assert.equal(
+            await create.evaluate(
+              (el) => globalThis.getComputedStyle(el).boxShadow,
+            ),
+            "none",
+          );
           if (admin) {
             await main.getByText("25 matching orders").waitFor();
+            const rows = main.locator("tbody tr");
+            assert.equal(await rows.count(), 5);
+            for (const n of [10, 20, 5]) {
+              await size.selectOption(String(n));
+              await rows.nth(n - 1).waitFor();
+              await main.getByText("25 matching orders").waitFor();
+              assert.equal(await rows.count(), n);
+            }
             const search = main.getByRole("searchbox");
             const company = main.getByRole("combobox", {
               name: "Company",
@@ -98,15 +159,6 @@ test("Orders across roles and viewport sizes", async (t) => {
                 b = await company.boundingBox();
               assert.ok(a.x < b.x && Math.abs(a.y - b.y) < 3);
             }
-            const refresh = main.getByRole("button", {
-              name: "Refresh order list",
-            });
-            assert.ok(
-              Math.abs(
-                (await refresh.boundingBox()).y -
-                  (await create.boundingBox()).y,
-              ) < 3,
-            );
             await main.getByRole("button", { name: /^Open / }).click();
             await main.getByText("23 matching orders").waitFor();
             await company.selectOption(f.data.companies[0].id);
@@ -121,7 +173,7 @@ test("Orders across roles and viewport sizes", async (t) => {
               .getByText("SYNTHETIC-23", { exact: true })
               .first()
               .waitFor();
-            await refresh.click();
+            await refreshButton.click();
           }
           await create.focus();
           await page.keyboard.press("Tab");

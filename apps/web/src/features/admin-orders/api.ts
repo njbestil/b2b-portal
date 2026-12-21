@@ -226,6 +226,7 @@ export class AdminOrdersClient {
     filters: HistoryFilters & { source?: string; creator?: string },
     offset: number,
     s: AbortSignal,
+    limit = 20,
   ) {
     const special =
       filters.status === "DRAFT" ||
@@ -239,6 +240,7 @@ export class AdminOrdersClient {
           ...(special ? { status: "all" } : {}),
         },
         offset,
+        limit,
       ),
       params = new URLSearchParams(q);
     if (special) params.set("status", filters.status);
@@ -248,9 +250,9 @@ export class AdminOrdersClient {
     if (
       !object(v) ||
       !Array.isArray(v.items) ||
-      v.items.length > 20 ||
+      v.items.length > limit ||
       v.offset !== offset ||
-      v.limit !== 20 ||
+      v.limit !== limit ||
       !Number.isSafeInteger(v.total) ||
       (v.total as number) < 0 ||
       v.items.length > (v.total as number) ||

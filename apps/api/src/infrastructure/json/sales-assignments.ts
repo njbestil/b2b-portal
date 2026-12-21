@@ -1,3 +1,4 @@
+import { filterOrderRows } from "../../services/order-history-filters.js";
 import { createJsonSalesAssignmentFile } from "./sales-assignment-file.js";
 import type { SalesAssignmentRepository } from "../../repositories/sales-assignments.js";
 import {
@@ -60,16 +61,17 @@ export function createJsonSalesAssignments(
     return matching;
   };
   return {
-    listAssignedOrders: (actor, input) =>
+    listAssignedOrders: (actor, input, filters = {}) =>
       run(async () => {
         const page = checkedSalesPage(input);
         const companies = new Map(
           (await assigned(actor)).map((c) => [c.id, c.legalName]),
         );
-        const orders = (await security.store.read("orders"))
+        const scoped = (await security.store.read("orders"))
           .filter(
             (o) =>
               companies.has(o.companyId) &&
+              (!filters.companyId || filters.companyId === o.companyId) &&
               (o.status !== "DRAFT" ||
                 (o.ownership?.at(-1)?.owner ?? o.createdByUserId) ===
                   actor.userId),
@@ -79,7 +81,9 @@ export function createJsonSalesAssignments(
               Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
               a.id.localeCompare(b.id),
           );
+        const { items: orders, counts } = filterOrderRows(scoped, filters);
         return {
+          counts,
           total: orders.length,
           items: orders
             .slice(page.offset, page.offset + page.limit)

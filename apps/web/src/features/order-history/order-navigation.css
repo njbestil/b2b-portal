@@ -2,7 +2,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-block: 1rem;
+  max-inline-size: 93.75rem;
+  margin: 1rem auto 0;
+  padding-inline: clamp(1.125rem, 3vw, 2.25rem);
 }
 .customer-order-links a {
   display: inline-flex;

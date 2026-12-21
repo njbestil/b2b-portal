@@ -1,4 +1,4 @@
-import { adminOrderGroups } from "@b2b-portal/contracts";
+import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
@@ -26,7 +26,6 @@ import {
   RecordSummary,
   Button,
   Field,
-  RefreshButton,
   TableEmptyRow,
 } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
@@ -42,7 +41,6 @@ import {
   AdminOrdersClient,
   adminOrdersLink,
   adminOrderSelection,
-  adminOrderStatuses,
   type AdminDetail,
 } from "./api";
 import "./admin-orders.css";
@@ -366,21 +364,6 @@ function Detail({
     </section>
   );
 }
-const views = [
-  { status: "all", label: "All orders", members: adminOrderStatuses },
-  {
-    status: "PENDING_CUSTOMER_CONFIRMATION",
-    label: "Requires action",
-    members: ["PENDING_CUSTOMER_CONFIRMATION"],
-  },
-  { status: "OPEN", label: "Open", members: adminOrderGroups.OPEN },
-  {
-    status: "COMPLETED",
-    label: "Completed",
-    members: adminOrderGroups.COMPLETED,
-  },
-  { status: "DRAFT", label: "Drafts", members: ["DRAFT"] },
-];
 type ListFilters = HistoryFilters & { source?: string; creator?: string };
 function Orders({
   actorId,
@@ -405,6 +388,7 @@ function Orders({
 }) {
   const [, setSelection] = useSearchParams();
   const [applied, setApplied] = useState<ListFilters>(filters),
+    [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0);
   function change(next: ListFilters) {
     update(next);
@@ -420,110 +404,36 @@ function Orders({
     return () => clearTimeout(timer);
   }, [filters, applied]);
   const read = useCallback(
-      (s: AbortSignal) => client.list(company, applied, offset, s),
-      [client, company, applied, offset],
+      (s: AbortSignal) => client.list(company, applied, offset, s, pageSize),
+      [client, company, applied, offset, pageSize],
     ),
     { state, reload } = useRemote(read);
   return (
-    <div className="admin-order-workspace">
+    <div className="order-workspace">
       <Page
         title="Orders"
         eyebrow="Order management"
         description="Track, review and manage orders across companies."
         actions={
-          <div className="order-heading-actions">
-            <RefreshButton
-              unavailable={state.busy}
-              onClick={reload}
-              label="Refresh order list"
-            />
+          <OrderActions busy={state.busy} reload={reload}>
             {create}
-          </div>
+          </OrderActions>
         }
       >
-        <form
-          className="admin-order-filters"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change({ ...filters });
+        <OrderToolbar
+          pageSize={pageSize}
+          onPageSize={(n) => {
+            setOffset(0);
+            setPageSize(n);
           }}
+          filters={filters}
+          change={change}
+          update={update}
+          counts={state.data?.counts}
+          picker={picker}
+          directory={directory}
+          drafts
         >
-          <label className="order-search">
-            <span className="visually-hidden">Search order number</span>
-            <Icon name="search" />
-            <input
-              type="search"
-              placeholder="Search by order number"
-              maxLength={128}
-              value={filters.search}
-              onChange={(e) => update({ ...filters, search: e.target.value })}
-            />
-          </label>
-          {picker}
-          <label className="field">
-            <span>
-              From<span className="visually-hidden"> (UTC)</span>
-            </span>
-            <input
-              type="date"
-              value={filters.from}
-              onChange={(e) => change({ ...filters, from: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>
-              To<span className="visually-hidden"> (UTC)</span>
-            </span>
-            <input
-              type="date"
-              value={filters.to}
-              onChange={(e) => change({ ...filters, to: e.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span className="visually-hidden">Order status</span>
-            <select
-              value={filters.status}
-              onChange={(e) => change({ ...filters, status: e.target.value })}
-            >
-              <option value="all">All statuses</option>
-              {Object.hasOwn(adminOrderGroups, filters.status) && (
-                <option value={filters.status}>
-                  {filters.status === "OPEN"
-                    ? "Open orders"
-                    : "Completed orders"}
-                </option>
-              )}
-              {adminOrderStatuses.map((s) => (
-                <option key={s} value={s}>
-                  {name(s)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </form>
-        {directory}
-        <div className="order-view-bar">
-          <div className="order-views" role="group" aria-label="Order views">
-            {views.map(({ status, label, members }) => (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={filters.status === status}
-                onClick={() => change({ ...filters, status })}
-              >
-                {label}{" "}
-                <strong>
-                  {state.data
-                    ? members.reduce(
-                        (n, key) => n + (state.data?.counts[key] ?? 0),
-                        0,
-                      )
-                    : "…"}
-                </strong>
-              </button>
-            ))}
-          </div>
           <details className="order-extra">
             <summary>
               More filters{filters.creator || filters.source ? " •" : ""}
@@ -571,7 +481,7 @@ function Orders({
               </Button>
             </div>
           </details>
-        </div>
+        </OrderToolbar>
         <p role="status">
           {state.busy
             ? "Loading company orders…"
@@ -666,6 +576,7 @@ function Orders({
             </div>
             <Pagination
               label="Order pages"
+              pageSize={pageSize}
               offset={offset}
               total={state.data?.total ?? 0}
               onPageChange={setOffset}

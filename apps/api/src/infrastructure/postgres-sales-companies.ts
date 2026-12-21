@@ -54,12 +54,17 @@ type ListingActor =
 type Input = import("../repositories/common.js").PageRequest;
 const ordersSql = `${scopeSql}, scoped AS (
  SELECT o.id,o.company_id AS "companyId",m."legalName" AS "companyName",o.order_number AS "orderNumber",o.created_at AS "createdAt",o.order_status AS status,o.integration_status AS "integrationStatus"
- FROM orders o JOIN matching m ON m.id=o.company_id WHERE o.order_status<>'DRAFT' OR coalesce(o.draft_owner_id,o.created_by_user_id)=$1
+ FROM orders o JOIN matching m ON m.id=o.company_id WHERE (o.order_status<>'DRAFT' OR coalesce(o.draft_owner_id,o.created_by_user_id)=$1)
+ AND ($6::uuid IS NULL OR o.company_id=$6)
+ AND ($7::text IS NULL OR strpos(translate(coalesce(o.order_number,''),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz') COLLATE "C",$7::text COLLATE "C")>0)
+ AND ($8::date IS NULL OR o.created_at >= $8::date::timestamp AT TIME ZONE 'UTC')
+ AND ($9::date IS NULL OR o.created_at < ($9::date + 1)::timestamp AT TIME ZONE 'UTC')
+), filtered AS (SELECT * FROM scoped WHERE $10::text[] IS NULL OR status=ANY($10::text[])
 )
-SELECT authority.*,integrity.invalid AS "__invalid",tot.total AS "__total",p.*
-FROM (SELECT count(*)::text AS total FROM scoped) tot CROSS JOIN integrity
+SELECT authority.*,integrity.invalid AS "__invalid",tot.total AS "__total", (SELECT jsonb_object_agg(status,n) FROM (SELECT status,count(*) n FROM scoped GROUP BY status) g) AS "__counts",p.*
+FROM (SELECT count(*)::text AS total FROM filtered) tot CROSS JOIN integrity
 LEFT JOIN authority ON true
-LEFT JOIN LATERAL(SELECT * FROM scoped ORDER BY "createdAt" DESC,id LIMIT $4 OFFSET $5) p ON true
+LEFT JOIN LATERAL(SELECT * FROM filtered ORDER BY "createdAt" DESC,id LIMIT $4 OFFSET $5) p ON true
 ORDER BY p."createdAt" DESC,p.id`;
 async function listing<T extends { id: string }>(
   pool: Pick<Pool, "query">,
@@ -67,18 +72,23 @@ async function listing<T extends { id: string }>(
   actor: ListingActor,
   input: Input,
   sql: string,
+  extra: unknown[] = [],
 ) {
   const page = checkedSalesPage(input),
     staff = assignmentId(actor.userId),
     sessionId = assignmentId(actor.sessionId);
   try {
     const rows = (
-      await pool.query<Omit<Row, keyof CompanyProfile> & T>(sql, [
+      await pool.query<
+        Omit<Row, keyof CompanyProfile> &
+          T & { __counts?: Record<string, number> }
+      >(sql, [
         staff,
         sessionId,
         new Date(now()).toISOString(),
         page.limit,
         page.offset,
+        ...extra,
       ])
     ).rows;
     const row = rows[0];
@@ -115,7 +125,11 @@ async function listing<T extends { id: string }>(
     const total = Number(row.__total);
     if (row.__invalid || !Number.isSafeInteger(total) || total < 0)
       throw new Error();
-    return { total, rows: rows.filter((r) => r.id !== null) };
+    return {
+      total,
+      counts: row.__counts ?? {},
+      rows: rows.filter((r) => r.id !== null),
+    };
   } catch (e) {
     if (
       e instanceof SessionError ||
@@ -130,12 +144,19 @@ export function createPostgresSalesOrders(
   pool: Pick<Pool, "query">,
   now = Date.now,
 ): SalesAssignmentRepository["listAssignedOrders"] {
-  return async (actor, input) => {
-    const { rows, total } = await listing<
+  return async (actor, input, f = {}) => {
+    const { rows, total, counts } = await listing<
       Omit<Order, "createdAt"> & { createdAt: Date }
-    >(pool, now, actor, input, ordersSql);
+    >(pool, now, actor, input, ordersSql, [
+      f.companyId ?? null,
+      f.search ?? null,
+      f.from ?? null,
+      f.to ?? null,
+      f.statuses ?? (f.status ? [f.status] : null),
+    ]);
     return {
       total,
+      counts,
       items: rows.map(
         ({
           id,

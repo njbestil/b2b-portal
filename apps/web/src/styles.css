@@ -1989,3 +1989,45 @@ a:not([class]):hover {
     inline-size: auto;
   }
 }
+
+/* Match native dropdowns to other fields without hiding validation or focus. */
+.field label,
+label.field,
+.field > span:first-child,
+.field > label {
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+label.field :is(input, textarea, select) {
+  font-weight: 400;
+  font-size: var(--text-body);
+}
+/* Single-line controls share the compact height. Keep textareas and multiple selects flexible. */
+body
+  :is(
+    input:is(
+      :not([type]),
+      [type="text"],
+      [type="email"],
+      [type="password"],
+      [type="search"],
+      [type="tel"],
+      [type="date"],
+      [type="datetime-local"],
+      [type="number"],
+      [type="time"],
+      [type="url"]
+    ),
+    select:not([multiple]):not([size])
+  ) {
+  block-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding-block: 0.5rem;
+  border-radius: var(--radius-sm);
+}
+body
+  :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):not(
+    [aria-invalid="true"]
+  ) {
+  border-color: var(--border);
+}

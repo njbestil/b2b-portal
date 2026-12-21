@@ -19,7 +19,8 @@ export interface SalesAssignmentRepository {
   listAssignedOrders(
     actor: SalesListingActor,
     page: PageRequest,
-  ): Promise<Page<AssignedOrder>>;
+    filters?: import("./orders.js").HistoryFilters & { companyId?: string },
+  ): Promise<Page<AssignedOrder> & { counts?: Record<string, number> }>;
   listAssigned(
     actor: SalesListingActor,
     page: PageRequest,

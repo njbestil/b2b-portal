@@ -2,20 +2,6 @@
 .history-detail {
   padding: 1.25rem;
 }
-.history-filters {
-  display: grid;
-  grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)) auto;
-  gap: 1rem;
-  align-items: end;
-  margin-block: 1.5rem;
-}
-.history-filters select {
-  padding: 0.625rem;
-  border: 1px solid var(--control-border);
-  border-radius: 0.5625rem;
-  background: var(--surface);
-  color: var(--content);
-}
 .history-actions {
   display: flex;
   flex-wrap: wrap;
@@ -151,15 +137,11 @@
   font-size: 1.1rem;
 }
 @media (max-width: 70rem) {
-  .history-filters {
-    grid-template-columns: 1fr 1fr;
-  }
   .history-layout {
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 36rem) {
-  .history-filters,
   .history-meta {
     grid-template-columns: 1fr;
   }
