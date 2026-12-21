@@ -1,4 +1,8 @@
-import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
+import {
+  OrderActions,
+  OrderPagination,
+  OrderToolbar,
+} from "../order-history/OrderToolbar";
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
@@ -421,11 +425,6 @@ function Orders({
         }
       >
         <OrderToolbar
-          pageSize={pageSize}
-          onPageSize={(n) => {
-            setOffset(0);
-            setPageSize(n);
-          }}
           filters={filters}
           change={change}
           update={update}
@@ -574,9 +573,13 @@ function Orders({
                 </tbody>
               </table>
             </div>
-            <Pagination
+            <OrderPagination
               label="Order pages"
               pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               offset={offset}
               total={state.data?.total ?? 0}
               onPageChange={setOffset}

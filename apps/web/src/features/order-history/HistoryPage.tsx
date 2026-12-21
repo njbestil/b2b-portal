@@ -1,9 +1,9 @@
-import { OrderToolbar, OrderActions } from "./OrderToolbar";
+import { OrderPagination, OrderToolbar, OrderActions } from "./OrderToolbar";
 import { canReorder } from "./reorder-notices";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
 import { RecordSummary } from "../../shared/ui";
 import { RequestSummary } from "../order-drafts/DeliveryRequest";
-import { Pagination } from "../../shared/Pagination";
+
 import { Drawer } from "../../shared/Drawer";
 import {
   useEffect,
@@ -389,11 +389,6 @@ function Connected() {
         }
       >
         <OrderToolbar
-          pageSize={pageSize}
-          onPageSize={(n) => {
-            setPageSize(n);
-            setQuery((q) => ({ ...q, offset: 0 }));
-          }}
           filters={fields}
           update={setFields}
           change={apply}
@@ -468,18 +463,22 @@ function Connected() {
                     </tbody>
                   </table>
                 </div>
+                <OrderPagination
+                  label="Order history pages"
+                  pageSize={pageSize}
+                  onPageSize={(n) => {
+                    setPageSize(n);
+                    setQuery((q) => ({ ...q, offset: 0 }));
+                  }}
+                  offset={query.offset}
+                  total={state.data.total}
+                  onPageChange={(n) => {
+                    setSelected("");
+                    setQuery((q) => ({ ...q, offset: n }));
+                  }}
+                />
               </section>
             </div>
-            <Pagination
-              label="Order history pages"
-              pageSize={pageSize}
-              offset={query.offset}
-              total={state.data.total}
-              onPageChange={(n) => {
-                setSelected("");
-                setQuery((q) => ({ ...q, offset: n }));
-              }}
-            />
           </>
         )}
         {current && (

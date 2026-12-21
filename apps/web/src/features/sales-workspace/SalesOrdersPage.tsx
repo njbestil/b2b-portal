@@ -1,4 +1,8 @@
-import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
+import {
+  OrderActions,
+  OrderPagination,
+  OrderToolbar,
+} from "../order-history/OrderToolbar";
 import { emptyFilters, statusNames } from "../order-history/api";
 import { Pagination } from "../../shared/Pagination";
 import { useCallback, useEffect, useState } from "react";
@@ -66,11 +70,6 @@ function AssignedList({ client }: { client: SalesClient }) {
         }
       >
         <OrderToolbar
-          pageSize={pageSize}
-          onPageSize={(n) => {
-            setOffset(0);
-            setPageSize(n);
-          }}
           drafts
           filters={filters}
           update={update}
@@ -186,15 +185,19 @@ function AssignedList({ client }: { client: SalesClient }) {
                   </tbody>
                 </table>
               </div>
+              <OrderPagination
+                label="Assigned order pages"
+                pageSize={pageSize}
+                onPageSize={(n) => {
+                  setOffset(0);
+                  setPageSize(n);
+                }}
+                offset={offset}
+                total={state.data.total}
+                busy={state.busy}
+                onPageChange={setOffset}
+              />
             </section>
-            <Pagination
-              label="Assigned order pages"
-              pageSize={pageSize}
-              offset={offset}
-              total={state.data.total}
-              busy={state.busy}
-              onPageChange={setOffset}
-            />
           </>
         )}
       </Page>

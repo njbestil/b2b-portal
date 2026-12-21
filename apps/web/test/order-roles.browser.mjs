@@ -143,6 +143,22 @@ test("Orders across roles and viewport sizes", async (t) => {
             await main.getByText("25 matching orders").waitFor();
             const rows = main.locator("tbody tr");
             assert.equal(await rows.count(), 5);
+            const footer = main.locator(".order-footer");
+            await footer.getByText("1\u20135 of 25 orders").waitFor();
+            await footer
+              .getByRole("button", { name: "Next", exact: true })
+              .click();
+            await footer.getByText("6\u201310 of 25 orders").waitFor();
+            await rows.first().hover();
+            await page.waitForFunction(
+              () =>
+                globalThis.getComputedStyle(
+                  globalThis.document.querySelector(
+                    ".order-workspace tbody tr",
+                  ),
+                ).boxShadow !== "none",
+            );
+
             for (const n of [10, 20, 5]) {
               await size.selectOption(String(n));
               await rows.nth(n - 1).waitFor();

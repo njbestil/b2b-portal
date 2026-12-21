@@ -1,3 +1,5 @@
+import { Pagination } from "../../shared/Pagination";
+import type { ComponentProps } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { adminOrderGroups } from "@b2b-portal/contracts";
@@ -53,8 +55,7 @@ export function OrderToolbar<T extends HistoryFilters>({
   picker,
   directory,
   children,
-  pageSize,
-  onPageSize,
+
   drafts = false,
 }: {
   filters: T;
@@ -64,8 +65,7 @@ export function OrderToolbar<T extends HistoryFilters>({
   picker?: ReactNode;
   directory?: ReactNode;
   children?: ReactNode;
-  pageSize: number;
-  onPageSize: (size: number) => void;
+
   drafts?: boolean;
 }) {
   return (
@@ -152,23 +152,45 @@ export function OrderToolbar<T extends HistoryFilters>({
               </button>
             ))}
         </div>
-        <div className="order-page-settings">
-          {children}
-          <label className="order-page-size">
-            Rows per page
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSize(Number(e.target.value))}
-            >
-              {[5, 10, 20].map((n) => (
-                <option value={n} key={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        {children}
       </div>
     </>
+  );
+}
+
+export function OrderPagination({
+  pageSize,
+  onPageSize,
+  ...props
+}: ComponentProps<typeof Pagination> & {
+  pageSize: number;
+  onPageSize: (size: number) => void;
+}) {
+  const { offset, total } = props;
+  return (
+    <footer className="order-footer">
+      <div className="order-page-settings">
+        <label className="order-page-size">
+          Rows per page
+          <select
+            value={pageSize}
+            onChange={(e) => onPageSize(Number(e.target.value))}
+          >
+            {[5, 10, 20].map((n) => (
+              <option value={n} key={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span aria-live="polite">
+          {total && offset < total
+            ? `${offset + 1}\u2013${Math.min(offset + pageSize, total)} of ${total}`
+            : "0"}{" "}
+          {total === 1 ? "order" : "orders"}
+        </span>
+      </div>
+      <Pagination {...props} pageSize={pageSize} />
+    </footer>
   );
 }
