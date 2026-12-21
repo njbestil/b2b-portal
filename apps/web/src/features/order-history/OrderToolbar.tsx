@@ -128,7 +128,7 @@ export function OrderToolbar<T extends HistoryFilters>({
             ))}
           </select>
         </label>
-        <FilterActions clear={clear} />
+        <FilterActions clear={clear}>{children}</FilterActions>
       </form>
       {directory}
       <div className="order-view-bar">
@@ -151,7 +151,6 @@ export function OrderToolbar<T extends HistoryFilters>({
               </button>
             ))}
         </div>
-        {children}
       </div>
     </>
   );

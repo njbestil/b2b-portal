@@ -433,8 +433,6 @@ function Orders({
         >
           <MoreFilters
             count={[filters.creator, filters.source].filter(Boolean).length}
-            apply={() => change({ ...filters })}
-            clear={() => change({ ...filters, creator: "", source: "" })}
           >
             <Field
               label="Creator name"

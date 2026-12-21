@@ -2070,11 +2070,9 @@ body
   text-overflow: ellipsis;
 }
 .filter-region .audit-filters {
-  position: relative;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(
-      2,
-      minmax(0, 1.2fr)
-    ) max-content max-content;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, 1.2fr))
+    max-content;
 }
 .more-filters summary {
   line-height: 2.75rem;
@@ -2133,14 +2131,6 @@ body
     grid-column: 1/-1;
     justify-content: flex-end;
   }
-
-  .filter-region .audit-filters > .filter-actions {
-    grid-column: auto;
-    justify-content: start;
-  }
-  .audit-filters > .more-filters {
-    justify-self: end;
-  }
 }
 @container filters (max-width: 36rem) {
   .filter-region > form {
@@ -2148,14 +2138,6 @@ body
   }
   .filter-region .audit-filters > :nth-child(n + 3) {
     grid-column: 1/-1;
-  }
-  .audit-filters > .more-filters {
-    justify-self: stretch;
-  }
-  .audit-filters > .more-filters > div {
-    position: static;
-    width: 100%;
-    max-block-size: none;
   }
   .audit-filters input[type="date"] {
     padding-inline: 0.35rem;
@@ -2170,5 +2152,33 @@ body
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+.filter-actions:has(.more-filters) {
+  position: relative;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.more-filters .field {
+  min-width: 0;
+}
+@container (width < 46rem) {
+  .filter-region .filter-actions:has(.more-filters),
+  .filter-actions:has(.more-filters) {
+    gap: 0.375rem;
+    justify-content: flex-start;
+  }
+  .filter-actions:has(.more-filters) .button {
+    padding-inline: 0.4rem;
+  }
+}
+@container (width < 21rem) {
+  .filter-actions:has(.more-filters) {
+    gap: 0.25rem;
+  }
+  .filter-actions:has(.more-filters) :is(.button, summary) {
+    font-size: 0.75rem;
+    padding-inline: 0.2rem;
   }
 }

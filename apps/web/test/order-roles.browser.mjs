@@ -115,7 +115,9 @@ test("Orders across roles and viewport sizes", async (t) => {
               await fields.evaluate((el) => el.scrollWidth <= el.clientWidth),
             );
             const tops = await fields
-              .locator("input,select,button")
+              .locator(
+                "input:visible,select:visible,button:visible,summary:visible",
+              )
               .evaluateAll((nodes) =>
                 nodes.map((n) => n.getBoundingClientRect().top),
               );
@@ -125,7 +127,7 @@ test("Orders across roles and viewport sizes", async (t) => {
             );
           }
           const colors = await fields
-            .locator("input,select")
+            .locator("input:visible,select:visible")
             .evaluateAll((nodes) =>
               nodes.map(
                 (node) => globalThis.getComputedStyle(node).borderTopColor,
@@ -133,7 +135,7 @@ test("Orders across roles and viewport sizes", async (t) => {
             );
           assert.equal(colors.length, index >= 2 ? 4 : 5);
           const heights = await fields
-            .locator("input,select")
+            .locator("input:visible,select:visible")
             .evaluateAll((nodes) =>
               nodes.map((n) => n.getBoundingClientRect().height),
             );
@@ -193,6 +195,19 @@ test("Orders across roles and viewport sizes", async (t) => {
               await main.getByText("25 matching orders").waitFor();
               assert.equal(await rows.count(), n);
             }
+            const actions = fields.locator(".filter-actions");
+            const more = actions.locator("summary");
+            assert.equal(await actions.locator("button").count(), 2);
+            await more.click();
+            assert.equal(await actions.locator("details button").count(), 0);
+            await actions.getByLabel("Creator name").fill("Example");
+            await actions.getByText("Clear filters", { exact: true }).click();
+            await more.click();
+            assert.equal(
+              await actions.getByLabel("Creator name").inputValue(),
+              "",
+            );
+            await actions.getByLabel("Creator name").press("Escape");
             const search = main.getByRole("searchbox");
             const company = main.getByRole("combobox", {
               name: "Company",

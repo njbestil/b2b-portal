@@ -107,15 +107,9 @@ export function Badge({
 
 export function MoreFilters({
   count,
-  apply,
-  clear,
-  busy = false,
   children,
 }: {
   count: number;
-  apply: () => void;
-  clear: () => void;
-  busy?: boolean;
   children: ReactNode;
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
@@ -124,11 +118,6 @@ export function MoreFilters({
     if (!el) return;
     el.open = false;
     el.querySelector("summary")?.focus();
-  }
-  function submit() {
-    if (busy) return;
-    apply();
-    close();
   }
   return (
     <details
@@ -145,7 +134,8 @@ export function MoreFilters({
           !e.nativeEvent.isComposing
         ) {
           e.preventDefault();
-          submit();
+          e.currentTarget.closest("form")?.requestSubmit();
+          close();
         }
       }}
       onBlur={(e) => {
@@ -154,30 +144,23 @@ export function MoreFilters({
       }}
     >
       <summary>More filters{count > 0 && <span> ({count})</span>}</summary>
-      <div>
-        {children}
-        <div className="filter-actions">
-          <Button unavailable={busy} onClick={submit}>
-            Apply filters
-          </Button>
-          <Button variant="secondary" unavailable={busy} onClick={clear}>
-            Clear extra filters
-          </Button>
-        </div>
-      </div>
+      <div>{children}</div>
     </details>
   );
 }
 
 export function FilterActions({
+  children,
   clear,
   busy = false,
 }: {
+  children?: ReactNode;
   clear: () => void;
   busy?: boolean;
 }) {
   return (
     <div className="filter-actions">
+      {children}
       <Button type="submit" unavailable={busy}>
         Apply filters
       </Button>
