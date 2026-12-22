@@ -62,7 +62,10 @@ import { HistoryEntry } from "./features/order-history/HistoryPage";
 import { CatalogEntry } from "./features/catalog/CatalogPage";
 import type { CatalogAdapter } from "./features/catalog/api";
 import { AdminEntry } from "./features/admin-operations/AdminEntry";
-import { ApplicationReviewEntry } from "./features/application-review/ReviewPage";
+import {
+  ApplicationReviewEntry,
+  useReviewAdapter,
+} from "./features/application-review/ReviewPage";
 import type { ReviewAdapter } from "./features/application-review/api";
 import { CompanyEntry } from "./features/company-profile/CompanyPage";
 import { CompanyUsersEntry } from "./features/company-users/UsersPage";
@@ -148,6 +151,7 @@ function AppRoutes({
   deliveryAddresses?: AddressAdapter;
 }) {
   const { user, client } = useAuth();
+  const review = useReviewAdapter(applicationReview);
   const [previewRole, setRole] = useState<Role>(() => {
     const saved = readPreference("b2b-preview-role");
     return initialRole ?? (isRole(saved) ? saved : "Customer Admin");
@@ -193,6 +197,8 @@ function AppRoutes({
             <Navigate to="/login" replace />
           ) : (
             <WorkspaceLayout
+              key={user?.id ?? role}
+              review={review}
               role={role}
               setRole={setRole}
               dark={dark}
@@ -258,7 +264,7 @@ function AppRoutes({
               ) : page.path === "/catalog" ? (
                 <CatalogEntry adapter={catalog} />
               ) : page.path === "/customer-applications" ? (
-                <ApplicationReviewEntry adapter={applicationReview} />
+                <ApplicationReviewEntry adapter={review} />
               ) : page.path === "/profile" ? (
                 <ProfileEntry />
               ) : page.path === "/company" ? (
@@ -275,7 +281,7 @@ function AppRoutes({
         ))}
         <Route
           path="customer-applications/:companyId"
-          element={<ApplicationReviewEntry adapter={applicationReview} />}
+          element={<ApplicationReviewEntry adapter={review} />}
         />
         <Route
           path="catalog/:productId"
