@@ -139,7 +139,8 @@ test("history details/timeline render recorded dates and available status withou
     "Historical rice",
     "Historic address",
     "27.500000",
-    "Items at submission",
+    "Order items</caption>",
+    "<summary>Order status history</summary>",
     "Fulfilling",
     'aria-current="step"',
   ])
