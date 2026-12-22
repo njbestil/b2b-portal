@@ -15,7 +15,7 @@ import {
 } from "../src/shell/navigation.ts";
 
 let server;
-let App;
+let App, CustomersMenu;
 before(async () => {
   // Exercise the actual TSX through the existing Vite compiler, not a copied UI.
   server = await createServer({
@@ -24,6 +24,9 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   });
   ({ App } = await server.ssrLoadModule("/src/app.tsx"));
+  ({ CustomersMenu } = await server.ssrLoadModule(
+    "/src/shell/WorkspaceLayout.tsx",
+  ));
 });
 after(async () => server?.close());
 
@@ -66,8 +69,8 @@ const expected = {
   ],
   "Internal Admin": [
     "/dashboard",
-    "/customer-applications",
     "/customers",
+    "/customer-applications",
     "/sales-staff",
     "/orders",
     "/erp-integrations",
@@ -97,6 +100,47 @@ for (const role of roles) {
     assert.match(html, /Sample personas only/);
   });
 }
+
+test("Only Internal Admin has the Customers disclosure and nested application routes", () => {
+  const nav = (path, role) =>
+    render(path, role).match(
+      /<nav aria-label="Workspace">([\s\S]*?)<\/nav>/,
+    )[1];
+  for (const path of [
+    "/customers",
+    "/customer-applications",
+    "/customer-applications/123",
+  ]) {
+    const menu = nav(path, "Internal Admin");
+    assert.match(menu, /aria-expanded="true"/);
+    assert.match(menu, /Customer directory/);
+    assert.match(menu, />Applications/);
+    assert.equal((menu.match(/aria-current="page"/g) ?? []).length, 1);
+    assert.doesNotMatch(menu, /application-count/);
+  }
+  const sales = nav("/customers", "Sales Staff");
+  assert.match(sales, /href="\/customers"/);
+  assert.doesNotMatch(sales, /customers-menu|customer-applications/);
+  for (const role of ["Customer Admin", "Customer User"])
+    assert.doesNotMatch(
+      nav("/dashboard", role),
+      /customers-menu|customer-applications|href="\/customers"/,
+    );
+});
+
+test("Applications shows only positive pending counts, including totals beyond a page", () => {
+  const menu = (pending) =>
+    renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(CustomersMenu, { pending }),
+      ),
+    );
+  assert.doesNotMatch(menu(0), /application-count/);
+  assert.match(menu(8), /class="application-count">8</);
+  assert.match(menu(127), /class="application-count">127</);
+});
 
 test("every registered workspace URL follows the same role policy as navigation", () => {
   for (const role of roles) {

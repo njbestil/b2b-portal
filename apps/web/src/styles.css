@@ -154,6 +154,7 @@ small {
   padding: 0;
 }
 .sidebar nav a,
+.customers-menu > button,
 .design-link,
 .exit-link {
   display: flex;
@@ -165,6 +166,7 @@ small {
   text-decoration: none;
   color: #a9c2bc;
 }
+.customers-menu > button:hover,
 .sidebar nav a:hover,
 .sidebar nav a[aria-current="page"],
 .design-link:hover,
@@ -175,6 +177,53 @@ small {
 }
 .sidebar nav a[aria-current="page"] {
   box-shadow: inset 3px 0 var(--sand-500);
+}
+.customers-menu > button {
+  background: transparent;
+  border: 0;
+  width: 100%;
+}
+.customers-menu > button > .icon:last-child {
+  margin-inline-start: auto;
+  transition: transform 0.18s ease;
+}
+.customers-menu > button[aria-expanded="true"] > .icon:last-child {
+  transform: rotate(90deg);
+}
+.customers-menu:has([aria-current]) > button {
+  color: var(--white);
+}
+.sidebar .customers-menu ul {
+  margin-inline-start: 1.25rem;
+  padding-inline-start: 0.5rem;
+  border-inline-start: 1px solid #ffffff30;
+}
+.sidebar .customers-menu a {
+  font-size: 0.8125rem;
+  gap: 0.25rem;
+  padding-inline: 0.625rem;
+}
+.sidebar .customers-menu a[aria-current="page"] {
+  background: #1e594e;
+}
+.application-count {
+  margin-inline-start: auto;
+  background: var(--sand-500);
+  color: var(--forest-950);
+  min-inline-size: 1.375rem;
+  min-block-size: 1.375rem;
+  display: inline-grid;
+  place-items: center;
+  padding-inline: 0.375rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .customers-menu > button > .icon:last-child {
+    transition: none;
+  }
 }
 .sidebar :focus-visible {
   outline-color: var(--sand-500);

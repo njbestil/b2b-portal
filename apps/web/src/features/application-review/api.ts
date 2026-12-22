@@ -97,15 +97,19 @@ export class ReviewClient {
   constructor(adapter: ReviewAdapter = empty) {
     this.#adapter = adapter;
   }
-  async list(offset: number, signal: AbortSignal): Promise<ReviewPage> {
+  async list(
+    offset: number,
+    signal: AbortSignal,
+    limit: 1 | 20 = 20,
+  ): Promise<ReviewPage> {
     if (!Number.isSafeInteger(offset) || offset < 0)
       throw new RemoteError("invalid");
     try {
-      const value = await this.#adapter.list({ offset, limit: 20 }, signal);
+      const value = await this.#adapter.list({ offset, limit }, signal);
       if (
         !object(value) ||
         !Array.isArray(value.items) ||
-        value.items.length > 20 ||
+        value.items.length > limit ||
         !Number.isSafeInteger(value.total) ||
         (value.total as number) < 0
       )

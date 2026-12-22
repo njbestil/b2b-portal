@@ -1,7 +1,11 @@
+import {
+  ReviewClient,
+  type ReviewAdapter,
+} from "../features/application-review/api";
 import { OrderNavigation } from "../features/order-history/OrderNavigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Icon } from "../shared/Icon";
 import { Badge, Button } from "../shared/ui";
 import {
@@ -26,7 +30,51 @@ export function Brand({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+export function CustomersMenu({
+  pending,
+  onNavigate,
+}: {
+  pending: number;
+  onNavigate?: () => void;
+}) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <li className="customers-menu">
+      <button
+        type="button"
+        aria-controls={id}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <Icon name="users" />
+        Customers
+        <Icon name="chevron" />
+      </button>
+      <ul id={id} hidden={!expanded}>
+        <li>
+          <NavLink to="/customers" onClick={onNavigate}>
+            Customer directory
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/customer-applications" onClick={onNavigate}>
+            Applications
+            {pending > 0 && (
+              <span className="application-count">
+                {pending}
+                <span className="visually-hidden"> pending</span>
+              </span>
+            )}
+          </NavLink>
+        </li>
+      </ul>
+    </li>
+  );
+}
+
 function SidebarContent({
+  pending,
   role,
   onNavigate,
   authenticated = false,
@@ -34,23 +82,44 @@ function SidebarContent({
 }: {
   role: Role;
   onNavigate?: () => void;
+  pending: number;
   authenticated?: boolean;
   accountAction?: ReactNode;
 }) {
+  const { pathname } = useLocation();
   return (
     <>
       <Brand onNavigate={onNavigate} />
       <nav aria-label="Workspace">
         <p className="nav-label">Workspace</p>
         <ul>
-          {navigationFor(role).map((page) => (
-            <li key={page.path}>
-              <NavLink to={page.path} end onClick={onNavigate}>
-                <Icon name={page.icon} />
-                {page.label}
-              </NavLink>
-            </li>
-          ))}
+          {navigationFor(role).map((page) => {
+            if (role === "Internal Admin") {
+              if (page.path === "/customer-applications") return null;
+              if (page.path === "/customers")
+                return (
+                  <CustomersMenu
+                    key={
+                      /^\/(customers|customer-applications)(\/|$)/.test(
+                        pathname,
+                      )
+                        ? pathname
+                        : "customers"
+                    }
+                    pending={pending}
+                    onNavigate={onNavigate}
+                  />
+                );
+            }
+            return (
+              <li key={page.path}>
+                <NavLink to={page.path} end onClick={onNavigate}>
+                  <Icon name={page.icon} />
+                  {page.label}
+                </NavLink>
+              </li>
+            );
+          })}
         </ul>
       </nav>
       <div className="sidebar-bottom">
@@ -82,6 +151,7 @@ function SidebarContent({
 }
 
 export function WorkspaceLayout({
+  review,
   role,
   setRole,
   dark,
@@ -91,6 +161,7 @@ export function WorkspaceLayout({
   accountAction,
 }: {
   role: Role;
+  review?: ReviewAdapter;
   setRole: (role: Role) => void;
   dark: boolean;
   setDark: (dark: boolean) => void;
@@ -101,6 +172,33 @@ export function WorkspaceLayout({
   const navigate = useNavigate();
   const drawer = useRef<HTMLDialogElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  const reviewing = /^\/customer-applications(?:\/|$)/.test(pathname);
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (!review || reviewing) return;
+    const client = new ReviewClient(review);
+    let request: AbortController | undefined;
+    function refresh() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      void client.list(0, controller.signal, 1).then(
+        (page) => {
+          if (!controller.signal.aborted) setPending(page.total);
+        },
+        () => {
+          if (!controller.signal.aborted) setPending(0);
+        },
+      );
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      request?.abort();
+      window.removeEventListener("focus", refresh);
+    };
+  }, [review, reviewing]);
   const profile = roleProfiles[role];
   const displayName = identity?.displayName.trim() || profile.name;
   const [firstName, ...remainingNames] = displayName.split(/\s+/);
@@ -121,6 +219,7 @@ export function WorkspaceLayout({
       </a>
       <aside className="sidebar desktop-sidebar">
         <SidebarContent
+          pending={pending}
           role={role}
           authenticated={!!identity}
           accountAction={accountAction}
@@ -220,7 +319,7 @@ export function WorkspaceLayout({
           {(role === "Customer Admin" || role === "Customer User") && (
             <OrderNavigation />
           )}
-          <Outlet />
+          <Outlet context={review ? setPending : null} />
         </main>
       </div>
       {typeof document !== "undefined" &&
@@ -245,6 +344,7 @@ export function WorkspaceLayout({
             </Button>
             <div className="sidebar">
               <SidebarContent
+                pending={pending}
                 role={role}
                 authenticated={!!identity}
                 accountAction={accountAction}

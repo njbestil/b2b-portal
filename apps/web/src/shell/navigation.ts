@@ -191,8 +191,8 @@ const navigationOrder: Record<Role, readonly WorkspacePage["path"][]> = {
   ],
   "Internal Admin": [
     "/dashboard",
-    "/customer-applications",
     "/customers",
+    "/customer-applications",
     "/sales-staff",
     "/orders",
     "/erp-integrations",

@@ -9,7 +9,13 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useParams, useSearchParams, useNavigate } from "react-router";
+import {
+  Link,
+  useOutletContext,
+  useParams,
+  useSearchParams,
+  useNavigate,
+} from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
 import { Badge, Button, RefreshButton } from "../../shared/ui";
@@ -235,6 +241,10 @@ function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
   );
   const { state, reload } = useRemote(read),
     data = state.data;
+  const publishTotal = useOutletContext<((total: number) => void) | null>();
+  useEffect(() => {
+    if (!state.busy) publishTotal?.(data?.total ?? 0);
+  }, [publishTotal, data, state.busy]);
   return (
     <Page
       title="Application review"
@@ -331,11 +341,7 @@ function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
     </Page>
   );
 }
-export function ApplicationReviewEntry({
-  adapter,
-}: {
-  adapter?: ReviewAdapter;
-}) {
+export function useReviewAdapter(adapter?: ReviewAdapter) {
   const { user, client } = useAuth();
   const liveAdapter = useMemo(
     () =>
@@ -349,6 +355,16 @@ export function ApplicationReviewEntry({
       ),
     [client],
   );
+  return user?.role === "INTERNAL_ADMIN" && !user.mustChangePassword
+    ? (adapter ?? liveAdapter)
+    : undefined;
+}
+export function ApplicationReviewEntry({
+  adapter,
+}: {
+  adapter?: ReviewAdapter;
+}) {
+  const { user } = useAuth();
   if (!user || user.mustChangePassword || user.role !== "INTERNAL_ADMIN")
     return (
       <Page
@@ -359,5 +375,5 @@ export function ApplicationReviewEntry({
         <Link to="/login">Sign in</Link>
       </Page>
     );
-  return <ReviewScreen key={user.id} adapter={adapter ?? liveAdapter} />;
+  return <ReviewScreen key={user.id} adapter={adapter} />;
 }
