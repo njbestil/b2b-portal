@@ -27,14 +27,12 @@ export function Page({
   return (
     <div className="page">
       <div className="welcome">
-        <div>
-          <p className="eyebrow">{eyebrow}</p>
-          <h1 ref={heading} tabIndex={-1}>
-            {title}
-          </h1>
-          <p>{description}</p>
-        </div>
-        {actions}
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
+        <p>{description}</p>
+        {actions && <div className="page-header-actions">{actions}</div>}
       </div>
       {children}
     </div>
@@ -150,7 +148,15 @@ export function Dashboard({
 
 export function FeaturePlaceholder({ page }: { page: WorkspacePage }) {
   return (
-    <Page title={page.title} description={page.description}>
+    <Page
+      title={page.title}
+      description={page.description}
+      actions={
+        <Link className="button button-secondary back-link" to="/dashboard">
+          Back to dashboard
+        </Link>
+      }
+    >
       <section className="panel empty-state" aria-labelledby="feature-heading">
         <span className="symbol">
           <Icon name={page.icon} />
@@ -163,9 +169,6 @@ export function FeaturePlaceholder({ page }: { page: WorkspacePage }) {
           This route establishes the layout and navigation only. Business data
           and actions will be connected in their own issues.
         </p>
-        <Link className="button button-secondary back-link" to="/dashboard">
-          Back to dashboard
-        </Link>
       </section>
     </Page>
   );
@@ -174,6 +177,11 @@ export function FeaturePlaceholder({ page }: { page: WorkspacePage }) {
 export function UnavailablePage({ notFound = false }: { notFound?: boolean }) {
   return (
     <Page
+      actions={
+        <Link className="button button-secondary back-link" to="/dashboard">
+          Back to dashboard
+        </Link>
+      }
       title={notFound ? "Page not found" : "Page unavailable for this role"}
       description={
         notFound
@@ -188,9 +196,6 @@ export function UnavailablePage({ notFound = false }: { notFound?: boolean }) {
             ? "Check the address or return to your dashboard."
             : "This is a frontend preview restriction, not a substitute for server-side authorization."}
         </p>
-        <Link className="button button-secondary back-link" to="/dashboard">
-          Back to dashboard
-        </Link>
       </div>
     </Page>
   );

@@ -12,7 +12,7 @@ import { AuthorizationError } from "./services/authorization.js";
 import { HttpError, sendSuccess } from "./http.js";
 import { historyStatuses } from "./services/order-history-filters.js";
 function activityFilter(query: Record<string, unknown>) {
-  const { from, to, status, offset } = query;
+  const { from, to, status, offset, limit } = query;
   const validDay = (v: unknown): v is string =>
     typeof v === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(v) &&
@@ -20,8 +20,10 @@ function activityFilter(query: Record<string, unknown>) {
     new Date(v).toISOString().slice(0, 10) === v;
   if (
     Object.keys(query).some(
-      (key) => !["from", "to", "status", "offset"].includes(key),
+      (key) => !["from", "to", "status", "offset", "limit"].includes(key),
     ) ||
+    (limit !== undefined &&
+      (typeof limit !== "string" || !["5", "10", "20"].includes(limit))) ||
     !validDay(from) ||
     !validDay(to) ||
     from > to ||
@@ -33,7 +35,13 @@ function activityFilter(query: Record<string, unknown>) {
       (typeof offset !== "string" || !/^\d{1,6}$/.test(offset)))
   )
     throw new DashboardError("invalid_input");
-  return { from, to, status: status ?? null, offset: Number(offset ?? 0) };
+  return {
+    from,
+    to,
+    status: status ?? null,
+    offset: Number(offset ?? 0),
+    limit: Number(limit ?? 6),
+  };
 }
 export function createDashboardRouter(
   sessions?: SessionService,

@@ -272,6 +272,16 @@ for (const provider of ["json", "postgresql"]) {
         );
       assert.equal(r.status, 403);
       const page = await c.assignedOrders(0, s);
+      const draftFilter = { search: "", status: "DRAFT", from: "", to: "" };
+      const drafts = await c.assignedOrders(0, s, draftFilter, cid);
+      assert.ok(drafts.counts.DRAFT > 0);
+      assert.equal(drafts.total, drafts.counts.DRAFT);
+      assert.ok(
+        drafts.items.every((o) => o.companyId === cid && o.status === "DRAFT"),
+      );
+      const outside = await c.assignedOrders(0, s, draftFilter, other);
+      assert.equal(outside.total, 0);
+      assert.ok(Object.values(outside.counts).every((n) => n === 0));
       assert.ok(
         page.items.some((o) => o.id === b.draft.id && o.companyId === cid),
       );

@@ -18,7 +18,11 @@ export interface AdminOrderRepository {
     a: AdminCompanyActor,
     companyId: string | null,
     page: PageRequest,
-    filters: HistoryFilters & { source?: string; creator?: string },
+    filters: HistoryFilters & {
+      source?: string;
+      creator?: string;
+      statuses?: readonly string[];
+    },
   ): Promise<
     Page<
       OrderSummary & {

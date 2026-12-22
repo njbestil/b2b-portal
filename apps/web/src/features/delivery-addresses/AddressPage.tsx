@@ -13,7 +13,13 @@ import { Link, useParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { CompanySections } from "../company-profile/CompanyPage";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  FilterActions,
+  RefreshButton,
+} from "../../shared/ui";
 import { RemoteFailure, useRemote } from "../../shared/remote-ui";
 import { RemoteError, type RemoteState } from "../../shared/remote";
 import {
@@ -258,6 +264,7 @@ export function AddressView({
 }) {
   const groupId = useId(),
     summary = useRef<HTMLDivElement>(null),
+    [pendingInactive, setPendingInactive] = useState(false),
     [showInactive, setShowInactive] = useState(false),
     [choice, setChoice] = useState(""),
     [picked, setPicked] = useState<string | null>(null),
@@ -313,25 +320,30 @@ export function AddressView({
                 : `${active.length} active delivery addresses`}
             </p>
             {canInspectInactive && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={showInactive}
-                  onChange={(event) => setShowInactive(event.target.checked)}
-                />{" "}
-                Show inactive addresses
-              </label>
-            )}
-            {canManage && (
-              <Button
-                icon="plus"
-                unavailable={state.busy || state.needsReload}
-                onClick={(event) =>
-                  open({ kind: "create" }, event.currentTarget)
-                }
+              <form
+                className="inline-filters"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setShowInactive(pendingInactive);
+                }}
               >
-                Add delivery address
-              </Button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={pendingInactive}
+                    onChange={(event) =>
+                      setPendingInactive(event.target.checked)
+                    }
+                  />{" "}
+                  Show inactive addresses
+                </label>
+                <FilterActions
+                  clear={() => {
+                    setPendingInactive(false);
+                    setShowInactive(false);
+                  }}
+                />
+              </form>
             )}
           </div>
           {active.length === 0 && (
@@ -527,6 +539,27 @@ function AddressScreen({
       title="Delivery addresses"
       eyebrow="Company management"
       description="Manage portal-owned delivery locations or select an existing active address."
+      actions={
+        <>
+          {state.data && client.access.canEdit && (
+            <Button
+              icon="plus"
+              unavailable={state.busy || state.needsReload}
+              onClick={(event) => {
+                returnFocus.current = event.currentTarget;
+                setEditor({ kind: "create" });
+              }}
+            >
+              Add delivery address
+            </Button>
+          )}
+          <RefreshButton
+            label="Refresh addresses"
+            unavailable={state.busy || !!editor}
+            onClick={reload}
+          />
+        </>
+      }
     >
       <CompanySections companyId={companyId} />
       <AddressView

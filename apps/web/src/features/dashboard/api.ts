@@ -296,7 +296,7 @@ export function dashboardData(v: unknown, u: SessionUser): DashboardData {
           erpExceptions,
         }
       : {}),
-    recent: list(v.recent, 6),
+    recent: list(v.recent, v.filteredCount === undefined ? 6 : 20),
     attention: list(v.attention, 5, true),
   };
 }

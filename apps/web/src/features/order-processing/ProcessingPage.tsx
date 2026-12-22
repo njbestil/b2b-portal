@@ -45,19 +45,22 @@ export function ProcessingPage({ adapter }: { adapter: ProcessingAdapter }) {
       title="Order processing"
       eyebrow="Order management"
       description="Check the latest update for your company’s submitted orders."
+      actions={
+        <>
+          <Link className="button button-secondary back-link" to="/orders">
+            Back to drafts
+          </Link>
+          <Button
+            icon="refresh"
+            variant="secondary"
+            unavailable={busy}
+            onClick={() => setReload((n) => n + 1)}
+          >
+            Check status
+          </Button>
+        </>
+      }
     >
-      <div className="panel-head">
-        <Link className="button button-secondary back-link" to="/orders">
-          Back to drafts
-        </Link>
-        <Button
-          variant="secondary"
-          unavailable={busy}
-          onClick={() => setReload((n) => n + 1)}
-        >
-          Check status
-        </Button>
-      </div>
       <p role="status">
         {busy
           ? "Loading submitted orders…"

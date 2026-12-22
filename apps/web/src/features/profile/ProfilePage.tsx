@@ -236,19 +236,19 @@ function ProfilePage({ client }: { client: ProfileClient }) {
       title="Profile"
       eyebrow="Your account"
       description="Manage your contact details and account security."
+      actions={
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={() => {
+            setMessage("");
+            reload();
+          }}
+          label="Refresh profile"
+        />
+      }
     >
       <div className="profile-workspace">
-        <div className="profile-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={() => {
-              setMessage("");
-              reload();
-            }}
-            label="Refresh profile"
-          />
-        </div>
         <p role="status" ref={status} tabIndex={-1}>
           {state.busy ? "Loading or updating profile…" : message}
         </p>

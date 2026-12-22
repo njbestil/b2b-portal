@@ -1,5 +1,6 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
-import { Pagination } from "../../shared/Pagination";
+
 import { useCallback, useMemo, useState } from "react";
 import { Page } from "../../shell/pages";
 import {
@@ -9,6 +10,8 @@ import {
   Field,
   TableEmptyRow,
   RefreshButton,
+  FilterActions,
+  MoreFilters,
 } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 import { useAuth } from "../authentication/AuthContext";
@@ -46,9 +49,16 @@ export function AuditDetails({ entry }: { entry: AuditEntry }) {
     </>
   );
 }
+const extraFields = [
+  "actorUserId",
+  "companyId",
+  "targetType",
+  "targetId",
+] as const;
 function AuditPage({ client }: { client: AuditClient }) {
   const [inputs, setInputs] = useState({ ...emptyAuditFilters }),
     [filters, setFilters] = useState({ ...emptyAuditFilters }),
+    [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<AuditEntry | null>(null),
     read = useCallback(
@@ -56,6 +66,14 @@ function AuditPage({ client }: { client: AuditClient }) {
       [client, filters, offset],
     ),
     { state, reload } = useRemote(read);
+  function apply(next: AuditFilters) {
+    setFilters({ ...next });
+    setOffset(0);
+  }
+  function reset(next: AuditFilters) {
+    setInputs(next);
+    apply(next);
+  }
   const change = (k: keyof AuditFilters, v: string) =>
     setInputs((p) => ({ ...p, [k]: v }));
   return (
@@ -64,97 +82,89 @@ function AuditPage({ client }: { client: AuditClient }) {
       eyebrow="Governance"
       description="Immutable record of important portal activity."
       actions={
-        <div className="page-header-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={reload}
-            label="Refresh records"
-          />
-        </div>
-      }
-    >
-      <form
-        className="audit-filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!state.busy) {
-            setFilters({ ...inputs });
-            setOffset(0);
-          }
-        }}
-      >
-        <Field
-          label="From date (UTC)"
-          type="date"
-          value={inputs.from}
-          onChange={(e) => change("from", e.target.value)}
-        />
-        <Field
-          label="To date (UTC)"
-          type="date"
-          value={inputs.to}
-          onChange={(e) => change("to", e.target.value)}
-        />
-        <Field
-          label="Actor user ID"
-          value={inputs.actorUserId}
-          maxLength={36}
-          onChange={(e) => change("actorUserId", e.target.value)}
-        />
-        <label className="field">
-          Role
-          <select
-            value={inputs.actorRole}
-            onChange={(e) => change("actorRole", e.target.value)}
-          >
-            <option value="">All roles</option>
-            {auditRoles.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </label>
-        <Field
-          label="Action"
-          placeholder="order.submitted"
-          maxLength={64}
-          value={inputs.action}
-          onChange={(e) => change("action", e.target.value)}
-        />
-        <Field
-          label="Target type"
-          placeholder="order"
-          maxLength={64}
-          value={inputs.targetType}
-          onChange={(e) => change("targetType", e.target.value)}
-        />
-        <Field
-          label="Target ID"
-          value={inputs.targetId}
-          maxLength={36}
-          onChange={(e) => change("targetId", e.target.value)}
-        />
-        <Field
-          label="Company ID"
-          value={inputs.companyId}
-          maxLength={36}
-          onChange={(e) => change("companyId", e.target.value)}
-        />
-        <Button type="submit" unavailable={state.busy}>
-          Apply filters
-        </Button>
-        <Button
+        <RefreshButton
           variant="secondary"
           unavailable={state.busy}
-          onClick={() => {
-            setInputs({ ...emptyAuditFilters });
-            setFilters({ ...emptyAuditFilters });
-            setOffset(0);
+          onClick={reload}
+          label="Refresh records"
+        />
+      }
+    >
+      <div className="filter-region">
+        <form
+          className="audit-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!state.busy) apply(inputs);
           }}
         >
-          Clear filters
-        </Button>
-      </form>
+          <Field
+            label="From date (UTC)"
+            type="date"
+            value={inputs.from}
+            onChange={(e) => change("from", e.target.value)}
+          />
+          <Field
+            label="To date (UTC)"
+            type="date"
+            value={inputs.to}
+            onChange={(e) => change("to", e.target.value)}
+          />
+          <label className="field">
+            Role
+            <select
+              value={inputs.actorRole}
+              onChange={(e) => change("actorRole", e.target.value)}
+            >
+              <option value="">All roles</option>
+              {auditRoles.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <Field
+            label="Action"
+            placeholder="order.submitted"
+            maxLength={64}
+            value={inputs.action}
+            onChange={(e) => change("action", e.target.value)}
+          />
+          <FilterActions
+            busy={state.busy}
+            clear={() => reset({ ...emptyAuditFilters })}
+          >
+            <MoreFilters
+              count={extraFields.filter((key) => inputs[key]).length}
+            >
+              <Field
+                label="Actor user ID"
+                value={inputs.actorUserId}
+                maxLength={36}
+                onChange={(e) => change("actorUserId", e.target.value)}
+              />
+              <Field
+                label="Target type"
+                placeholder="order"
+                maxLength={64}
+                value={inputs.targetType}
+                onChange={(e) => change("targetType", e.target.value)}
+              />
+              <Field
+                label="Target ID"
+                value={inputs.targetId}
+                maxLength={36}
+                onChange={(e) => change("targetId", e.target.value)}
+              />
+              <Field
+                label="Company ID"
+                value={inputs.companyId}
+                maxLength={36}
+                onChange={(e) => change("companyId", e.target.value)}
+              />
+            </MoreFilters>
+          </FilterActions>
+        </form>
+      </div>
       <p role="status">
         {state.busy
           ? "Loading audit records…"
@@ -200,7 +210,7 @@ function AuditPage({ client }: { client: AuditClient }) {
                       No audit records match these filters.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((r) => (
+                  {state.data.items.slice(0, pageSize).map((r) => (
                     <tr key={r.id}>
                       <td>
                         <time dateTime={r.createdAt}>
@@ -226,14 +236,21 @@ function AuditPage({ client }: { client: AuditClient }) {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              noun="record"
+              plural="records"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
+              offset={offset}
+              total={state.data.total}
+              busy={state.busy}
+              onPageChange={setOffset}
+              label="Audit pages"
+            />
           </article>
-          <Pagination
-            offset={offset}
-            total={state.data.total}
-            busy={state.busy}
-            onPageChange={setOffset}
-            label="Audit pages"
-          />
         </>
       )}
       {selected && (

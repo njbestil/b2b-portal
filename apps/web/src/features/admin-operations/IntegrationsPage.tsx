@@ -1,3 +1,4 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
 import { useSearchParams } from "react-router";
 import { useCallback, useId, useRef, useState } from "react";
@@ -7,8 +8,10 @@ import {
   RecordSummary,
   Button,
   Field,
+  SearchField,
   TableEmptyRow,
   RefreshButton,
+  FilterActions,
 } from "../../shared/ui";
 import {
   type AdminClient,
@@ -20,7 +23,6 @@ import {
 } from "./api";
 import {
   AdminNavigation,
-  Paging,
   ResourceStatus,
   useResource,
   recordedDate,
@@ -145,6 +147,7 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
         : empty,
     ),
     [filters, setFilters] = useState<Filters>(draft),
+    [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<string | null>(null),
     [validation, setValidation] = useState(""),
@@ -177,53 +180,62 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
       eyebrow="ERP synchronization"
       description="Inspect retained handoffs and explicitly retry eligible technical failures."
       actions={
-        <div className="page-header-actions">
-          <RefreshButton
-            variant="secondary"
-            unavailable={state.busy}
-            onClick={state.refresh}
-            label="Refresh transactions"
-          />
-        </div>
+        <RefreshButton
+          variant="secondary"
+          unavailable={state.busy}
+          onClick={state.refresh}
+          label="Refresh transactions"
+        />
       }
     >
       <AdminNavigation />
-      <form className="admin-ops-filters" onSubmit={apply}>
-        <Field
-          label="Search transaction or order"
-          maxLength={128}
-          value={draft.q}
-          onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-        />
-        <div className="field">
-          <label htmlFor={statusId}>Integration status</label>
-          <select
-            id={statusId}
-            value={draft.status}
-            onChange={(e) => setDraft({ ...draft, status: e.target.value })}
-          >
-            <option value="">All statuses</option>
-            {integrationStatuses.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Field
-          label="Company ID"
-          maxLength={36}
-          value={draft.companyId}
-          onChange={(e) => setDraft({ ...draft, companyId: e.target.value })}
-        />
-        <Field
-          label="Order ID"
-          maxLength={36}
-          value={draft.orderId}
-          onChange={(e) => setDraft({ ...draft, orderId: e.target.value })}
-        />
-        <Button type="submit">Apply filters</Button>
-      </form>
+      <div className="filter-region">
+        <form className="admin-ops-filters" onSubmit={apply}>
+          <SearchField
+            label="Search transaction or order"
+            placeholder="Search transaction or order"
+            maxLength={128}
+            value={draft.q}
+            onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+          />
+          <div className="field">
+            <label htmlFor={statusId}>Integration status</label>
+            <select
+              id={statusId}
+              value={draft.status}
+              onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+            >
+              <option value="">All statuses</option>
+              {integrationStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Field
+            label="Company ID"
+            maxLength={36}
+            value={draft.companyId}
+            onChange={(e) => setDraft({ ...draft, companyId: e.target.value })}
+          />
+          <Field
+            label="Order ID"
+            maxLength={36}
+            value={draft.orderId}
+            onChange={(e) => setDraft({ ...draft, orderId: e.target.value })}
+          />
+          <FilterActions
+            clear={() => {
+              setDraft(empty);
+              setFilters(empty);
+              setOffset(0);
+              setSelected(null);
+              setValidation("");
+            }}
+          />
+        </form>
+      </div>
       <div role="alert" ref={error} tabIndex={-1}>
         {validation}
       </div>
@@ -257,7 +269,7 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
                       No transactions match on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((t) => (
+                  {state.data.items.slice(0, pageSize).map((t) => (
                     <tr key={t.id}>
                       <th scope="row">
                         {t.id}
@@ -290,12 +302,19 @@ export function IntegrationsPage({ client }: { client: AdminClient }) {
               </table>
             </div>
 
-            <Paging
+            <TablePagination
+              noun="transaction"
+              plural="transactions"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               label="ERP transaction pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
-              setOffset={setOffset}
+              onPageChange={setOffset}
             />
           </section>
         </>

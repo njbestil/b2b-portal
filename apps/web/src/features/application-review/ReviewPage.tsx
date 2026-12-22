@@ -12,7 +12,7 @@ import {
 import { Link, useParams, useSearchParams, useNavigate } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
-import { Badge, Button } from "../../shared/ui";
+import { Badge, Button, RefreshButton } from "../../shared/ui";
 import { RemoteFailure, useRemote } from "../../shared/remote-ui";
 import {
   safeText,
@@ -240,6 +240,13 @@ function ReviewScreen({ adapter }: { adapter?: ReviewAdapter }) {
       title="Application review"
       eyebrow="Customer onboarding"
       description="Verify submitted business details before approving access. Decisions and event processing are server controlled."
+      actions={
+        <RefreshButton
+          label="Refresh applications"
+          unavailable={state.busy}
+          onClick={reload}
+        />
+      }
     >
       <div className="account-review-layout drawer-review-layout">
         {companyId && (

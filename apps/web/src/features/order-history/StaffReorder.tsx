@@ -94,6 +94,7 @@ export function StaffReorder({
           </label>
           <Button
             variant="secondary"
+            icon="plus"
             unavailable={!source || busy}
             onClick={() => void create()}
           >

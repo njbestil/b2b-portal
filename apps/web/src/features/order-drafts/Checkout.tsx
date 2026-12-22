@@ -1,3 +1,4 @@
+import { useLocalRows } from "../../shared/TablePagination";
 import {
   DeliveryFields,
   RequestSummary,
@@ -114,6 +115,24 @@ export function Checkout({
           ? "Your order was submitted for processing. Track its status for ERP confirmation."
           : "Confirm quantities, current prices and delivery before placing your order."
       }
+      actions={
+        sent ? (
+          <Link
+            className="button button-primary"
+            to={
+              adminCompany
+                ? "/orders?companyId=" + adminCompany + "&orderId=" + id
+                : "/orders/history/" + id
+            }
+          >
+            Track order
+          </Link>
+        ) : (
+          <Button variant="secondary" unavailable={busy} onClick={onBack}>
+            ← Back to draft
+          </Button>
+        )
+      }
     >
       <section className="panel draft-panel">
         {sent ? (
@@ -122,22 +141,9 @@ export function Checkout({
             <p>
               Order reference <strong>{id}</strong>
             </p>
-            <Link
-              className="button button-primary"
-              to={
-                adminCompany
-                  ? "/orders?companyId=" + adminCompany + "&orderId=" + id
-                  : "/orders/history/" + id
-              }
-            >
-              Track order
-            </Link>
           </>
         ) : (
           <>
-            <Button variant="secondary" unavailable={busy} onClick={onBack}>
-              ← Back to draft
-            </Button>
             <p role="status">{busy ? "Checking order…" : ""}</p>
             <div role="alert">{error}</div>
             <DeliveryFields
@@ -190,6 +196,7 @@ export function Checkout({
 }
 
 export function ReviewDetails({ quote }: { quote: Review }) {
+  const local = useLocalRows(quote.items.length, "item");
   return (
     <>
       {quote.priceChanged && (
@@ -197,51 +204,54 @@ export function ReviewDetails({ quote }: { quote: Review }) {
           Prices have changed since your last review. Check the amounts below.
         </p>
       )}
-      <div
-        className="checkout-lines"
-        tabIndex={0}
-        role="region"
-        aria-label="Order items"
-      >
-        <table>
-          <caption>Order items</caption>
-          <thead>
-            <tr>
-              <th scope="col">Product</th>
-              <th scope="col">Quantity</th>
-              <th scope="col">Unit price</th>
-              <th scope="col">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {quote.items.map((i) => (
-              <tr key={i.itemId}>
-                <th scope="row">{i.name}</th>
+      <div className="table-directory">
+        <div
+          className="checkout-lines"
+          tabIndex={0}
+          role="region"
+          aria-label="Order items"
+        >
+          <table>
+            <caption>Order items</caption>
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Quantity</th>
+                <th scope="col">Unit price</th>
+                <th scope="col">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {local.rows(quote.items).map((i) => (
+                <tr key={i.itemId}>
+                  <th scope="row">{i.name}</th>
+                  <td>
+                    {i.quantity} {i.sellingUom}
+                  </td>
+                  <td>
+                    {i.currency} {i.unitPrice}
+                  </td>
+                  <td>
+                    {i.currency} {i.lineTotal}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colSpan={3}>
+                  Order total
+                </th>
                 <td>
-                  {i.quantity} {i.sellingUom}
-                </td>
-                <td>
-                  {i.currency} {i.unitPrice}
-                </td>
-                <td>
-                  {i.currency} {i.lineTotal}
+                  <strong>
+                    {quote.currency} {quote.total}
+                  </strong>
                 </td>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={3}>
-                Order total
-              </th>
-              <td>
-                <strong>
-                  {quote.currency} {quote.total}
-                </strong>
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
+        </div>
+        {local.footer}
       </div>
       <section className="checkout-delivery">
         <h2>Deliver to {quote.delivery.label}</h2>

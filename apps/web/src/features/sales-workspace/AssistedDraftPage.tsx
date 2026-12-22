@@ -196,22 +196,24 @@ export function AssistedDraftPage({
           ? "Prepare a saved draft using the selected company’s catalogue and delivery locations."
           : "Prepare the order, add private notes and request customer confirmation."
       }
+      actions={
+        client.adminDraft ? (
+          <Link
+            className="button button-secondary back-link"
+            to={"/orders?companyId=" + companyId}
+          >
+            Back to orders
+          </Link>
+        ) : (
+          <Link
+            className="button button-secondary back-link"
+            to={`/customers/${companyId}`}
+          >
+            Back to customer
+          </Link>
+        )
+      }
     >
-      {client.adminDraft ? (
-        <Link
-          className="button button-secondary back-link"
-          to={"/orders?companyId=" + companyId}
-        >
-          Back to orders
-        </Link>
-      ) : (
-        <Link
-          className="button button-secondary back-link"
-          to={`/customers/${companyId}`}
-        >
-          Back to customer
-        </Link>
-      )}
       <SalesStatus state={state} reload={reload} />
       {state.data && !state.data.closed && (
         <BuilderSteps

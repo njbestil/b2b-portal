@@ -1,13 +1,3 @@
-.admin-order-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  margin-block: 1.5rem;
-}
-.admin-order-filters > * {
-  min-inline-size: 0;
-}
 .admin-orders-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -20,29 +10,29 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.order-views {
-  display: flex;
-  gap: 0.5rem;
-  overflow: auto;
-  padding: 0.5rem;
-  margin-block: 1rem;
+.admin-orders-layout .admin-order-list {
+  padding: 0;
+  overflow: hidden;
 }
-.order-views button {
+.admin-order-list .card-table {
+  border: 0;
+}
+.admin-order-list .card-table table {
+  min-inline-size: 58rem;
+}
+.admin-order-list .card-table :is(th, td) {
+  padding-inline: clamp(0.65rem, 1.2vw, 1.2rem);
+  overflow-wrap: normal;
+}
+.admin-order-list .card-table :is(th, .badge, .button) {
   white-space: nowrap;
-  padding: 0.65rem 1rem;
-  border-radius: 0.75rem;
-  background: var(--surface-muted);
-  color: inherit;
-  cursor: pointer;
-  border: 1px solid var(--border);
 }
-.order-views button[aria-pressed="true"],
-.order-views button:hover {
-  background: var(--action);
-  color: white;
+.admin-order-list .card-table td:nth-child(-n + 3) {
+  overflow-wrap: break-word;
+  max-width: 16rem;
 }
-.admin-order-list table {
-  min-inline-size: 62rem;
+.admin-order-list .table-pagination {
+  padding-inline: 1rem;
 }
 .admin-order-detail small {
   display: block;

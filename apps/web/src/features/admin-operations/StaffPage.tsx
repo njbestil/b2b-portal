@@ -1,3 +1,4 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
 import { useCallback, useId, useRef, useState } from "react";
 import { Page } from "../../shell/pages";
@@ -10,7 +11,7 @@ import {
   RefreshButton,
 } from "../../shared/ui";
 import type { AdminClient, Staff } from "./api";
-import { AdminNavigation, Paging, ResourceStatus, useResource } from "./shared";
+import { AdminNavigation, ResourceStatus, useResource } from "./shared";
 function StaffDetails({
   user,
   client,
@@ -241,7 +242,8 @@ function CreateStaff({
 }
 export function StaffPage({ client }: { client: AdminClient }) {
   const tableCaptionId = useId();
-  const [offset, setOffset] = useState(0),
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0),
     [selected, setSelected] = useState<Staff | null>(null),
     [creating, setCreating] = useState(false),
     read = useCallback(
@@ -256,7 +258,7 @@ export function StaffPage({ client }: { client: AdminClient }) {
       eyebrow="Internal user management"
       description="Manage Sales Staff access and one primary assignment per customer."
       actions={
-        <div className="page-header-actions">
+        <>
           <Button
             icon="plus"
             aria-haspopup="dialog"
@@ -270,7 +272,7 @@ export function StaffPage({ client }: { client: AdminClient }) {
             onClick={state.refresh}
             label="Refresh Sales Staff"
           />
-        </div>
+        </>
       }
     >
       <AdminNavigation />
@@ -301,7 +303,7 @@ export function StaffPage({ client }: { client: AdminClient }) {
                       No Sales Staff on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((u) => (
+                  {state.data.items.slice(0, pageSize).map((u) => (
                     <tr key={u.id}>
                       <th scope="row">
                         {u.displayName}
@@ -331,12 +333,19 @@ export function StaffPage({ client }: { client: AdminClient }) {
               </table>
             </div>
 
-            <Paging
+            <TablePagination
+              noun="staff member"
+              plural="staff members"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               label="Sales Staff pages"
               offset={offset}
               total={state.data.total}
               busy={state.busy}
-              setOffset={setOffset}
+              onPageChange={setOffset}
             />
           </section>
         </>

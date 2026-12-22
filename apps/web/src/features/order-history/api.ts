@@ -48,7 +48,12 @@ export const emptyFilters: HistoryFilters = {
   from: "",
   to: "",
 };
-export function historyQuery(filters: HistoryFilters, offset: number) {
+export function historyQuery(
+  filters: HistoryFilters,
+  offset: number,
+  limit = 20,
+) {
+  if (![5, 10, 20].includes(limit)) throw new RemoteError("invalid");
   if (
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
@@ -60,6 +65,8 @@ export function historyQuery(filters: HistoryFilters, offset: number) {
     }) ||
     !(
       filters.status === "all" ||
+      filters.status === "OPEN" ||
+      filters.status === "COMPLETED" ||
       historyStatuses.includes(
         filters.status as (typeof historyStatuses)[number],
       )
@@ -78,7 +85,10 @@ export function historyQuery(filters: HistoryFilters, offset: number) {
       throw new RemoteError("invalid");
   if (filters.from && filters.to && filters.from > filters.to)
     throw new RemoteError("invalid");
-  const q = new URLSearchParams({ offset: String(offset), limit: "20" });
+  const q = new URLSearchParams({
+    offset: String(offset),
+    limit: String(limit),
+  });
   for (const [k, v] of Object.entries(filters))
     if (v && !(k === "status" && v === "all")) q.set(k, v);
   return q.toString();
@@ -263,28 +273,37 @@ export class HistoryClient {
       signal,
     );
   }
-  async list(filters: HistoryFilters, offset: number, signal: AbortSignal) {
+  async list(
+    filters: HistoryFilters,
+    offset: number,
+    signal: AbortSignal,
+    limit = 20,
+  ) {
     const data = await this.read(
       "/api/v1/companies/" +
         this.user.companyId +
         "/order-history?" +
-        historyQuery(filters, offset),
+        historyQuery(filters, offset, limit),
       signal,
     );
     if (
       !object(data) ||
       !Array.isArray(data.items) ||
-      data.items.length > 20 ||
+      data.items.length > limit ||
       !Number.isSafeInteger(data.total) ||
       (data.total as number) < data.items.length ||
       data.offset !== offset ||
-      data.limit !== 20
+      data.limit !== limit
     )
       throw new RemoteError("unavailable");
     const items = data.items.map((v) => historyOrder(v, this.user.companyId!));
     if (new Set(items.map((r) => r.id)).size !== items.length)
       throw new RemoteError("unavailable");
-    return { items, total: data.total as number };
+    return {
+      items,
+      total: data.total as number,
+      counts: orderCounts(data.counts),
+    };
   }
   async find(id: string, signal: AbortSignal) {
     if (!entityId(id)) throw new RemoteError("invalid");
@@ -330,4 +349,17 @@ export class HistoryClient {
     onNotices?.(reorderNotices(data));
     return data.draft.id;
   }
+}
+
+export function orderCounts(raw: unknown) {
+  if (raw === undefined) return undefined;
+  if (!object(raw)) throw new RemoteError("unavailable");
+  const counts: Record<string, number> = {};
+  for (const key of [...historyStatuses, "DRAFT"]) {
+    const n = raw[key] ?? 0;
+    if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0)
+      throw new RemoteError("unavailable");
+    counts[key] = n;
+  }
+  return counts;
 }

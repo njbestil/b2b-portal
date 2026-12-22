@@ -1,6 +1,12 @@
 import type { RequestChoice } from "../order-drafts/DeliveryRequest";
 import { reorderNotices } from "../order-history/reorder-notices";
-import { historyOrder, historySnapshot } from "../order-history/api";
+import {
+  historyOrder,
+  historySnapshot,
+  orderCounts,
+  historyQuery,
+  type HistoryFilters,
+} from "../order-history/api";
 import {
   AuthError,
   type SessionClient,
@@ -64,6 +70,7 @@ export type Note = {
   createdAt: string;
 };
 export type Directory<T> = {
+  counts?: Record<string, number>;
   items: T[];
   total: number;
   offset: number;
@@ -382,22 +389,35 @@ export class SalesClient {
     signal: AbortSignal,
     parse: (v: unknown) => T,
     echo = true,
+    query?: string,
+    limit = 20,
   ): Promise<Directory<T>> {
     if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
       throw new RemoteError("invalid");
-    const v = await this.call(`${path}?offset=${offset}&limit=20`, signal);
+    const v = await this.call(
+      path + "?" + (query ?? `offset=${offset}&limit=20`),
+      signal,
+    );
     if (
       !Array.isArray(v.items) ||
-      v.items.length > 20 ||
+      v.items.length > limit ||
       !Number.isSafeInteger(v.total) ||
       (v.total as number) < 0 ||
       (v.items.length && offset + v.items.length > (v.total as number)) ||
-      (echo && (v.offset !== offset || v.limit !== 20))
+      (echo && (v.offset !== offset || v.limit !== limit))
     )
       return bad();
     const items = v.items.map(parse);
     if (new Set(items.map((i) => i.id)).size !== items.length) return bad();
-    return { items, total: v.total as number, offset, limit: 20 };
+    return {
+      items,
+      total: v.total as number,
+      offset,
+      limit,
+      ...(path === "/api/v1/sales/orders"
+        ? { counts: orderCounts(v.counts) }
+        : {}),
+    };
   }
   companies(offset: number, s: AbortSignal) {
     return this.page("/api/v1/sales/companies", offset, s, company);
@@ -433,12 +453,45 @@ export class SalesClient {
     if (r.id !== id) return bad();
     return r;
   }
-  assignedOrders(offset: number, s: AbortSignal) {
-    return this.page("/api/v1/sales/orders", offset, s, (v) => {
-      if (!object(v) || !entityId(v.companyId) || !safeText(v.companyName, 240))
-        return bad();
-      return { ...salesOrder(v, v.companyId), companyName: v.companyName };
-    });
+  assignedOrders(
+    offset: number,
+    s: AbortSignal,
+    filters?: HistoryFilters,
+    companyId?: string,
+    limit = 20,
+  ) {
+    const query = new URLSearchParams(
+      filters
+        ? historyQuery(
+            {
+              ...filters,
+              status: filters.status === "DRAFT" ? "all" : filters.status,
+            },
+            offset,
+            limit,
+          )
+        : { offset: String(offset), limit: String(limit) },
+    );
+    if (filters?.status === "DRAFT") query.set("status", "DRAFT");
+    if (companyId) query.set("companyId", salesId(companyId));
+    return this.page(
+      "/api/v1/sales/orders",
+      offset,
+      s,
+      (v) => {
+        if (
+          !object(v) ||
+          !entityId(v.companyId) ||
+          !safeText(v.companyName, 240)
+        )
+          return bad();
+        if (companyId && v.companyId !== companyId) return bad();
+        return { ...salesOrder(v, v.companyId), companyName: v.companyName };
+      },
+      true,
+      query.toString(),
+      limit,
+    );
   }
   orders(cid: string, offset: number, s: AbortSignal) {
     return this.page(`${this.base(cid)}/orders`, offset, s, (v) =>

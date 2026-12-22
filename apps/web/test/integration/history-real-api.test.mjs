@@ -154,6 +154,18 @@ for (const provider of ["json", "postgresql"])
       );
       assert.equal(page.total, 1);
       assert.equal(page.items[0].id, id);
+      const scope = { search: "HISTORY", from: "2026-11-27", to: "2026-11-27" };
+      const open = await client.list({ ...scope, status: "OPEN" }, 0, signal);
+      assert.equal(open.counts.FULFILLING, 1);
+      assert.equal(open.counts.DRAFT, 0);
+      assert.equal(open.items[0].id, id);
+      const completed = await client.list(
+        { ...scope, status: "COMPLETED" },
+        0,
+        signal,
+      );
+      assert.equal(completed.total, 0);
+      assert.deepEqual(completed.counts, open.counts);
       const { order } = await client.find(id, signal);
       assert.equal(order.snapshot.items[0].name, "Historical rice");
       assert.equal(order.snapshot.delivery.line1, "Historic address");

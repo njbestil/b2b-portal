@@ -115,16 +115,23 @@ export function ConfirmationPage({
       title="Customer confirmation"
       eyebrow="Assisted orders"
       description="Review the order created for your company and record your decision."
+      actions={
+        <>
+          <Link
+            className="button button-secondary back-link"
+            to="/orders/history"
+          >
+            Back to company orders
+          </Link>
+          <Link
+            className="button button-secondary back-link"
+            to="/orders/confirmations"
+          >
+            Confirmation inbox
+          </Link>
+        </>
+      }
     >
-      <Link className="button button-secondary back-link" to="/orders/history">
-        Back to company orders
-      </Link>
-      <Link
-        className="button button-secondary back-link"
-        to="/orders/confirmations"
-      >
-        Confirmation inbox
-      </Link>
       <p role="status">
         {state.busy
           ? "Loading or recording confirmation…"

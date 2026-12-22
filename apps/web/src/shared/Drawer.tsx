@@ -5,10 +5,12 @@ import "./Drawer.css";
 
 export function Drawer({
   title,
+  wide = false,
   onClose,
   children,
 }: {
   title: string;
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -29,7 +31,7 @@ export function Drawer({
   return createPortal(
     <dialog
       ref={dialog}
-      className="record-drawer"
+      className={wide ? "record-drawer record-drawer-wide" : "record-drawer"}
       aria-labelledby={titleId}
       onClose={(event) => {
         if (event.target === event.currentTarget && !event.currentTarget.open)

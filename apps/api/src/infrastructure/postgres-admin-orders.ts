@@ -61,12 +61,12 @@ export function createPostgresAdminOrders(
         AND ($4::text IS NULL OR created_at >= ($4::date::timestamp AT TIME ZONE 'UTC'))
         AND ($5::text IS NULL OR created_at < (($5::date + 1)::timestamp AT TIME ZONE 'UTC')))
         , scoped AS MATERIALIZED (SELECT * FROM base WHERE ($8::text IS NULL OR source=$8) AND ($9::text IS NULL OR strpos(lower(normalize(coalesce("creatorName",''),NFKC)),$9)>0)),
- matching AS MATERIALIZED (SELECT * FROM scoped WHERE ($3::text IS NULL OR status=$3))
+ matching AS MATERIALIZED (SELECT * FROM scoped WHERE ($3::text[] IS NULL OR status=ANY($3::text[])))
  SELECT p.*,t.total,(SELECT jsonb_object_agg(status,n) FROM (SELECT status,count(*) n FROM scoped GROUP BY status) grouped) counts FROM (SELECT count(*)::text AS total FROM matching)t LEFT JOIN LATERAL(SELECT * FROM matching ORDER BY "createdAt" DESC,id LIMIT $6 OFFSET $7)p ON true ORDER BY p."createdAt" DESC,p.id`,
             [
               company,
               f.search ?? null,
-              f.status ?? null,
+              f.statuses ?? (f.status ? [f.status] : null),
               f.from ?? null,
               f.to ?? null,
               p.limit,

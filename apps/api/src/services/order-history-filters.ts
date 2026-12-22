@@ -1,3 +1,4 @@
+import { adminOrderGroups } from "@b2b-portal/contracts";
 import type {
   HistoryFilters,
   OrderStatus,
@@ -40,7 +41,9 @@ export function checkedHistoryFilters(input: unknown): HistoryFilters {
       throw new TypeError("Invalid search.");
     if (value.search.trim()) result.search = catalogFold(value.search.trim());
   }
-  if (value.status !== undefined && value.status !== "all") {
+  if (value.status === "OPEN" || value.status === "COMPLETED")
+    result.statuses = adminOrderGroups[value.status];
+  else if (value.status !== undefined && value.status !== "all") {
     if (
       typeof value.status !== "string" ||
       !(historyStatuses as readonly string[]).includes(value.status)
@@ -70,13 +73,24 @@ export function checkedHistoryFilters(input: unknown): HistoryFilters {
     throw new TypeError("Invalid date range.");
   return result;
 }
-export function matchesHistory(
-  row: OrderSummary,
+export function filterOrderRows<
+  T extends Pick<OrderSummary, "status" | "orderNumber" | "createdAt">,
+>(rows: T[], filters: HistoryFilters) {
+  const counts: Record<string, number> = {};
+  const items = rows.filter((row) => {
+    if (!matchesSearch(row, filters)) return false;
+    counts[row.status] = (counts[row.status] ?? 0) + 1;
+    return filters.statuses
+      ? filters.statuses.includes(row.status)
+      : !filters.status || row.status === filters.status;
+  });
+  return { items, counts };
+}
+function matchesSearch(
+  row: Pick<OrderSummary, "orderNumber" | "createdAt">,
   filters: HistoryFilters,
 ): boolean {
   return (
-    row.status !== "DRAFT" &&
-    (!filters.status || row.status === filters.status) &&
     (!filters.search ||
       catalogFold(row.orderNumber ?? "").includes(filters.search)) &&
     (!filters.from || row.createdAt.slice(0, 10) >= filters.from) &&

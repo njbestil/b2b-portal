@@ -121,3 +121,6 @@ html:has(.record-drawer[open]) {
     margin-top: 0.75rem;
   }
 }
+.record-drawer-wide {
+  inline-size: min(68rem, 100%);
+}

@@ -182,7 +182,9 @@ export function createJsonDashboard(
             },
             recent:
               filtered && filter
-                ? filtered.slice(filter.offset, filter.offset + 6).map(project)
+                ? filtered
+                    .slice(filter.offset, filter.offset + (filter.limit ?? 6))
+                    .map(project)
                 : sorted.slice(0, 6).map(project),
             attention: sorted
               .filter(

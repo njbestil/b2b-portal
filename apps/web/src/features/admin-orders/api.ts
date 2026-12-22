@@ -1,3 +1,4 @@
+import { adminOrderGroups } from "@b2b-portal/contracts";
 import {
   AuthError,
   type SessionClient,
@@ -225,28 +226,33 @@ export class AdminOrdersClient {
     filters: HistoryFilters & { source?: string; creator?: string },
     offset: number,
     s: AbortSignal,
+    limit = 20,
   ) {
+    const special =
+      filters.status === "DRAFT" ||
+      Object.hasOwn(adminOrderGroups, filters.status);
     const q = historyQuery(
         {
           search: filters.search,
           status: filters.status,
           from: filters.from,
           to: filters.to,
-          ...(filters.status === "DRAFT" ? { status: "all" } : {}),
+          ...(special ? { status: "all" } : {}),
         },
         offset,
+        limit,
       ),
       params = new URLSearchParams(q);
-    if (filters.status === "DRAFT") params.set("status", "DRAFT");
+    if (special) params.set("status", filters.status);
     if (filters.creator?.trim()) params.set("creator", filters.creator.trim());
     if (filters.source) params.set("source", filters.source);
     const v = await this.read(company, "?" + params, s);
     if (
       !object(v) ||
       !Array.isArray(v.items) ||
-      v.items.length > 20 ||
+      v.items.length > limit ||
       v.offset !== offset ||
-      v.limit !== 20 ||
+      v.limit !== limit ||
       !Number.isSafeInteger(v.total) ||
       (v.total as number) < 0 ||
       v.items.length > (v.total as number) ||

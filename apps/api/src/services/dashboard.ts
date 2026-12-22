@@ -268,7 +268,7 @@ export function createDashboard(repository: DashboardRepository) {
         ...(a.role === "INTERNAL_ADMIN"
           ? { erpExceptions: dashboardExceptions(r.erpExceptions) }
           : {}),
-        recent: collection(r.recent, 6),
+        recent: collection(r.recent, filter?.limit ?? 6),
         attention: collection(r.attention, 5, true),
       };
     } catch {

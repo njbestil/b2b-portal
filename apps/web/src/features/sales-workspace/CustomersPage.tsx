@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Page } from "../../shell/pages";
-import { Badge } from "../../shared/ui";
+import { Icon } from "../../shared/Icon";
+import { Badge, RefreshButton } from "../../shared/ui";
 import { useRemote } from "../../shared/remote-ui";
 import type { SalesClient } from "./api";
 import { SalesStatus, SalesPaging } from "./shared";
@@ -23,12 +24,21 @@ export function SalesCustomersPage({
       title={creating ? "Choose a customer" : "Assigned customers"}
       eyebrow="Your portfolio"
       description="You can access only customers currently assigned to you."
+      actions={
+        <>
+          {creating && (
+            <Link className="button button-secondary back-link" to="/orders">
+              Back to orders
+            </Link>
+          )}
+          <RefreshButton
+            label="Refresh assigned customers"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
+      }
     >
-      {creating && (
-        <Link className="button button-secondary back-link" to="/orders">
-          Back to orders
-        </Link>
-      )}
       <SalesStatus state={state} reload={reload} />
       {state.data && (
         <>
@@ -53,6 +63,7 @@ export function SalesCustomersPage({
                       : `/customers/${c.id}`
                   }
                 >
+                  {creating && <Icon name="plus" />}
                   {creating ? "Create order" : "View customer"}
                 </Link>
               </article>

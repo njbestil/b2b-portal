@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
 export function RecordSummary({
@@ -103,6 +103,88 @@ export function Badge({
   tone?: "neutral" | "success" | "info" | "warning" | "danger";
 }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export function MoreFilters({
+  count,
+  children,
+}: {
+  count: number;
+  children: ReactNode;
+}) {
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  function close() {
+    const el = disclosure.current;
+    if (!el) return;
+    el.open = false;
+    el.querySelector("summary")?.focus();
+  }
+  return (
+    <details
+      className="more-filters"
+      ref={disclosure}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.currentTarget.open) {
+          e.preventDefault();
+          close();
+        }
+        if (
+          e.key === "Enter" &&
+          e.target instanceof HTMLInputElement &&
+          !e.nativeEvent.isComposing
+        ) {
+          e.preventDefault();
+          e.currentTarget.closest("form")?.requestSubmit();
+          close();
+        }
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+          e.currentTarget.open = false;
+      }}
+    >
+      <summary>More filters{count > 0 && <span> ({count})</span>}</summary>
+      <div>{children}</div>
+    </details>
+  );
+}
+
+export function FilterActions({
+  children,
+  clear,
+  busy = false,
+}: {
+  children?: ReactNode;
+  clear: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <div className="filter-actions">
+      {children}
+      <Button type="submit" unavailable={busy}>
+        Apply filters
+      </Button>
+      <Button variant="secondary" unavailable={busy} onClick={clear}>
+        Clear filters
+      </Button>
+    </div>
+  );
+}
+
+export function SearchField({
+  label,
+  ...props
+}: Omit<ComponentProps<"input">, "type" | "placeholder"> & {
+  label: string;
+  placeholder: string;
+}) {
+  return (
+    <label className="search-field">
+      <span className="visually-hidden">{label}</span>
+      <Icon name="search" />
+      <input type="search" {...props} />
+    </label>
+  );
 }
 
 export function Field({

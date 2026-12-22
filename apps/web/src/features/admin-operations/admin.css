@@ -75,13 +75,7 @@
   max-inline-size: 36rem;
   margin-block-end: var(--space-4);
 }
-.admin-ops-filters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 1rem;
-  margin-block: 1.5rem;
-}
+
 .admin-ops-health {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -98,9 +92,6 @@
 @media (max-width: 48rem) {
   .admin-ops-health,
   .admin-ops-fields,
-  .admin-ops-filters {
-    grid-template-columns: 1fr;
-  }
   .admin-ops-panel,
   .admin-ops-detail {
     padding: 1rem;

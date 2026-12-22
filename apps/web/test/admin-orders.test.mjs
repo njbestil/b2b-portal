@@ -209,6 +209,11 @@ test("default admin view shows cross-company controls and table headers before d
   for (const label of [
     "All companies",
     "Order views",
+    "Requires action",
+    "Completed",
+    "All orders",
+    "Refresh order list",
+    "More filters",
     "Creator name",
     "All sources",
     "Customer",

@@ -1,10 +1,11 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { ConfirmationClient } from "./api";
 import { Page } from "../../shell/pages";
-import { Pagination } from "../../shared/Pagination";
-import { TableEmptyRow } from "../../shared/ui";
+
+import { TableEmptyRow, RefreshButton } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
 export function Inbox() {
   const { user, client } = useAuth();
@@ -22,7 +23,8 @@ export function Inbox() {
   );
 }
 function Requests({ client }: { client: ConfirmationClient }) {
-  const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0);
   const read = useCallback(
     (signal: AbortSignal) => client.inbox(offset, signal),
     [client, offset],
@@ -32,18 +34,27 @@ function Requests({ client }: { client: ConfirmationClient }) {
     <Page
       title="Order confirmations"
       description="Requests awaiting your decision or final submission."
+      actions={
+        <>
+          <Link className="button button-secondary back-link" to="/orders">
+            Back to orders
+          </Link>
+          <RefreshButton
+            label="Refresh confirmation requests"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
+      }
     >
-      <Link className="button button-secondary back-link" to="/orders">
-        Back to orders
-      </Link>
       {state.busy ? (
         <p role="status">Loading requests�</p>
       ) : state.error ? (
         <RemoteFailure error={state.error} reload={reload} />
       ) : (
         state.data && (
-          <>
-            <div className="panel card-table">
+          <div className="table-directory">
+            <div className="card-table">
               <table aria-label="Confirmation inbox">
                 <thead>
                   <tr>
@@ -58,7 +69,7 @@ function Requests({ client }: { client: ConfirmationClient }) {
                       No requests on this page.
                     </TableEmptyRow>
                   )}
-                  {state.data.items.map((r) => (
+                  {state.data.items.slice(0, pageSize).map((r) => (
                     <tr key={r.id}>
                       <th scope="row">{r.id.slice(0, 8)}</th>
                       <td>
@@ -79,14 +90,20 @@ function Requests({ client }: { client: ConfirmationClient }) {
                 </tbody>
               </table>
             </div>
-            <p role="status">{state.data.total} requests</p>
-            <Pagination
+            <TablePagination
+              noun="request"
+              plural="requests"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
               label="Confirmation pages"
               offset={offset}
               total={state.data.total}
               onPageChange={setOffset}
             />
-          </>
+          </div>
         )
       )}
     </Page>

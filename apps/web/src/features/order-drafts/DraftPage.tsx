@@ -323,6 +323,21 @@ function Connected() {
       title="Draft orders"
       eyebrow="Orders"
       description="Create and manage your own draft orders."
+      actions={
+        <Button
+          icon="plus"
+          unavailable={busy || loading || reloadRequired}
+          onClick={() =>
+            void action(async () => {
+              const draft = await client.create();
+              choose(draft.id);
+              setMessage("Draft created.");
+            })
+          }
+        >
+          Create draft
+        </Button>
+      }
     >
       <BuilderSteps
         step={selected ? step : 0}
@@ -353,19 +368,6 @@ function Connected() {
         <section className="panel draft-panel">
           <h2>Your drafts</h2>
           <p>Only drafts you can edit appear here.</p>
-          <Button
-            icon="plus"
-            unavailable={busy || loading || reloadRequired}
-            onClick={() =>
-              void action(async () => {
-                const draft = await client.create();
-                choose(draft.id);
-                setMessage("Draft created.");
-              })
-            }
-          >
-            Create draft
-          </Button>
           <ul>
             {drafts.map((d) => (
               <li key={d.id}>

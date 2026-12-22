@@ -12,7 +12,14 @@ import {
 import { Link, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
-import { Badge, Button, Field } from "../../shared/ui";
+import {
+  Badge,
+  Button,
+  Field,
+  SearchField,
+  FilterActions,
+  RefreshButton,
+} from "../../shared/ui";
 import { Icon } from "../../shared/Icon";
 import {
   CatalogClient,
@@ -100,6 +107,7 @@ export function CatalogView({
   clear: () => void;
   retry: () => void;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -117,51 +125,55 @@ export function CatalogView({
 
   return (
     <>
-      <form
-        className="catalog-tools"
-        key={queryParams(query).toString()}
-        onSubmit={submit}
-      >
-        <Field
-          type="search"
-          label="Search products"
-          name="search"
-          defaultValue={query.search}
-          placeholder="Product name or SKU"
-          maxLength={128}
-        />
-        <Field
-          label="Category"
-          name="category"
-          defaultValue={query.category}
-          placeholder="All categories"
-          maxLength={128}
-        />
-        <Field
-          label="Brand"
-          name="brand"
-          defaultValue={query.brand}
-          placeholder="All brands"
-          maxLength={128}
-        />
-        <div className="field">
-          <label htmlFor={availabilityId}>Availability</label>
-          <select
-            id={availabilityId}
-            name="availability"
-            defaultValue={query.availability}
-          >
-            <option value="all">All availability</option>
-            <option value="available">Available</option>
-            <option value="unavailable">Unavailable</option>
-            <option value="unknown">Unknown availability</option>
-          </select>
-        </div>
-        <Button type="submit">Apply filters</Button>
-        <Button variant="secondary" onClick={clear}>
-          Clear filters
-        </Button>
-      </form>
+      <div className="filter-region">
+        <form
+          ref={formRef}
+          className="catalog-tools"
+          key={queryParams(query).toString()}
+          onSubmit={submit}
+        >
+          <SearchField
+            label="Search products"
+            name="search"
+            defaultValue={query.search}
+            placeholder="Search by product name or SKU"
+            maxLength={128}
+          />
+          <Field
+            label="Category"
+            name="category"
+            defaultValue={query.category}
+            placeholder="All categories"
+            maxLength={128}
+          />
+          <Field
+            label="Brand"
+            name="brand"
+            defaultValue={query.brand}
+            placeholder="All brands"
+            maxLength={128}
+          />
+          <div className="field">
+            <label htmlFor={availabilityId}>Availability</label>
+            <select
+              id={availabilityId}
+              name="availability"
+              defaultValue={query.availability}
+            >
+              <option value="all">All availability</option>
+              <option value="available">Available</option>
+              <option value="unavailable">Unavailable</option>
+              <option value="unknown">Unknown availability</option>
+            </select>
+          </div>
+          <FilterActions
+            clear={() => {
+              formRef.current?.reset();
+              clear();
+            }}
+          />
+        </form>
+      </div>
       <p role="status" className="catalog-result-line">
         {state.kind === "loading"
           ? "Loading company products…"
@@ -275,10 +287,32 @@ export function ProductView({
   retry: () => void;
 }) {
   return (
-    <>
-      <Link className="button button-secondary back-link" to={back}>
-        Back to products
-      </Link>
+    <Page
+      title={state.kind === "ready" ? state.data.name : "Product details"}
+      eyebrow="Company catalogue"
+      description="Product details for your account."
+      actions={
+        <>
+          <Link className="button button-secondary back-link" to={back}>
+            Back to products
+          </Link>
+          {state.kind === "ready" && (
+            <Link
+              className="button button-primary"
+              to={`/orders?product=${state.data.id}`}
+            >
+              <Icon name="plus" />
+              Add to draft
+            </Link>
+          )}
+          <RefreshButton
+            label="Refresh product"
+            unavailable={state.kind === "loading"}
+            onClick={retry}
+          />
+        </>
+      }
+    >
       <p role="status">{state.kind === "loading" ? "Loading product…" : ""}</p>
       {state.kind === "error" && (
         <ResourceError error={state.error} retry={retry} />
@@ -300,12 +334,6 @@ export function ProductView({
               </div>
             </dl>
             <ProductFacts product={state.data} />
-            <Link
-              className="button button-primary"
-              to={`/orders?product=${state.data.id}`}
-            >
-              Add to draft
-            </Link>
             <p className="catalog-disclaimer">
               Cached browsing information does not confirm stock or pricing for
               an order. Choose a draft to add this product.
@@ -313,7 +341,7 @@ export function ProductView({
           </div>
         </article>
       )}
-    </>
+    </Page>
   );
 }
 function useResource<T>(loader: (signal: AbortSignal) => Promise<T>) {
@@ -357,6 +385,13 @@ function Browse({ client }: { client: CatalogClient }) {
       title="Products & pricing"
       eyebrow="Company catalogue"
       description="Browse eligible company products and the account prices supplied for them."
+      actions={
+        <RefreshButton
+          label="Refresh products"
+          unavailable={state.kind === "loading"}
+          onClick={retry}
+        />
+      }
     >
       <CatalogView
         query={parsed.query}
@@ -401,15 +436,7 @@ function Detail({ client, id }: { client: CatalogClient; id: string }) {
   } catch {
     /* Invalid return filters never become API input. */
   }
-  return (
-    <Page
-      title={state.kind === "ready" ? state.data.name : "Product details"}
-      eyebrow="Company catalogue"
-      description="Product details for your account."
-    >
-      <ProductView state={state} back={back} retry={retry} />
-    </Page>
-  );
+  return <ProductView state={state} back={back} retry={retry} />;
 }
 function ConnectedCatalog({ adapter }: { adapter?: CatalogAdapter }) {
   const { client: session } = useAuth();

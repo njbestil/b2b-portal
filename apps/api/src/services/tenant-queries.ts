@@ -307,6 +307,7 @@ export function createTenantQueries(repositories: RepositoryPorts) {
       const { scope } = await access(actor, "orders.read", companyId);
       const data = await repositories.orders.listHistory(scope, page, filters);
       return {
+        counts: data.counts,
         ...pageView(
           data,
           page,

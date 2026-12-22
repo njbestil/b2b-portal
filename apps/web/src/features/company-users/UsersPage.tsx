@@ -1,5 +1,6 @@
+import { TablePagination } from "../../shared/TablePagination";
 import { Drawer } from "../../shared/Drawer";
-import { Pagination } from "../../shared/Pagination";
+
 import {
   useCallback,
   useEffect,
@@ -42,7 +43,7 @@ export function UsersTable({
   onDeactivate: (u: CompanyUser) => void;
 }) {
   return (
-    <article className="panel company-users-panel table-directory">
+    <>
       <div
         className="company-users-table-wrap card-table"
         role="region"
@@ -119,7 +120,7 @@ export function UsersTable({
           </tbody>
         </table>
       </div>
-    </article>
+    </>
   );
 }
 export function CreateUserForm({
@@ -287,7 +288,8 @@ function UsersPage({
   client: CompanyUsersClient;
   ownId: string;
 }) {
-  const [offset, setOffset] = useState(0),
+  const [pageSize, setPageSize] = useState(5),
+    [offset, setOffset] = useState(0),
     [creating, setCreating] = useState(false),
     [target, setTarget] = useState<CompanyUser | null>(null),
     [message, setMessage] = useState(""),
@@ -327,7 +329,7 @@ function UsersPage({
       eyebrow="Customer-side access"
       description="Create and manage operational buyers for your company only."
       actions={
-        <div className="page-header-actions">
+        <>
           <Button
             icon="plus"
             unavailable={busy || creating || !state.data}
@@ -344,7 +346,7 @@ function UsersPage({
             }}
             label="Refresh users"
           />
-        </div>
+        </>
       }
     >
       <p className="scope-note">
@@ -382,14 +384,21 @@ function UsersPage({
         </Drawer>
       )}{" "}
       {state.data && (
-        <>
+        <article className="panel company-users-panel table-directory">
           <UsersTable
-            items={state.data.items}
+            items={state.data.items.slice(0, pageSize)}
             ownId={ownId}
             busy={busy}
             onDeactivate={setTarget}
           />
-          <Pagination
+          <TablePagination
+            noun="user"
+            plural="users"
+            pageSize={pageSize}
+            onPageSize={(n) => {
+              setOffset(0);
+              setPageSize(n);
+            }}
             offset={offset}
             total={state.data.total}
             busy={state.busy}
@@ -399,7 +408,7 @@ function UsersPage({
             }}
             label="User pages"
           />
-        </>
+        </article>
       )}
       <DeactivationDialog
         target={target}

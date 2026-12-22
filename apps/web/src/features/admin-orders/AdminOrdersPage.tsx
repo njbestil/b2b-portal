@@ -1,3 +1,6 @@
+import { useLocalRows } from "../../shared/TablePagination";
+import { TablePagination } from "../../shared/TablePagination";
+import { OrderActions, OrderToolbar } from "../order-history/OrderToolbar";
 import { StaffCancellation } from "../cancellations/CancellationPage";
 import { DecisionPanel } from "../sales-workspace/OrderPage";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
@@ -10,16 +13,17 @@ import { DashboardClient, dashboardOrderLink } from "../dashboard/api";
 import { SalesClient } from "../sales-workspace/api";
 import { AssistedDraftPage } from "../sales-workspace/AssistedDraftPage";
 import { entityId } from "../../shared/remote";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "../authentication/AuthContext";
 import { Page } from "../../shell/pages";
 import {
   Badge,
   RecordSummary,
+  MoreFilters,
+  RefreshButton,
   Button,
   Field,
-  RefreshButton,
   TableEmptyRow,
 } from "../../shared/ui";
 import { useRemote, RemoteFailure } from "../../shared/remote-ui";
@@ -35,7 +39,6 @@ import {
   AdminOrdersClient,
   adminOrdersLink,
   adminOrderSelection,
-  adminOrderStatuses,
   type AdminDetail,
 } from "./api";
 import "./admin-orders.css";
@@ -43,6 +46,7 @@ const name = (s: string) => statusNames[s] ?? "Draft";
 const date = (s: string) =>
   new Date(s).toLocaleString("en-AE", { timeZone: "Asia/Dubai" });
 export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
+  const local = useLocalRows(o.current?.items.length ?? 0, "item");
   return (
     <article className="panel admin-order-detail">
       {o.snapshot ? (
@@ -84,32 +88,37 @@ export function AdminOrderDetails({ order: o }: { order: AdminDetail }) {
                     ? `Saved address ${o.current.deliveryAddressId}; address text unavailable`
                     : "No saved delivery selection"}
               </p>
-              <div
-                className="admin-order-table card-table"
-                tabIndex={0}
-                role="region"
-                aria-label="Saved order items"
-              >
-                <table>
-                  <caption>Saved product references and quantities</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Product record</th>
-                      <th scope="col">Quantity</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {!o.current.items.length && (
-                      <TableEmptyRow columns={2}>No saved items.</TableEmptyRow>
-                    )}
-                    {o.current.items.map((i) => (
-                      <tr key={i.id}>
-                        <th scope="row">{i.productId}</th>
-                        <td>{i.quantity}</td>
+              <div className="table-directory">
+                <div
+                  className="admin-order-table card-table"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Saved order items"
+                >
+                  <table>
+                    <caption>Saved product references and quantities</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Product record</th>
+                        <th scope="col">Quantity</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {!o.current.items.length && (
+                        <TableEmptyRow columns={2}>
+                          No saved items.
+                        </TableEmptyRow>
+                      )}
+                      {local.rows(o.current.items).map((i) => (
+                        <tr key={i.id}>
+                          <th scope="row">{i.productId}</th>
+                          <td>{i.quantity}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {local.footer}
               </div>
             </>
           ) : null}
@@ -296,6 +305,7 @@ function Detail({
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
+      {state.data && <AdminOrderDetails order={state.data} />}
       {state.data && (
         <StaffCancellation
           company={company}
@@ -320,7 +330,10 @@ function Detail({
           />
         )}
       {state.data && state.data.status !== "DRAFT" && (
-        <PurchaseOrder key={id} company={company} id={id} />
+        <details className="order-detail-disclosure">
+          <summary>Purchase order attachment</summary>
+          <PurchaseOrder key={id} company={company} id={id} />
+        </details>
       )}
       {state.data?.snapshot && (
         <StaffReorder
@@ -347,7 +360,7 @@ function Detail({
           }}
         />
       )}
-      {state.data && <AdminOrderDetails order={state.data} />}
+
       {followup &&
         state.data &&
         state.data.createdByUserId === user?.id &&
@@ -359,255 +372,235 @@ function Detail({
     </section>
   );
 }
+type ListFilters = HistoryFilters & { source?: string; creator?: string };
 function Orders({
   actorId,
   client,
   company,
   order,
+  applied,
+  setApplied,
+  picker,
+  directory,
+  create,
 }: {
+  actorId?: string;
   client: AdminOrdersClient;
   company: string;
   order: string;
-  actorId: string | undefined;
+  applied: ListFilters;
+  setApplied: (next: ListFilters) => void;
+  picker: (value: string, pick: (id: string) => void) => ReactNode;
+  directory: ReactNode;
+  create: ReactNode;
 }) {
   const [, setSelection] = useSearchParams();
-  const [filters, setFilters] = useState<
-      HistoryFilters & { source?: string; creator?: string }
-    >(emptyFilters),
-    [applied, setApplied] = useState<
-      HistoryFilters & { source?: string; creator?: string }
-    >(emptyFilters),
+  const [filters, update] = useState<ListFilters>(applied),
+    [pendingCompany, pickCompany] = useState(company),
+    [pageSize, setPageSize] = useState(5),
     [offset, setOffset] = useState(0);
+  function change(next: ListFilters, scope = pendingCompany) {
+    if (scope !== company) setSelection(scope ? { companyId: scope } : {});
+    update(next);
+    setOffset(0);
+    setApplied(next);
+  }
   const read = useCallback(
-      (s: AbortSignal) => client.list(company, applied, offset, s),
-      [client, company, applied, offset],
+      (s: AbortSignal) => client.list(company, applied, offset, s, pageSize),
+      [client, company, applied, offset, pageSize],
     ),
     { state, reload } = useRemote(read);
   return (
-    <>
-      <div className="order-views" role="group" aria-label="Order views">
-        {["all", ...adminOrderStatuses].map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={applied.status === status}
-            onClick={() => {
-              setOffset(0);
-              setFilters({ ...filters, status });
-              setApplied({ ...applied, status });
-            }}
-          >
-            {status === "all" ? "All" : name(status)}{" "}
-            <strong>
-              {state.data
-                ? status === "all"
-                  ? Object.values(state.data.counts).reduce((a, b) => a + b, 0)
-                  : state.data.counts[status]
-                : "…"}
-            </strong>
-          </button>
-        ))}
-      </div>
-      <form
-        className="admin-order-filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setOffset(0);
-          setApplied({ ...filters });
-        }}
+    <div className="order-workspace">
+      <Page
+        title="Orders"
+        eyebrow="Order management"
+        description="Track, review and manage orders across companies."
+        actions={
+          <OrderActions busy={state.busy} reload={reload}>
+            {create}
+          </OrderActions>
+        }
       >
-        <Field
-          label="Search order number"
-          maxLength={128}
-          value={filters.search}
-          onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-        />
-        <label className="field">
-          <span>Order status</span>
-          <select
-            value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-          >
-            <option value="all">All statuses</option>
-            {adminOrderStatuses.map((s) => (
-              <option key={s} value={s}>
-                {name(s)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Field
-          label="Creator name"
-          maxLength={160}
-          value={filters.creator ?? ""}
-          onChange={(e) => setFilters({ ...filters, creator: e.target.value })}
-        />
-        <label className="field">
-          <span>Source</span>
-          <select
-            value={filters.source ?? ""}
-            onChange={(e) => setFilters({ ...filters, source: e.target.value })}
-          >
-            <option value="">All sources</option>
-            {[
-              "PORTAL",
-              "PHONE",
-              "WHATSAPP",
-              "EMAIL",
-              "WALK_IN",
-              "PURCHASE_ORDER",
-              "INTERNAL",
-              "OTHER",
-            ].map((s) => (
-              <option key={s} value={s}>
-                {s.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Field
-          label="Created from (UTC)"
-          type="date"
-          value={filters.from}
-          onChange={(e) => setFilters({ ...filters, from: e.target.value })}
-        />
-        <Field
-          label="Created to (UTC)"
-          type="date"
-          value={filters.to}
-          onChange={(e) => setFilters({ ...filters, to: e.target.value })}
-        />
-        <Button type="submit">Apply order filters</Button>
-        <RefreshButton
-          type="button"
-          variant="secondary"
-          unavailable={state.busy}
-          onClick={reload}
-          label="Refresh order list"
-        />
-      </form>
-      <p role="status">
-        {state.busy
-          ? "Loading company orders…"
-          : state.data
-            ? `${state.data.total} matching orders`
-            : ""}
-      </p>
-      <div role="alert">
-        {state.error && <RemoteFailure error={state.error} reload={reload} />}
-      </div>
-      <div className="admin-orders-layout">
-        <section
-          className="panel admin-order-list"
-          aria-label="Company order list"
+        <OrderToolbar
+          filters={filters}
+          change={change}
+          update={update}
+          counts={state.data?.counts}
+          picker={picker(pendingCompany, pickCompany)}
+          activeStatus={applied.status}
+          clear={() => {
+            pickCompany("");
+            change(emptyFilters, "");
+          }}
+          directory={directory}
+          drafts
         >
-          <div
-            className="card-table"
-            role="region"
-            aria-label="Order results"
-            tabIndex={0}
+          <MoreFilters
+            count={[filters.creator, filters.source].filter(Boolean).length}
           >
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    "Order",
-                    "Customer",
-                    "Creator",
-                    "Source",
-                    "Created (Dubai)",
-                    "Total",
-                    "Status",
-                    "Action",
-                  ].map((h) => (
-                    <th key={h} scope="col">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {state.data && !state.data.items.length && (
-                  <TableEmptyRow columns={8}>No matching orders.</TableEmptyRow>
-                )}
-                {state.data?.items.map((o) => (
-                  <tr key={o.id}>
-                    <th scope="row">
-                      {o.orderNumber ?? "Order " + o.id.slice(0, 8)}
-                    </th>
-                    <td>{o.customer ?? "—"}</td>
-                    <td>{o.creatorName ?? "—"}</td>
-                    <td>{o.source?.replaceAll("_", " ") ?? "—"}</td>
-                    <td>{date(o.createdAt)}</td>
-                    <td>
-                      {o.amount && o.currency
-                        ? o.currency + " " + o.amount
-                        : "—"}
-                    </td>
-                    <td>
-                      <Badge tone="neutral">{name(o.status)}</Badge>
-                    </td>
-                    <td>
-                      <Link
-                        className="button button-secondary"
-                        aria-haspopup="dialog"
-                        aria-label={"View " + (o.orderNumber ?? o.id)}
-                        to={adminOrdersLink(o.companyId, o.id)}
-                      >
-                        View
-                      </Link>
-                      {o.status === "DRAFT" &&
-                        o.createdByUserId === actorId && (
-                          <Link
-                            className="button button-secondary"
-                            to={
-                              "/orders?compose=" +
-                              o.companyId +
-                              "&draft=" +
-                              o.id
-                            }
-                          >
-                            Edit draft
-                          </Link>
-                        )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            label="Order pages"
-            offset={offset}
-            total={state.data?.total ?? 0}
-            onPageChange={setOffset}
-            busy={state.busy}
-          />
-        </section>
-        {order && (
-          <Drawer
-            title="Order details"
-            onClose={() =>
-              setSelection(
-                (previous) => {
-                  const next = new URLSearchParams(previous);
-                  next.delete("orderId");
-                  return next;
-                },
-                { replace: true },
-              )
-            }
-          >
-            <Detail
-              key={company + order}
-              client={client}
-              company={company}
-              id={order}
+            <Field
+              label="Creator name"
+              maxLength={160}
+              value={filters.creator ?? ""}
+              onChange={(e) => update({ ...filters, creator: e.target.value })}
             />
-          </Drawer>
-        )}
-      </div>
-    </>
+            <label className="field">
+              <span>Source</span>
+              <select
+                value={filters.source ?? ""}
+                onChange={(e) => update({ ...filters, source: e.target.value })}
+              >
+                <option value="">All sources</option>
+                {[
+                  "PORTAL",
+                  "PHONE",
+                  "WHATSAPP",
+                  "EMAIL",
+                  "WALK_IN",
+                  "PURCHASE_ORDER",
+                  "INTERNAL",
+                  "OTHER",
+                ].map((s) => (
+                  <option key={s} value={s}>
+                    {s.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </MoreFilters>
+        </OrderToolbar>
+        <p role="status">
+          {state.busy
+            ? "Loading company orders…"
+            : state.data
+              ? `${state.data.total} matching order${state.data.total === 1 ? "" : "s"}`
+              : ""}
+        </p>
+        <div role="alert">
+          {state.error && <RemoteFailure error={state.error} reload={reload} />}
+        </div>
+        <div className="admin-orders-layout">
+          <section
+            className="panel admin-order-list"
+            aria-label="Company order list"
+          >
+            <div
+              className="card-table"
+              role="region"
+              aria-label="Order results"
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Order",
+                      "Customer",
+                      "Creator",
+                      "Source",
+                      "Created (Dubai)",
+                      "Total",
+                      "Status",
+                      "Action",
+                    ].map((h) => (
+                      <th key={h} scope="col">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.data && !state.data.items.length && (
+                    <TableEmptyRow columns={8}>
+                      No matching orders.
+                    </TableEmptyRow>
+                  )}
+                  {state.data?.items.map((o) => (
+                    <tr key={o.id}>
+                      <th scope="row">
+                        {o.orderNumber ?? "Order " + o.id.slice(0, 8)}
+                      </th>
+                      <td>{o.customer ?? "—"}</td>
+                      <td>{o.creatorName ?? "—"}</td>
+                      <td>{o.source?.replaceAll("_", " ") ?? "—"}</td>
+                      <td>{date(o.createdAt)}</td>
+                      <td>
+                        {o.amount && o.currency
+                          ? o.currency + " " + o.amount
+                          : "—"}
+                      </td>
+                      <td>
+                        <Badge tone="neutral">{name(o.status)}</Badge>
+                      </td>
+                      <td>
+                        <Link
+                          className="button button-secondary"
+                          aria-haspopup="dialog"
+                          aria-label={"View " + (o.orderNumber ?? o.id)}
+                          to={adminOrdersLink(o.companyId, o.id)}
+                        >
+                          View
+                        </Link>
+                        {o.status === "DRAFT" &&
+                          o.createdByUserId === actorId && (
+                            <Link
+                              className="button button-secondary"
+                              to={
+                                "/orders?compose=" +
+                                o.companyId +
+                                "&draft=" +
+                                o.id
+                              }
+                            >
+                              Edit draft
+                            </Link>
+                          )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              label="Order pages"
+              pageSize={pageSize}
+              onPageSize={(n) => {
+                setOffset(0);
+                setPageSize(n);
+              }}
+              offset={offset}
+              total={state.data?.total ?? 0}
+              onPageChange={setOffset}
+              busy={state.busy}
+            />
+          </section>
+          {order && (
+            <Drawer
+              title="Order details"
+              wide
+              onClose={() =>
+                setSelection(
+                  (previous) => {
+                    const next = new URLSearchParams(previous);
+                    next.delete("orderId");
+                    return next;
+                  },
+                  { replace: true },
+                )
+              }
+            >
+              <Detail
+                key={company + order}
+                client={client}
+                company={company}
+                id={order}
+              />
+            </Drawer>
+          )}
+        </div>
+      </Page>
+    </div>
   );
 }
 export function AdminOrdersWorkspace({
@@ -619,6 +612,7 @@ export function AdminOrdersWorkspace({
   admin: AdminClient;
   actorId?: string;
 }) {
+  const [filters, update] = useState<ListFilters>(emptyFilters);
   const [q, setQ] = useSearchParams(),
     [creating, setCreating] = useState(q.get("create") === "1"),
     [offset, setOffset] = useState(0),
@@ -640,93 +634,102 @@ export function AdminOrdersWorkspace({
     );
   }
   const { company, order } = selection;
-  return (
-    <Page
-      title="Orders"
-      eyebrow="Order management"
-      description="Review all companies or narrow the list. Create an order to submit directly or request customer confirmation."
-    >
-      <section className="panel company-picker">
-        {creating ? (
-          <Button variant="secondary" onClick={() => setCreating(false)}>
-            Cancel order creation
-          </Button>
-        ) : company &&
-          state.data?.items.some(
-            (c) => c.id === company && c.status === "ACTIVE",
-          ) ? (
-          <Link
-            className="button button-primary"
-            to={"/orders?compose=" + company}
+  const picker = (value: string, pick: (id: string) => void) => (
+    <label className="field">
+      <span>
+        {creating ? "Choose an active company for the new order" : "Company"}
+      </span>
+      <select value={value} onChange={(e) => pick(e.target.value)}>
+        <option value="">
+          {creating ? "Select a company" : "All companies"}
+        </option>
+        {!creating &&
+          value &&
+          !state.data?.items.some((c) => c.id === value) && (
+            <option value={value}>Selected company record {value}</option>
+          )}
+        {state.data?.items.map((c) => (
+          <option
+            key={c.id}
+            value={c.id}
+            disabled={creating && c.status !== "ACTIVE"}
           >
-            + Create order
-          </Link>
-        ) : (
-          <Button onClick={() => setCreating(true)}>Create order</Button>
-        )}
-        <p role="status">{state.busy ? "Loading company directory…" : ""}</p>
-        <div role="alert">
-          {state.error && <RemoteFailure error={state.error} reload={reload} />}
-        </div>
-        <label className="field">
-          <span>
-            {creating
-              ? "Choose an active company for the new order"
-              : "Company"}
-          </span>
-          <select
-            value={creating ? "" : company}
-            onChange={(e) =>
-              setQ(
-                e.target.value
-                  ? creating
-                    ? { compose: e.target.value }
-                    : { companyId: e.target.value }
-                  : {},
-              )
-            }
-          >
-            <option value="">
-              {creating ? "Select a company" : "All companies"}
-            </option>
-            {!creating &&
-              company &&
-              !state.data?.items.some((c) => c.id === company) && (
-                <option value={company}>
-                  Selected company record {company}
-                </option>
-              )}
-            {state.data?.items.map((c) => (
-              <option
-                key={c.id}
-                value={c.id}
-                disabled={creating && c.status !== "ACTIVE"}
-              >
-                {c.legalName} · {c.status}
-              </option>
-            ))}
-          </select>
-        </label>
-        {state.data && state.data.total > 20 && (
-          <Pagination
-            label="Company pages"
-            offset={offset}
-            total={state.data.total}
-            onPageChange={setOffset}
-            busy={state.busy}
-          />
-        )}
-      </section>
-      {!creating && (
-        <Orders
-          actorId={actorId}
-          key={company}
-          client={client}
-          company={company}
-          order={order}
+            {c.legalName} · {c.status}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const directory = (
+    <>
+      <p className="visually-hidden" role="status">
+        {state.busy ? "Loading company directory…" : ""}
+      </p>
+      <div role="alert">
+        {state.error && <RemoteFailure error={state.error} reload={reload} />}
+      </div>
+      {state.data && state.data.total > 20 && (
+        <Pagination
+          label="Company pages"
+          offset={offset}
+          total={state.data.total}
+          onPageChange={setOffset}
+          busy={state.busy}
         />
       )}
-    </Page>
+    </>
+  );
+  if (creating)
+    return (
+      <Page
+        title="Create order"
+        eyebrow="Order management"
+        description="Choose an active company to start a new order."
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setCreating(false);
+              if (q.has("create")) setQ({});
+            }}
+          >
+            Cancel order creation
+          </Button>
+        }
+      >
+        <section className="panel company-picker">
+          {picker("", (id) => {
+            if (id) setQ({ compose: id });
+          })}
+          {directory}
+        </section>
+      </Page>
+    );
+  const create =
+    company &&
+    state.data?.items.some((c) => c.id === company && c.status === "ACTIVE") ? (
+      <Link className="button button-primary" to={"/orders?compose=" + company}>
+        <Icon name="plus" />
+        Create order
+      </Link>
+    ) : (
+      <Button icon="plus" onClick={() => setCreating(true)}>
+        Create order
+      </Button>
+    );
+  return (
+    <Orders
+      actorId={actorId}
+      key={company}
+      client={client}
+      company={company}
+      order={order}
+      applied={filters}
+      setApplied={update}
+      picker={picker}
+      directory={directory}
+      create={create}
+    />
   );
 }
 function ActivityOrders({
@@ -739,14 +742,21 @@ function ActivityOrders({
   const navigate = useNavigate();
   const params = new URLSearchParams(query);
   const offset = Number(params.get("offset") ?? 0);
+  const size = Number(params.get("limit"));
+  const pageSize = [5, 10, 20].includes(size) ? size : 5;
   const read = useCallback(
-    (signal: AbortSignal) => client.read(signal, query),
-    [client, query],
+    (signal: AbortSignal) => {
+      const request = new URLSearchParams(query);
+      request.set("limit", String(pageSize));
+      return client.read(signal, request.toString());
+    },
+    [client, query, pageSize],
   );
   const { state, reload } = useRemote(read);
-  function page(start: number) {
+  function page(start: number, limit = pageSize) {
     const next = new URLSearchParams(query);
     next.set("offset", String(start));
+    next.set("limit", String(limit));
     return "/orders?" + next;
   }
   const from = params.get("from") ?? "";
@@ -764,9 +774,16 @@ function ActivityOrders({
       eyebrow="Order management"
       description="Non-draft orders by creation date in Dubai"
       actions={
-        <Link className="button button-secondary back-link" to="/dashboard">
-          Back to dashboard
-        </Link>
+        <>
+          <Link className="button button-secondary back-link" to="/dashboard">
+            Back to dashboard
+          </Link>
+          <RefreshButton
+            label="Refresh order activity"
+            unavailable={state.busy}
+            onClick={reload}
+          />
+        </>
       }
     >
       {state.busy && <p role="status">Loading orders…</p>}
@@ -841,16 +858,15 @@ function ActivityOrders({
               </tbody>
             </table>
           </div>
-          {(offset > 0 || offset + 6 < (state.data.filteredCount ?? 0)) && (
-            <Pagination
-              label="Filtered orders pages"
-              offset={offset}
-              total={state.data.filteredCount ?? 0}
-              onPageChange={(n) => navigate(page(n))}
-              pageSize={6}
-              busy={state.busy}
-            />
-          )}
+          <TablePagination
+            label="Filtered orders pages"
+            offset={offset}
+            total={state.data.filteredCount ?? 0}
+            onPageChange={(n) => navigate(page(n))}
+            pageSize={pageSize}
+            onPageSize={(size) => navigate(page(0, size))}
+            busy={state.busy}
+          />
         </section>
       )}
     </Page>

@@ -1,0 +1,80 @@
+.table-footer-container {
+  container: tablefooter / inline-size;
+  min-width: 0;
+  width: 100%;
+}
+.table-footer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 0.875rem 1.25rem;
+  background: var(--surface);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.table-footer .table-pagination {
+  margin: 0;
+  justify-content: flex-end;
+  padding: 0;
+}
+.table-page-settings,
+.table-page-size {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.8125rem;
+  color: var(--content-subtle);
+  white-space: nowrap;
+}
+.table-page-settings {
+  flex-wrap: wrap;
+}
+.table-page-size {
+  font-weight: 700;
+}
+.table-footer .table-page-size select:not([multiple]):not([size]) {
+  width: 4.6rem;
+  block-size: 2.25rem;
+  min-block-size: 2.25rem;
+  padding: 0.25rem 1.9rem 0.25rem 0.65rem;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--content);
+  font-weight: 400;
+}
+@container tablefooter (max-width:58rem) {
+  .table-footer {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.875rem;
+  }
+  .table-footer .table-pagination,
+  .table-page-settings {
+    justify-content: center;
+  }
+}
+table tbody tr:not(:has(.table-empty-cell)) {
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+table tbody tr:not(:has(.table-empty-cell)):is(:hover, :focus-within) {
+  background-color: var(--surface-accent);
+  box-shadow:
+    inset 3px 0 var(--action),
+    inset 0 0 18px color-mix(in srgb, var(--action) 9%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  table tbody tr:not(:has(.table-empty-cell)) {
+    transition: none;
+  }
+}
+
+.table-footer .table-pagination .button {
+  min-block-size: 2.5rem;
+  block-size: 2.5rem;
+  padding-block: 0;
+}
+.table-footer .table-pagination {
+  padding-inline: 0;
+}

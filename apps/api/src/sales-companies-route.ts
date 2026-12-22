@@ -1,3 +1,5 @@
+import { checkedHistoryFilters } from "./services/order-history-filters.js";
+import { assignmentId } from "./services/sales-assignments.js";
 import { Router } from "express";
 import { checkedSalesPage } from "./services/sales-assignments.js";
 import type { SalesAssignmentRepository } from "./repositories/sales-assignments.js";
@@ -23,7 +25,9 @@ export function createSalesCompaniesRouter(
     authorize("sales.companies.read", sessions),
     async (request, response, next) => {
       try {
+        const orders = request.path.endsWith("/orders");
         if (
+          !orders &&
           Object.keys(request.query).some(
             (key) => !["offset", "limit"].includes(key),
           )
@@ -41,7 +45,26 @@ export function createSalesCompaniesRouter(
           offset: number(request.query.offset, 0),
           limit: number(request.query.limit, 20),
         });
-        if (request.path.endsWith("/orders")) {
+        if (orders) {
+          const { companyId, ...raw } = request.query;
+          delete raw.offset;
+          delete raw.limit;
+          let filters;
+          try {
+            filters = {
+              ...checkedHistoryFilters({
+                ...raw,
+                status: raw.status === "DRAFT" ? "all" : raw.status,
+              }),
+              ...(raw.status === "DRAFT" ? { status: "DRAFT" as const } : {}),
+              ...(companyId === undefined
+                ? {}
+                : { companyId: assignmentId(companyId) }),
+            };
+          } catch {
+            throw new SalesAssignmentError("invalid_input");
+          }
+
           if (!repository) throw new SalesAssignmentError("unavailable");
           const result = await repository.listAssignedOrders(
             {
@@ -50,6 +73,7 @@ export function createSalesCompaniesRouter(
               accessExpiresAt: actor.accessExpiresAt,
             },
             page,
+            filters,
           );
           sendSuccess(response, { ...result, ...page });
         } else sendSuccess(response, await list(actor, page));

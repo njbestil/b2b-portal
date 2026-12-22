@@ -1,0 +1,157 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { adminOrderGroups } from "@b2b-portal/contracts";
+import { Icon } from "../../shared/Icon";
+import { RefreshButton, SearchField, FilterActions } from "../../shared/ui";
+import { historyStatuses, statusNames, type HistoryFilters } from "./api";
+import "./order-toolbar.css";
+const allStatuses = ["DRAFT", ...historyStatuses];
+const views = [
+  { status: "all", label: "All orders", members: allStatuses },
+  {
+    status: "PENDING_CUSTOMER_CONFIRMATION",
+    label: "Requires action",
+    members: ["PENDING_CUSTOMER_CONFIRMATION"],
+  },
+  { status: "OPEN", label: "Open", members: adminOrderGroups.OPEN },
+  {
+    status: "COMPLETED",
+    label: "Completed",
+    members: adminOrderGroups.COMPLETED,
+  },
+  { status: "DRAFT", label: "Drafts", members: ["DRAFT"] },
+];
+
+export function OrderActions({
+  children,
+  busy,
+  reload,
+  label = "Refresh order list",
+}: {
+  children?: ReactNode;
+  busy: boolean;
+  reload: () => void;
+  label?: string;
+}) {
+  return (
+    <>
+      {children ?? (
+        <Link className="button button-primary" to="/orders?create=1">
+          <Icon name="plus" />
+          Create order
+        </Link>
+      )}
+      <RefreshButton unavailable={busy} onClick={reload} label={label} />
+    </>
+  );
+}
+export function OrderToolbar<T extends HistoryFilters>({
+  filters,
+  change,
+  clear,
+  activeStatus,
+  update,
+  counts,
+  picker,
+  directory,
+  children,
+
+  drafts = false,
+}: {
+  filters: T;
+  clear: () => void;
+  activeStatus: string;
+  change: (next: T) => void;
+  update: (next: T) => void;
+  counts?: Record<string, number>;
+  picker?: ReactNode;
+  directory?: ReactNode;
+  children?: ReactNode;
+
+  drafts?: boolean;
+}) {
+  return (
+    <>
+      <form
+        className={
+          picker ? "order-filters" : "order-filters order-filters-single"
+        }
+        onSubmit={(e) => {
+          e.preventDefault();
+          change({ ...filters });
+        }}
+      >
+        <SearchField
+          label="Search order number"
+          placeholder="Search by order number"
+          maxLength={128}
+          value={filters.search}
+          onChange={(e) => update({ ...filters, search: e.target.value })}
+        />
+        {picker}
+        <label className="field">
+          <span>
+            From<span className="visually-hidden"> (UTC)</span>
+          </span>
+          <input
+            type="date"
+            value={filters.from}
+            onChange={(e) => update({ ...filters, from: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>
+            To<span className="visually-hidden"> (UTC)</span>
+          </span>
+          <input
+            type="date"
+            value={filters.to}
+            onChange={(e) => update({ ...filters, to: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>Order status</span>
+          <select
+            value={filters.status}
+            onChange={(e) => update({ ...filters, status: e.target.value })}
+          >
+            <option value="all">All statuses</option>
+            {Object.hasOwn(adminOrderGroups, filters.status) && (
+              <option value={filters.status}>
+                {filters.status === "OPEN" ? "Open orders" : "Completed orders"}
+              </option>
+            )}
+            {(drafts ? allStatuses : historyStatuses).map((s) => (
+              <option key={s} value={s}>
+                {statusNames[s] ?? "Draft"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <FilterActions clear={clear}>{children}</FilterActions>
+      </form>
+      {directory}
+      <div className="order-view-bar">
+        <div className="order-views" role="group" aria-label="Order views">
+          {views
+            .filter((v) => drafts || v.status !== "DRAFT")
+            .map(({ status, label, members }) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={activeStatus === status}
+                onClick={() => change({ ...filters, status })}
+              >
+                {label}{" "}
+                <strong>
+                  {counts
+                    ? members.reduce((n, key) => n + (counts[key] ?? 0), 0)
+                    : "…"}
+                </strong>
+              </button>
+            ))}
+        </div>
+      </div>
+    </>
+  );
+}

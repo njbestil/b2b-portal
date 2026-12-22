@@ -236,10 +236,6 @@ export function createPostgresRepositories(
             values.length +
             '::text COLLATE "C")>0';
         }
-        if (filters.status) {
-          values.push(filters.status);
-          sql += " AND order_status=$" + values.length;
-        }
         if (filters.from) {
           values.push(filters.from);
           sql +=
@@ -254,15 +250,30 @@ export function createPostgresRepositories(
             values.length +
             "::date + 1)::timestamp AT TIME ZONE 'UTC'";
         }
-        const result = await list<RawOrder>(
-          sql,
-          values,
-          page,
-          '"createdAt" DESC, id ASC',
+        const request = checkedPage(page);
+        const n = values.length;
+        const rows = await query<
+          RawOrder & { counts: Record<string, number>; total: string }
+        >(
+          `WITH scoped AS MATERIALIZED (${sql}),
+        matching AS (SELECT * FROM scoped WHERE ($${n + 1}::text[] IS NULL OR status=ANY($${n + 1}::text[])))
+        SELECT p.*, t.total, (SELECT jsonb_object_agg(status,num) FROM (SELECT status,count(*) num FROM scoped GROUP BY status) g) counts
+        FROM (SELECT count(*)::text AS total FROM matching) t
+        LEFT JOIN LATERAL(SELECT * FROM matching ORDER BY "createdAt" DESC,id LIMIT $${n + 2} OFFSET $${n + 3}) p ON true ORDER BY p."createdAt" DESC,p.id`,
+          [
+            ...values,
+            filters.statuses ?? (filters.status ? [filters.status] : null),
+            request.limit,
+            request.offset,
+          ],
         );
+        const total = Number(rows[0]?.total);
+        if (!Number.isSafeInteger(total) || total < 0)
+          throw new PostgresStorageError();
         return {
-          total: result.total,
-          items: result.items.map(orderSummary),
+          total,
+          counts: rows[0]?.counts ?? {},
+          items: rows.filter((r) => r.id !== null).map(orderSummary),
         };
       },
       async findById(scope, id) {
