@@ -3,7 +3,7 @@ import { TablePagination } from "../../shared/TablePagination";
 import { OrderToolbar, OrderActions } from "./OrderToolbar";
 import { canReorder } from "./reorder-notices";
 import { PurchaseOrder } from "../order-drafts/PurchaseOrder";
-import { RecordSummary } from "../../shared/ui";
+
 import { RequestSummary } from "../order-drafts/DeliveryRequest";
 
 import { Drawer } from "../../shared/Drawer";
@@ -69,30 +69,18 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
   const itemsCaptionId = useId();
   return (
     <>
-      <RecordSummary
-        icon="box"
-        title={order.number}
-        subtitle={"Created " + date(order.createdAt)}
-      >
+      <header className="order-detail-heading">
         <Badge tone={order.state.tone}>{statusNames[order.status]}</Badge>
-      </RecordSummary>
-      <div className="history-notice">
-        <strong>{order.state.title}</strong>
-        <p>{order.state.message}</p>
-      </div>
-      {order.source && (
+        <h2>{order.number}</h2>
         <p>
-          Order source <strong>{order.source}</strong>
+          Created{" "}
+          <time dateTime={order.createdAt}>{date(order.createdAt)}</time>
+          {s && <> · {s.submittedBy}</>}
         </p>
-      )}
-      <OrderTimeline order={order} />
+      </header>
       {s ? (
         <>
           <dl className="history-meta">
-            <div>
-              <dt>Submitted by</dt>
-              <dd>{s.submittedBy}</dd>
-            </div>
             <div>
               <dt>Delivery</dt>
               <dd>
@@ -123,19 +111,18 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
               tabIndex={0}
             >
               <table>
-                <caption id={itemsCaptionId}>Items at submission</caption>
+                <caption id={itemsCaptionId}>Order items</caption>
                 <thead>
                   <tr>
                     <th scope="col">Product</th>
                     <th scope="col">Quantity / UOM</th>
-                    <th scope="col">MOQ</th>
                     <th scope="col">Unit price</th>
                     <th scope="col">Line total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {!s.items.length && (
-                    <TableEmptyRow columns={5}>
+                    <TableEmptyRow columns={4}>
                       No items were recorded at submission.
                     </TableEmptyRow>
                   )}
@@ -147,9 +134,6 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
                       </th>
                       <td>
                         {i.quantity} {i.uom}
-                      </td>
-                      <td>
-                        {i.moq} {i.uom}
                       </td>
                       <td>
                         {s.currency} {i.unitPrice}
@@ -176,6 +160,12 @@ export function OrderHistoryDetails({ order }: { order: HistoryDetail }) {
           Submitted item and delivery details are unavailable for this order.
         </p>
       )}
+      <details className="order-detail-disclosure">
+        <summary>Order status history</summary>
+        <p>{order.state.message}</p>
+        {order.source && <p>Order source: {order.source}</p>}
+        <OrderTimeline order={order} />
+      </details>
     </>
   );
 }
@@ -485,7 +475,7 @@ function Connected() {
           </>
         )}
         {current && (
-          <Drawer title="Order details" onClose={() => setSelected("")}>
+          <Drawer wide title="Order details" onClose={() => setSelected("")}>
             <Detail key={current} client={client} id={current} />
           </Drawer>
         )}

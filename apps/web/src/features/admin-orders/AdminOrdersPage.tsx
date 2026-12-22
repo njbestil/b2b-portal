@@ -305,6 +305,7 @@ function Detail({
       <div role="alert">
         {state.error && <RemoteFailure error={state.error} reload={reload} />}
       </div>
+      {state.data && <AdminOrderDetails order={state.data} />}
       {state.data && (
         <StaffCancellation
           company={company}
@@ -329,7 +330,10 @@ function Detail({
           />
         )}
       {state.data && state.data.status !== "DRAFT" && (
-        <PurchaseOrder key={id} company={company} id={id} />
+        <details className="order-detail-disclosure">
+          <summary>Purchase order attachment</summary>
+          <PurchaseOrder key={id} company={company} id={id} />
+        </details>
       )}
       {state.data?.snapshot && (
         <StaffReorder
@@ -356,7 +360,7 @@ function Detail({
           }}
         />
       )}
-      {state.data && <AdminOrderDetails order={state.data} />}
+
       {followup &&
         state.data &&
         state.data.createdByUserId === user?.id &&
@@ -574,6 +578,7 @@ function Orders({
           {order && (
             <Drawer
               title="Order details"
+              wide
               onClose={() =>
                 setSelection(
                   (previous) => {

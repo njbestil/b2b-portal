@@ -123,3 +123,23 @@
     min-inline-size: 32rem;
   }
 }
+
+.order-detail-heading {
+  margin-block: 0 var(--space-6);
+}
+.order-detail-heading h2 {
+  margin-block: var(--space-2);
+}
+.order-detail-heading p {
+  margin: 0;
+  color: var(--content-subtle);
+}
+.order-detail-disclosure {
+  margin-block: var(--space-4);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+.order-detail-disclosure > summary {
+  cursor: pointer;
+  font-weight: 650;
+}
